@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { TASK_STATUS_MAP } from '@/types/tasks'
 import { useTasks } from '../tasks-provider'
 import { Task } from '@/types/tasks'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { TaskDependencies } from '../task-dependencies'
 
@@ -92,6 +92,7 @@ export function TaskDetailsDialog({ onEditTask }: { onEditTask: (task: Task) => 
                     {selectedTask.assignees.map((m: any) => (
                       <div key={m.id} className="flex items-center gap-2.5 bg-card rounded-full pl-1.5 pr-4 py-1.5 border border-border/60 shadow-sm">
                          <Avatar className="size-6 border border-border/40">
+                           {m.avatar && <AvatarImage src={m.avatar} alt={m.name} className="object-cover size-full" />}
                            <AvatarFallback className="bg-primary/10 text-primary text-[10px] font-bold">{m.initials}</AvatarFallback>
                          </Avatar>
                          <span className="text-xs font-medium text-foreground">{m.name}</span>

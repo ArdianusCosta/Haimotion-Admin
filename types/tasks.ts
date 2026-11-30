@@ -2,6 +2,7 @@ export interface TaskAssignee {
   id: number;
   name: string;
   initials: string;
+  avatar?: string | null;
 }
 
 export interface Task {

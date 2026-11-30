@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { CheckCircle2, Circle, Clock, MessageSquare, MoreHorizontal, Calendar, FolderDot, User as UserIcon, ListFilter, ArrowDownAZ, Search, LayoutGrid, Link2 } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { TASK_STATUS_MAP } from '@/types/tasks'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Task } from '@/types/tasks'
@@ -188,7 +188,8 @@ export function TasksList({ onEditTask }: { onEditTask: (task: Task) => void }) 
                 {task.assignees.length > 0 && (
                   <div className="flex -space-x-1.5 opacity-90 group-hover:opacity-100 transition-opacity">
                     {task.assignees.map((a: any) => (
-                      <Avatar key={a.id} className="size-[22px] border border-background">
+                      <Avatar key={a.id} className="size-[22px] border border-background" title={a.name}>
+                        {a.avatar && <AvatarImage src={a.avatar} alt={a.name} className="object-cover size-full" />}
                         <AvatarFallback className="bg-primary/10 text-primary text-[9px] font-bold">{a.initials}</AvatarFallback>
                       </Avatar>
                     ))}

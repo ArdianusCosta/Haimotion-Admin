@@ -111,7 +111,7 @@ export function ProjectTaskTable({
     const map = new Map<number, any>()
     if (Array.isArray(users)) {
       users.forEach(u => {
-        if (u && u.id) map.set(u.id, u)
+        if (u && u.id) map.set(Number(u.id), u)
       })
     }
     return map
@@ -372,8 +372,12 @@ export function ProjectTaskTable({
                 const statusCfg = TASK_STATUS_CONFIG[task.status] || TASK_STATUS_CONFIG[0]
                 const isDone = task.status === 5
                 const isOverdue = task.end_date && new Date(task.end_date).getTime() < Date.now() && !isDone
-                const taskAssigneeList = (task.assignees || [])
-                  .map((a: any) => userMap.get(a.user_id))
+                const assigneeIds = Array.from(new Set([
+                  ...(task.assignees || []).map((a: any) => Number(a.user_id)),
+                  ...(task.user_id ? [Number(task.user_id)] : [])
+                ]))
+                const taskAssigneeList = assigneeIds
+                  .map((uid: number) => userMap.get(uid))
                   .filter(Boolean)
 
                 return (
