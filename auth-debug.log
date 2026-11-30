@@ -1,0 +1,63 @@
+[2026-11-30T06:33:03.325Z] [onAPIError] {
+  "name": "PrismaClientKnownRequestError",
+  "code": "P2021",
+  "clientVersion": "5.22.0",
+  "meta": {
+    "modelName": "User",
+    "table": "users"
+  }
+}
+[2026-11-30T06:33:10.365Z] [onAPIError] {
+  "name": "PrismaClientKnownRequestError",
+  "code": "P2021",
+  "clientVersion": "5.22.0",
+  "meta": {
+    "modelName": "User",
+    "table": "users"
+  }
+}
+[2026-11-30T06:33:37.596Z] [onAPIError] {
+  "name": "PrismaClientKnownRequestError",
+  "code": "P2021",
+  "clientVersion": "5.22.0",
+  "meta": {
+    "modelName": "Verification",
+    "table": "verification"
+  }
+}
+[2026-11-30T06:33:40.381Z] [onAPIError] {
+  "name": "PrismaClientKnownRequestError",
+  "code": "P2021",
+  "clientVersion": "5.22.0",
+  "meta": {
+    "modelName": "Verification",
+    "table": "verification"
+  }
+}
+[2026-11-30T06:33:43.458Z] [onAPIError] {
+  "name": "PrismaClientKnownRequestError",
+  "code": "P2021",
+  "clientVersion": "5.22.0",
+  "meta": {
+    "modelName": "Verification",
+    "table": "verification"
+  }
+}
+[2026-11-30T06:33:56.667Z] [onAPIError] {
+  "name": "PrismaClientKnownRequestError",
+  "code": "P2021",
+  "clientVersion": "5.22.0",
+  "meta": {
+    "modelName": "User",
+    "table": "users"
+  }
+}
+[2026-11-30T06:34:13.539Z] [onAPIError] {
+  "name": "PrismaClientKnownRequestError",
+  "code": "P2021",
+  "clientVersion": "5.22.0",
+  "meta": {
+    "modelName": "User",
+    "table": "users"
+  }
+}
