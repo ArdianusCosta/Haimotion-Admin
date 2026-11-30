@@ -12,7 +12,9 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const id = parseInt(resolvedParams.id)
     if (isNaN(id)) return NextResponse.json({ error: 'Invalid ID' }, { status: 400 })
 
-    if (user.id !== id) {
+    const currentUserId = Number(user.id)
+    const isSelf = currentUserId === id
+    if (!isSelf) {
       requirePermission(user, 'users.update');
     }
 
@@ -46,8 +48,19 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     if (data.nik !== undefined) updateData.nik = data.nik || null
     if (data.address !== undefined) updateData.address = data.address || null
     if (data.avatar !== undefined) updateData.avatar = data.avatar || ''
-    if (data.role_id !== undefined) updateData.role_id = data.role_id === null ? null : parseInt(data.role_id)
-    if (data.status !== undefined) updateData.status = data.status
+    if (!isSelf) {
+      if (data.role_id !== undefined) updateData.role_id = data.role_id === null ? null : parseInt(data.role_id)
+      if (data.status !== undefined) updateData.status = data.status
+    } else if (data.role_id !== undefined || data.status !== undefined) {
+      // Allow self-update of role/status only if user has users.update permission
+      try {
+        requirePermission(user, 'users.update')
+        if (data.role_id !== undefined) updateData.role_id = data.role_id === null ? null : parseInt(data.role_id)
+        if (data.status !== undefined) updateData.status = data.status
+      } catch {
+        // Ignore role_id/status fields for regular self-service profile updates
+      }
+    }
 
     const updatedUser = await prisma.user.update({
       where: { id },
@@ -55,15 +68,17 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     })
     
     await logActivity({
-      userId: user.id,
+      userId: currentUserId,
       activityType: 'update',
       description: `Updated user: ${updatedUser.firstname} ${updatedUser.lastname}`
     });
 
     return NextResponse.json(updatedUser)
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error updating user:', error)
-    return NextResponse.json({ error: 'Failed to update user' }, { status: 500 })
+    const msg = error?.message || 'Failed to update user'
+    const status = msg.startsWith('Forbidden') ? 403 : msg === 'Unauthorized' ? 401 : 500
+    return NextResponse.json({ error: msg }, { status })
   }
 }
 
