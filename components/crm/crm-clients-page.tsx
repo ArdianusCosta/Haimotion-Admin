@@ -567,29 +567,30 @@ export function CrmClientsPage() {
 
       {/* View Details Sheet */}
       <Sheet open={!!selectedClientId} onOpenChange={(open) => !open && setSelectedClientId(null)}>
-        <SheetContent className="sm:max-w-[540px] overflow-y-auto">
+        <SheetContent className="sm:max-w-[540px] p-0 flex flex-col overflow-hidden">
           {isLoadingDetails ? (
-            <div className="space-y-4 pt-6">
+            <div className="space-y-4 p-6 pt-10">
               <Skeleton className="h-10 w-2/3" />
               <Skeleton className="h-24 w-full" />
               <Skeleton className="h-40 w-full" />
             </div>
           ) : clientDetails ? (
-            <div className="space-y-6 pt-4">
-              <SheetHeader>
-                <div className="flex items-center gap-3">
-                  <div className={`h-12 w-12 rounded-2xl bg-gradient-to-br ${getGradient(clientDetails.company_name)} flex items-center justify-center text-white text-lg font-bold shadow-md`}>
+            <>
+              <SheetHeader className="px-6 py-5 pr-12 border-b border-border/50 bg-background shrink-0">
+                <div className="flex items-center gap-3.5">
+                  <div className={`h-12 w-12 shrink-0 rounded-2xl bg-gradient-to-br ${getGradient(clientDetails.company_name)} flex items-center justify-center text-white text-lg font-bold shadow-md`}>
                     {getInitials(clientDetails.company_name)}
                   </div>
-                  <div>
-                    <SheetTitle className="text-xl font-bold">{clientDetails.company_name}</SheetTitle>
-                    <SheetDescription className="text-xs">
+                  <div className="min-w-0">
+                    <SheetTitle className="text-xl font-bold truncate">{clientDetails.company_name}</SheetTitle>
+                    <SheetDescription className="text-xs mt-0.5">
                       {clientDetails.industry || 'No industry set'} • Status: {clientDetails.status}
                     </SheetDescription>
                   </div>
                 </div>
               </SheetHeader>
 
+              <div className="flex-1 overflow-y-auto custom-scrollbar px-6 py-5 space-y-6">
               {/* Primary Contact Card */}
               <Card className="border border-border/50 shadow-sm bg-muted/20">
                 <CardContent className="p-4 space-y-2 text-xs">
@@ -598,10 +599,13 @@ export function CrmClientsPage() {
                   </h4>
                   {clientDetails.contacts?.length > 0 ? (
                     clientDetails.contacts.map((pic: any) => (
-                      <div key={pic.id} className="pt-1 space-y-1">
-                        <div className="font-semibold text-sm">{pic.name} {pic.is_primary && <span className="text-[10px] text-primary font-normal bg-primary/10 px-1.5 py-0.5 rounded">Primary</span>}</div>
-                        {pic.email && <div className="text-muted-foreground flex items-center gap-1.5"><Mail className="h-3 w-3" /> {pic.email}</div>}
-                        {pic.phone && <div className="text-muted-foreground flex items-center gap-1.5"><Phone className="h-3 w-3" /> {pic.phone}</div>}
+                      <div key={pic.id} className="pt-1 space-y-1.5">
+                        <div className="font-semibold text-sm flex items-center gap-2">
+                          <span>{pic.name}</span>
+                          {pic.is_primary && <span className="text-[10px] text-primary font-medium bg-primary/10 px-1.5 py-0.5 rounded">Primary</span>}
+                        </div>
+                        {pic.email && <div className="text-muted-foreground flex items-center gap-1.5"><Mail className="h-3.5 w-3.5 shrink-0" /> {pic.email}</div>}
+                        {pic.phone && <div className="text-muted-foreground flex items-center gap-1.5"><Phone className="h-3.5 w-3.5 shrink-0" /> {pic.phone}</div>}
                       </div>
                     ))
                   ) : (
@@ -612,17 +616,17 @@ export function CrmClientsPage() {
 
               {/* Linked Projects */}
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2.5 flex items-center gap-1.5">
                   <Briefcase className="h-3.5 w-3.5 text-sky-500" /> Linked Projects ({clientDetails.projects?.length || 0})
                 </h4>
                 {clientDetails.projects?.length === 0 ? (
-                  <p className="text-xs text-muted-foreground italic">No projects linked to this client yet.</p>
+                  <p className="text-xs text-muted-foreground italic rounded-lg border border-dashed border-border/60 p-3">No projects linked to this client yet.</p>
                 ) : (
                   <div className="space-y-2">
                     {clientDetails.projects.map((p: any) => (
-                      <div key={p.id} className="p-2.5 rounded-lg border border-border/50 bg-card text-xs flex justify-between items-center">
-                        <span className="font-semibold">{p.name}</span>
-                        <span className="text-[11px] bg-muted px-2 py-0.5 rounded-full font-medium">Status: {p.status}</span>
+                      <div key={p.id} className="p-3 rounded-lg border border-border/50 bg-card text-xs flex justify-between items-center gap-2">
+                        <span className="font-semibold truncate">{p.name}</span>
+                        <span className="text-[11px] bg-muted px-2.5 py-0.5 rounded-full font-medium shrink-0">Status: {p.status}</span>
                       </div>
                     ))}
                   </div>
@@ -631,20 +635,20 @@ export function CrmClientsPage() {
 
               {/* Associated Deals */}
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2.5 flex items-center gap-1.5">
                   <GitPullRequest className="h-3.5 w-3.5 text-emerald-500" /> Deals ({clientDetails.deals?.length || 0})
                 </h4>
                 {clientDetails.deals?.length === 0 ? (
-                  <p className="text-xs text-muted-foreground italic">No deals created for this client.</p>
+                  <p className="text-xs text-muted-foreground italic rounded-lg border border-dashed border-border/60 p-3">No deals created for this client.</p>
                 ) : (
                   <div className="space-y-2">
                     {clientDetails.deals.map((d: any) => (
-                      <div key={d.id} className="p-2.5 rounded-lg border border-border/50 bg-card text-xs flex justify-between items-center">
-                        <div>
-                          <p className="font-semibold">{d.title}</p>
-                          <p className="text-[11px] text-muted-foreground">Stage: {d.stage}</p>
+                      <div key={d.id} className="p-3 rounded-lg border border-border/50 bg-card text-xs flex justify-between items-center gap-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold truncate">{d.title}</p>
+                          <p className="text-[11px] text-muted-foreground mt-0.5">Stage: {d.stage}</p>
                         </div>
-                        <span className="font-bold text-emerald-600">
+                        <span className="font-bold text-emerald-600 shrink-0">
                           {d.value ? `Rp ${d.value.toLocaleString('id-ID')}` : '—'}
                         </span>
                       </div>
@@ -655,25 +659,27 @@ export function CrmClientsPage() {
 
               {/* Internal Notes */}
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2.5 flex items-center gap-1.5">
                   <FileText className="h-3.5 w-3.5 text-purple-500" /> Notes ({clientDetails.notes?.length || 0})
                 </h4>
-                <div className="space-y-2 mb-3">
-                  {clientDetails.notes?.map((n: any) => (
-                    <div key={n.id} className="p-2.5 rounded-lg bg-muted/40 border border-border/40 text-xs">
-                      <p className="text-foreground">{n.content}</p>
-                      <p className="text-[10px] text-muted-foreground mt-1">
-                        by {n.author?.firstname} • {new Date(n.created_at).toLocaleDateString()}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+                {clientDetails.notes?.length > 0 && (
+                  <div className="space-y-2 mb-3">
+                    {clientDetails.notes.map((n: any) => (
+                      <div key={n.id} className="p-3 rounded-lg bg-muted/40 border border-border/40 text-xs">
+                        <p className="text-foreground leading-relaxed">{n.content}</p>
+                        <p className="text-[10px] text-muted-foreground mt-1.5">
+                          by {n.author?.firstname} • {new Date(n.created_at).toLocaleDateString()}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="flex gap-2">
                   <Input
                     placeholder="Add a note for this client..."
                     value={newNoteContent}
                     onChange={(e) => setNewNoteContent(e.target.value)}
-                    className="text-xs h-9"
+                    className="text-xs h-9 flex-1"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && newNoteContent.trim()) {
                         addNoteMutation.mutate(newNoteContent.trim())
@@ -682,6 +688,7 @@ export function CrmClientsPage() {
                   />
                   <Button
                     size="sm"
+                    className="h-9 px-3 shrink-0"
                     disabled={!newNoteContent.trim() || addNoteMutation.isPending}
                     onClick={() => addNoteMutation.mutate(newNoteContent.trim())}
                   >
@@ -689,7 +696,8 @@ export function CrmClientsPage() {
                   </Button>
                 </div>
               </div>
-            </div>
+              </div>
+            </>
           ) : null}
         </SheetContent>
       </Sheet>
