@@ -537,6 +537,12 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
     return colors[id % colors.length]
   }
 
+  const getChatAvatarSrc = (avatar?: string | null) => {
+    if (!avatar) return undefined
+    if (avatar.startsWith('http') || avatar.startsWith('/') || avatar.startsWith('data:') || avatar.startsWith('blob:')) return avatar
+    return `/avatars/${avatar}`
+  }
+
   const filteredConversations = conversations.filter((c: any) => {
     if (chatFilter === 'direct') return c.type === 'thread'
     if (chatFilter === 'group') return c.type === 'group'
@@ -707,15 +713,18 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                             : 'bg-linear-to-br from-amber-500/20 via-orange-500/20 to-purple-500/20'
                         }`}>
                           {item.avatar ? (
-                            <img src={item.avatar} alt={item.name} className="size-full object-cover" />
+                            <img src={getChatAvatarSrc(item.avatar)} alt={item.name} className="size-full object-cover" />
                           ) : (
                             <Users className="size-4.5 text-primary" />
                           )}
                         </span>
                       ) : (
-                        <span className={`flex size-9 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-primary-foreground ${getAvatarColor(item.otherUserId)}`}>
-                          {item.initials}
-                        </span>
+                        <Avatar className="size-9 shrink-0">
+                          <AvatarImage src={getChatAvatarSrc(item.avatar)} alt={item.name} className="object-cover" />
+                          <AvatarFallback className={`text-[11px] font-semibold text-primary-foreground ${getAvatarColor(item.otherUserId)}`}>
+                            {item.initials}
+                          </AvatarFallback>
+                        </Avatar>
                       )}
                       {isOnline && <span className="absolute bottom-0 right-0 size-2.5 rounded-full border-2 border-background bg-green-500" />}
                     </div>
@@ -797,7 +806,7 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                             : 'bg-linear-to-br from-amber-500/20 via-orange-500/20 to-purple-500/20'
                         }`}>
                           {activeConversation.avatar ? (
-                            <img src={activeConversation.avatar} alt={activeConversation.name} className="size-full object-cover" />
+                            <img src={getChatAvatarSrc(activeConversation.avatar)} alt={activeConversation.name} className="size-full object-cover" />
                           ) : (
                             <Users className="size-5 text-primary" />
                           )}
@@ -823,9 +832,12 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                       title="Click to view profile"
                     >
                       <div className="relative">
-                        <span className={`flex size-9 items-center justify-center rounded-full text-[11px] font-semibold text-primary-foreground ${getAvatarColor(activeConversation.otherUserId)}`}>
-                          {activeConversation.initials}
-                        </span>
+                        <Avatar className="size-9">
+                          <AvatarImage src={getChatAvatarSrc(activeConversation.avatar)} alt={activeConversation.name} className="object-cover" />
+                          <AvatarFallback className={`text-[11px] font-semibold text-primary-foreground ${getAvatarColor(activeConversation.otherUserId)}`}>
+                            {activeConversation.initials}
+                          </AvatarFallback>
+                        </Avatar>
                         {onlineUsers.has(activeConversation.otherUserId) && <span className="absolute bottom-0 right-0 size-2.5 rounded-full border-2 border-background bg-green-500" />}
                       </div>
                       <div>
@@ -969,9 +981,12 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                   key={`msg-${item.id || index}`} 
                   className={`flex gap-3 relative group ${isOwn ? 'flex-row-reverse' : ''} ${item.is_pending ? 'opacity-75' : ''} transition-all duration-200`}
                 >
-                  <span className={`flex size-8 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${isOwn ? 'bg-accent text-accent-foreground' : 'bg-primary text-primary-foreground'}`}>
-                    {senderInitials}
-                  </span>
+                  <Avatar className="size-8 shrink-0">
+                    <AvatarImage src={getChatAvatarSrc(item.sender?.avatar)} alt={senderDisplayName} className="object-cover" />
+                    <AvatarFallback className={`text-[10px] font-semibold ${isOwn ? 'bg-accent text-accent-foreground' : 'bg-primary text-primary-foreground'}`}>
+                      {senderInitials}
+                    </AvatarFallback>
+                  </Avatar>
                   <div className={`flex max-w-[78%] flex-col gap-1 ${isOwn ? 'items-end' : 'items-start'}`}>
                     {/* For Group messages, display sender name and role if not own message */}
                     {!isOwn && isGroup && (
@@ -1251,7 +1266,7 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                             : 'bg-linear-to-br from-amber-500/20 via-orange-500/20 to-purple-500/20'
                         }`}>
                           {activeConversation.avatar ? (
-                            <img src={activeConversation.avatar} alt={activeConversation.name} className="size-full object-cover" />
+                            <img src={getChatAvatarSrc(activeConversation.avatar)} alt={activeConversation.name} className="size-full object-cover" />
                           ) : (
                             <Users className="size-7 text-primary" />
                           )}
@@ -1297,9 +1312,12 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                               >
                                 <div className="flex items-center gap-2 min-w-0">
                                   <div className="relative shrink-0">
-                                    <span className={`flex size-7 items-center justify-center rounded-full text-[10px] font-semibold text-primary-foreground ${getAvatarColor(member.id)}`}>
-                                      {member.name ? member.name[0]?.toUpperCase() : 'U'}
-                                    </span>
+                                    <Avatar className="size-7">
+                                      <AvatarImage src={getChatAvatarSrc(member.avatar)} alt={member.name} className="object-cover" />
+                                      <AvatarFallback className={`text-[10px] font-semibold text-primary-foreground ${getAvatarColor(member.id)}`}>
+                                        {member.name ? member.name[0]?.toUpperCase() : 'U'}
+                                      </AvatarFallback>
+                                    </Avatar>
                                     {isMemberOnline && (
                                       <span className="absolute bottom-0 right-0 size-2 rounded-full border-2 border-background bg-green-500" />
                                     )}
@@ -1388,9 +1406,12 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                     title="Click to view full profile"
                   >
                     <div className="relative mx-auto w-max">
-                      <span className={`flex size-14 items-center justify-center rounded-full text-base font-semibold text-primary-foreground ${getAvatarColor(activeConversation.otherUserId)} group-hover:scale-105 transition-transform`}>
-                        {activeConversation.initials}
-                      </span>
+                      <Avatar className="size-14 group-hover:scale-105 transition-transform">
+                        <AvatarImage src={getChatAvatarSrc(activeConversation.avatar)} alt={activeConversation.name} className="object-cover" />
+                        <AvatarFallback className={`text-base font-semibold text-primary-foreground ${getAvatarColor(activeConversation.otherUserId)}`}>
+                          {activeConversation.initials}
+                        </AvatarFallback>
+                      </Avatar>
                       {onlineUsers.has(activeConversation.otherUserId) && (
                         <span className="absolute bottom-0 right-0 size-3 rounded-full border-2 border-background bg-green-500" />
                       )}
