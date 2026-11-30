@@ -596,7 +596,7 @@ export async function createCrmDeal(data: any) {
         title: data.title.trim(),
         client_id: data.client_id ? Number(data.client_id) : null,
         lead_id: data.lead_id ? Number(data.lead_id) : null,
-        assigned_user_id: data.assigned_user_id ? Number(data.assigned_user_id) : user.id,
+        assigned_user_id: data.assigned_user_id ? Number(data.assigned_user_id) : Number(user.id),
         stage: data.stage || 'New',
         pipeline_id: data.pipeline_id ? Number(data.pipeline_id) : null,
         stage_id: data.stage_id ? Number(data.stage_id) : null,
@@ -787,7 +787,7 @@ export async function createCrmNote(data: { content: string; client_id?: number;
     const note = await prisma.crmNote.create({
       data: {
         content: data.content.trim(),
-        author_id: user.id,
+        author_id: Number(user.id),
         client_id: data.client_id ? Number(data.client_id) : null,
         lead_id: data.lead_id ? Number(data.lead_id) : null,
       },
@@ -821,7 +821,7 @@ export async function deleteCrmNote(id: number) {
     if (!note) return { success: false, error: 'Note not found.' }
 
     // Check ownership unless admin
-    if (note.author_id !== user.id && user.role_id !== 1 && user.role?.name?.toLowerCase() !== 'admin') {
+    if (note.author_id !== Number(user.id) && user.role_id !== 1 && user.role?.name?.toLowerCase() !== 'admin') {
       return { success: false, error: 'You can only delete your own notes.' }
     }
 
