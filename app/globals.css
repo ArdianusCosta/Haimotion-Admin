@@ -294,11 +294,11 @@ body.cewek [data-slot="dialog-content"] textarea {
 /* Decorative Elements for Themes */
 
 /* --- CEWEK THEME --- */
-.cewek .bg-card {
+.cewek .bg-card:not(.fixed):not(.absolute):not(.sticky) {
   position: relative;
 }
 
-.cewek .bg-card::after {
+.cewek .bg-card:not(.fixed):not(.absolute):not(.sticky)::after {
   content: "🐱";
   position: absolute;
   bottom: -5px;
