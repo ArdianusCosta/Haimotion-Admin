@@ -21,18 +21,29 @@ const TASK_STATUS_MAP: Record<number, string> = {
 function stripHtml(html: string | null) {
   if (!html) return ''
   let text = html;
-  let previous = '';
-  while (text !== previous) {
-    previous = text;
-    text = text.replace(/&amp;/g, '&')
-               .replace(/&lt;/g, '<')
-               .replace(/&gt;/g, '>')
-               .replace(/&quot;/g, '"')
-               .replace(/&#039;/g, "'")
-               .replace(/&nbsp;/g, ' ');
+  for (let i = 0; i < 3; i++) {
+    const previous = text;
+    text = text.replace(/&amp;/gi, '&')
+               .replace(/&lt;/gi, '<')
+               .replace(/&gt;/gi, '>')
+               .replace(/&quot;/gi, '"')
+               .replace(/&#0*39;/gi, "'")
+               .replace(/&apos;/gi, "'")
+               .replace(/&nbsp;/gi, ' ')
+               .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(Number(dec)))
+               .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    if (text === previous) break;
   }
-  text = text.replace(/<[^>]*>?/gm, ' ');
-  return text.replace(/\s+/g, ' ').trim();
+  text = text
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, '\n')
+    .replace(/<[^>]*>?/gm, '');
+  return text
+    .replace(/\r\n/g, '\n')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 function getTagColor(tag: string | null) {
@@ -116,7 +127,10 @@ export async function getTasksData() {
     })
 
     const formattedTasks = tasks.map(task => {
-      const assignedIds = task.assignees.map(a => a.user_id)
+      const assignedIds = Array.from(new Set([
+        ...task.assignees.map(a => a.user_id),
+        ...(task.user_id ? [task.user_id] : [])
+      ]))
       const assignees = formattedUsers.filter(u => assignedIds.includes(u.id))
       const comments = commentsCount.find(c => c.task_id === task.id)?._count.id || 0
       const attachments = attachmentsCount.find(c => c.task_id === task.id)?._count.id || 0
@@ -128,13 +142,16 @@ export async function getTasksData() {
         projectName: projects.find(p => p.id === task.project_id)?.name || 'Unknown Project',
         title: task.task,
         description: stripHtml(task.description),
-        rawDescription: task.description,
+        rawDescription: stripHtml(task.description),
         status: task.status ?? 1,
         statusName: TASK_STATUS_MAP[task.status ?? 1] || 'Unknown',
         tag: task.content_pillar || task.platform || 'General',
         tagColor: getTagColor(task.content_pillar || task.platform),
+        createdBy: task.created_by ?? null,
+        referenceLinks: task.reference_links || '',
         assignees,
         comments,
+        commentCount: comments,
         attachments,
         date: task.date_created.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
         fullDate: task.date_created.toISOString(),
@@ -149,19 +166,24 @@ export async function getTasksData() {
   }
 }
 
-export async function createTask(data: { title: string, description: string, status: number, assignees: number[], projectId: number, dueDate?: string }) {
+export async function createTask(data: { title: string, description: string, status: number, assignees: number[], projectId: number, dueDate?: string, referenceLinks?: string }) {
   try {
     const user = await requireAuth();
     requirePermission(user, "tasks.create");
+    const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id)
+    const uniqueAssignees = Array.from(new Set((data.assignees || []).map(a => Number(a)).filter(n => !isNaN(n) && n > 0)))
     const task = await prisma.task_list.create({
       data: {
         task: data.title,
         description: data.description || '',
         status: data.status,
-        project_id: data.projectId,
+        project_id: Number(data.projectId),
+        created_by: uid,
+        user_id: uniqueAssignees[0] ?? uid,
+        reference_links: data.referenceLinks?.trim() || null,
         end_date: data.dueDate ? new Date(data.dueDate) : null,
         assignees: {
-          create: data.assignees.map(uid => ({ user_id: Number(uid) }))
+          create: uniqueAssignees.map(assigneeId => ({ user_id: assigneeId }))
         }
       }
     })
@@ -173,18 +195,21 @@ export async function createTask(data: { title: string, description: string, sta
     })
 
     revalidatePath('/kanban')
-    return { success: true, data: task }
+    revalidatePath('/tasks')
+    revalidatePath('/my-tasks')
+    return { success: true, isUpdate: false, data: task }
   } catch (error: any) {
     console.error('Error creating task:', error)
     return { success: false, error: error.message }
   }
 }
 
-export async function updateTask(id: number, data: { title: string, description: string, status: number, assignees: number[], projectId: number, dueDate?: string }) {
+export async function updateTask(id: number, data: { title: string, description: string, status: number, assignees: number[], projectId: number, dueDate?: string, referenceLinks?: string }) {
   try {
     const user = await requireAuth();
     const hasAccess = await canAccessTask(user, id, 'editor');
     if (!hasAccess) return { success: false, error: 'Unauthorized' };
+    const uniqueAssignees = Array.from(new Set((data.assignees || []).map(a => Number(a)).filter(n => !isNaN(n) && n > 0)))
     
     const task = await prisma.$transaction(async (tx) => {
       await tx.taskAssignee.deleteMany({ where: { task_id: id } });
@@ -195,11 +220,13 @@ export async function updateTask(id: number, data: { title: string, description:
           task: data.title,
           description: data.description || '',
           status: data.status,
-          project_id: data.projectId,
+          project_id: Number(data.projectId),
+          user_id: uniqueAssignees[0] ?? undefined,
+          ...(data.referenceLinks !== undefined ? { reference_links: data.referenceLinks?.trim() || null } : {}),
           end_date: data.dueDate ? new Date(data.dueDate) : null,
           date_updated: new Date(),
           assignees: {
-            create: data.assignees.map(uid => ({ user_id: Number(uid) }))
+            create: uniqueAssignees.map(assigneeId => ({ user_id: assigneeId }))
           }
         }
       });
@@ -212,7 +239,9 @@ export async function updateTask(id: number, data: { title: string, description:
     })
     
     revalidatePath('/kanban')
-    return { success: true, data: task }
+    revalidatePath('/tasks')
+    revalidatePath('/my-tasks')
+    return { success: true, isUpdate: true, data: task }
   } catch (error: any) {
     console.error('Error updating task:', error)
     return { success: false, error: error.message }
@@ -224,13 +253,16 @@ export async function deleteTask(id: number) {
     const user = await requireAuth();
     const hasAccess = await canAccessTask(user, id, 'manager');
     if (!hasAccess) return { success: false, error: 'Unauthorized' };
-    // Delete related comments and attachments first (cascade simulation)
-    await prisma.task_comments.deleteMany({ where: { task_id: id } })
-    await prisma.task_attachments.deleteMany({ where: { task_id: id } })
-    await prisma.user_productivity.deleteMany({ where: { task_id: id } })
-    
-    const task = await prisma.task_list.delete({
-      where: { id }
+
+    await prisma.$transaction(async (tx) => {
+      await tx.taskAssignee.deleteMany({ where: { task_id: id } })
+      await tx.taskChecklist.deleteMany({ where: { task_id: id } })
+      await tx.taskDependency.deleteMany({ where: { OR: [{ task_id: id }, { depends_on_id: id }] } })
+      await tx.meeting.updateMany({ where: { task_id: id }, data: { task_id: null } })
+      await tx.task_comments.deleteMany({ where: { task_id: id } })
+      await tx.task_attachments.deleteMany({ where: { task_id: id } })
+      await tx.user_productivity.deleteMany({ where: { task_id: id } })
+      await tx.task_list.delete({ where: { id } })
     })
     
     await logActivity({
@@ -240,6 +272,8 @@ export async function deleteTask(id: number) {
     })
 
     revalidatePath('/kanban')
+    revalidatePath('/tasks')
+    revalidatePath('/my-tasks')
     return { success: true }
   } catch (error: any) {
     console.error('Error deleting task:', error)
@@ -309,11 +343,15 @@ export async function getTaskForEdit(taskId: number) {
       task: {
         id: task.id,
         title: task.task,
-        description: task.description || '',
+        description: stripHtml(task.description),
         status: task.status ?? 1,
         projectId: task.project_id,
-        assignees: task.assignees.map(a => Number(a.user_id)),
-        dueDate: task.end_date ? task.end_date.toISOString().split('T')[0] : ''
+        assignees: Array.from(new Set([
+          ...task.assignees.map(a => Number(a.user_id)),
+          ...(task.user_id ? [Number(task.user_id)] : [])
+        ])),
+        dueDate: task.end_date ? task.end_date.toISOString().split('T')[0] : '',
+        referenceLinks: task.reference_links || ''
       }
     };
   } catch (error: any) {

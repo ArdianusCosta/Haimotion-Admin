@@ -81,6 +81,7 @@ const workMenu: MenuItem[] = [
   { label: 'Project', icon: ClipboardList },
   { label: 'Kanban', icon: Check },
   { label: 'Tasks', icon: ListTodo },
+  { label: 'My Tasks', icon: UserCheck },
   { label: 'Calendar', icon: CalendarDays },
 ]
 const apps: MenuItem[] = [
@@ -141,6 +142,7 @@ const sectionPermissionMap: Record<string, string> = {
   'Project': 'projects.view',
   'Kanban': 'tasks.view',
   'Tasks': 'tasks.view',
+  'My Tasks': 'tasks.view',
   'Calendar': 'calendar.view',
   'Meetings': 'meetings.view',
   // Finance (all finance sections require finance.view)
@@ -918,7 +920,8 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
               case 'Calendar': return <CalendarPage />
               case 'Settings': return <SettingsPage user={user} />
               case 'Project': return <ProjectPage slug={slug} />
-              case 'Tasks': return <TasksPage />
+              case 'Tasks': return <TasksPage mode="all" />
+              case 'My Tasks': return <TasksPage mode="my-tasks" />
               case 'AI Assistant': return <AiPage />
               case 'Finance Dashboard': return <FinanceOverviewPage user={user} />
               case 'Finance Overview': return <FinanceOverviewPage user={user} />

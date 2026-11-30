@@ -138,6 +138,8 @@ export default async function Page({ params }: { params: Promise<{ slug?: string
         'projects': 'Project',
         'kanban': 'Kanban',
         'tasks': 'Tasks',
+        'my-tasks': 'My Tasks',
+        'mytasks': 'My Tasks',
         'calendar': 'Calendar',
         'meetings': 'Meetings',
         'layouts': 'Layouts',

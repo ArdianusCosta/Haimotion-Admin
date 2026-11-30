@@ -1,4 +1,4 @@
-import { Calendar, FolderDot, Trash2, Video, Clock, Pencil } from 'lucide-react'
+import { Calendar, FolderDot, Trash2, Video, Clock, Pencil, Link2, ExternalLink } from 'lucide-react'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { TASK_STATUS_MAP } from '@/types/tasks'
@@ -55,6 +55,35 @@ export function TaskDetailsDialog({ onEditTask }: { onEditTask: (task: Task) => 
                   {selectedTask.description || <span className="text-muted-foreground italic">No description provided.</span>}
                 </div>
               </div>
+
+              {selectedTask.referenceLinks && selectedTask.referenceLinks.trim() && (
+                <div>
+                  <h4 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-1.5">
+                    <Link2 className="size-3 text-primary" /> Reference Links (Acuan Design)
+                  </h4>
+                  <div className="flex flex-col gap-2">
+                    {selectedTask.referenceLinks
+                      .split(/[\n,]+/)
+                      .map((l: string) => l.trim())
+                      .filter(Boolean)
+                      .map((link: string, idx: number) => {
+                        const href = link.startsWith('http://') || link.startsWith('https://') ? link : `https://${link}`
+                        return (
+                          <a
+                            key={idx}
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center justify-between gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3.5 py-2.5 text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
+                          >
+                            <span className="truncate">{link}</span>
+                            <ExternalLink className="size-3.5 shrink-0" />
+                          </a>
+                        )
+                      })}
+                  </div>
+                </div>
+              )}
               
               {selectedTask.assignees.length > 0 && (
                 <div>

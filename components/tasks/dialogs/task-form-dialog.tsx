@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import { Loader2, Tag, X, Inbox, CalendarIcon, FolderDot, MessageSquare } from 'lucide-react'
+import { Loader2, Tag, X, Inbox, CalendarIcon, FolderDot, MessageSquare, Link2, ExternalLink } from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { TASK_STATUS_MAP } from '@/types/tasks'
 import { useTasks } from '../tasks-provider'
@@ -289,6 +289,44 @@ export function TaskFormDialog({
                     className="flex min-h-[90px] w-full rounded-lg border border-border/60 bg-card/50 p-3 text-xs leading-relaxed ring-offset-background placeholder:text-muted-foreground/70 outline-none transition-all focus:bg-background focus-visible:ring-1 focus-visible:ring-primary custom-scrollbar shadow-xs"
                     placeholder="Provide a detailed description of the task..."
                   />
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="referenceLinks" className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                    <Link2 className="size-3.5 text-primary" />
+                    Reference Links (Acuan Design)
+                  </Label>
+                  <textarea
+                    id="referenceLinks"
+                    value={formData.referenceLinks || ''}
+                    onChange={e => setFormData({ ...formData, referenceLinks: e.target.value })}
+                    rows={2}
+                    className="flex min-h-[60px] w-full rounded-lg border border-border/60 bg-card/50 p-3 text-xs leading-relaxed ring-offset-background placeholder:text-muted-foreground/70 outline-none transition-all focus:bg-background focus-visible:ring-1 focus-visible:ring-primary custom-scrollbar shadow-xs"
+                    placeholder="Paste Figma, Google Drive, Pinterest, atau link referensi design lainnya (1 link per baris)..."
+                  />
+                  {formData.referenceLinks && formData.referenceLinks.trim() && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {formData.referenceLinks
+                        .split(/[\n,]+/)
+                        .map((l: string) => l.trim())
+                        .filter(Boolean)
+                        .map((link: string, idx: number) => {
+                          const href = link.startsWith('http://') || link.startsWith('https://') ? link : `https://${link}`
+                          return (
+                            <a
+                              key={idx}
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary hover:bg-primary/20 transition-colors max-w-full truncate"
+                            >
+                              <ExternalLink className="size-3 shrink-0" />
+                              <span className="truncate max-w-[240px]">{link}</span>
+                            </a>
+                          )
+                        })}
+                    </div>
+                  )}
                 </div>
               </div>
 

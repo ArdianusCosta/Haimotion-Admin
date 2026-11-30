@@ -7,9 +7,11 @@ import { toast } from 'sonner'
 import { Task, Project, User } from '@/types/tasks'
 
 export type TaskTab = 'all' | 'my-tasks' | 'assigned' | 'due-soon'
+export type TasksMode = 'all' | 'my-tasks'
 
 interface TasksContextType {
   // Data
+  mode: TasksMode
   tasks: Task[]
   projects: Project[]
   users: User[]
@@ -62,7 +64,7 @@ interface TasksContextType {
 
 const TasksContext = createContext<TasksContextType | undefined>(undefined)
 
-export function TasksProvider({ children }: { children: React.ReactNode }) {
+export function TasksProvider({ children, mode = 'all' }: { children: React.ReactNode; mode?: TasksMode }) {
   const queryClient = useQueryClient()
   
   const { data, isLoading: loading } = useQuery({
@@ -74,10 +76,18 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
     }
   })
 
-  const tasks = (data?.tasks || []) as Task[]
+  const allTasks = (data?.tasks || []) as Task[]
   const projects = (data?.projects || []) as Project[]
   const users = (data?.users || []) as User[]
   const currentUserId = data?.currentUserId || 0
+
+  const tasks = useMemo(() => {
+    if (mode !== 'my-tasks') return allTasks
+    return allTasks.filter((t: any) =>
+      t.assignees.some((a: any) => Number(a.id) === currentUserId) ||
+      (t.assignees.length === 0 && Number(t.createdBy) === currentUserId)
+    )
+  }, [allTasks, mode, currentUserId])
 
   const [selectedTab, setSelectedTab] = useState<TaskTab>('all')
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null)
@@ -139,7 +149,8 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
         status: newStatus,
         assignees: task.assignees.map((a:any)=>a.id),
         projectId: task.projectId,
-        dueDate: task.dueDate
+        dueDate: task.dueDate,
+        referenceLinks: task.referenceLinks
       })
     },
     onMutate: async (task) => {
@@ -171,7 +182,8 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
         status: newStatus,
         assignees: task.assignees.map((a:any)=>a.id),
         projectId: task.projectId,
-        dueDate: task.dueDate
+        dueDate: task.dueDate,
+        referenceLinks: task.referenceLinks
       })
     },
     onMutate: async ({ task, newStatus }) => {
@@ -238,7 +250,7 @@ export function TasksProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <TasksContext.Provider value={{
-      tasks, projects, users, currentUserId, loading,
+      mode, tasks, projects, users, currentUserId, loading,
       selectedTab, setSelectedTab,
       selectedProjectId, setSelectedProjectId,
       searchQuery, setSearchQuery,

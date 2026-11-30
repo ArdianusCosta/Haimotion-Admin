@@ -1,7 +1,7 @@
 import { useTasks, TaskTab } from './tasks-provider'
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
-import { CheckCircle2, Circle, Clock, MessageSquare, MoreHorizontal, Calendar, FolderDot, User as UserIcon, ListFilter, ArrowDownAZ, Search, LayoutGrid } from 'lucide-react'
+import { CheckCircle2, Circle, Clock, MessageSquare, MoreHorizontal, Calendar, FolderDot, User as UserIcon, ListFilter, ArrowDownAZ, Search, LayoutGrid, Link2 } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { TASK_STATUS_MAP } from '@/types/tasks'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 export function TasksList({ onEditTask }: { onEditTask: (task: Task) => void }) {
   const { 
-    filteredTasks, loading, projects,
+    mode, filteredTasks, loading, projects,
     handleToggleTaskStatus, handleStatusChange,
     changeStatusMutation, toggleStatusMutation,
     selectedTask, setSelectedTask, setTaskDetailsOpen,
@@ -58,12 +58,16 @@ export function TasksList({ onEditTask }: { onEditTask: (task: Task) => void }) 
     )
   }
 
-  const tabs: { id: TaskTab; label: string }[] = [
-    { id: 'all', label: 'All' },
-    { id: 'my-tasks', label: 'My Tasks' },
-    { id: 'assigned', label: 'Assigned' },
-    { id: 'due-soon', label: 'Due Soon' }
-  ]
+  const tabs: { id: TaskTab; label: string }[] = mode === 'my-tasks'
+    ? [
+        { id: 'all', label: 'All My Tasks' },
+        { id: 'due-soon', label: 'Due Soon' }
+      ]
+    : [
+        { id: 'all', label: 'All' },
+        { id: 'assigned', label: 'Assigned' },
+        { id: 'due-soon', label: 'Due Soon' }
+      ]
 
   const todayStr = new Date().toISOString().split('T')[0]
   
@@ -170,7 +174,12 @@ export function TasksList({ onEditTask }: { onEditTask: (task: Task) => void }) 
               </div>
 
               <div className="flex items-center gap-3 pr-2">
-                {task.commentCount > 0 && (
+                {task.referenceLinks && task.referenceLinks.trim().length > 0 && (
+                  <div className="flex items-center gap-1 text-primary/80 text-xs font-medium" title="Has design reference link">
+                    <Link2 className="size-3.5" />
+                  </div>
+                )}
+                {task.commentCount && task.commentCount > 0 && (
                   <div className="flex items-center gap-1 text-muted-foreground text-xs font-medium">
                     <MessageSquare className="size-3.5" /> {task.commentCount}
                   </div>

@@ -18,7 +18,7 @@ import { Task } from '@/types/tasks'
 
 function TasksContent() {
   const { 
-    projects, setTaskDialogOpen, 
+    mode, projects, currentUserId, setTaskDialogOpen, 
     deleteDialogOpen, setDeleteDialogOpen, executeDelete, deleteTaskMutation,
     isScheduleMeetingOpen, setIsScheduleMeetingOpen, selectedTask,
     saveTaskMutation, todayCount, upcomingCount, overdueCount, completedCount
@@ -31,7 +31,8 @@ function TasksContent() {
     status: 1,
     projectId: 0,
     assignees: [] as number[],
-    dueDate: ''
+    dueDate: '',
+    referenceLinks: ''
   })
 
   const openNewTaskDialog = () => {
@@ -41,8 +42,9 @@ function TasksContent() {
       description: '',
       status: 1,
       projectId: projects[0]?.id || 0,
-      assignees: [],
-      dueDate: ''
+      assignees: mode === 'my-tasks' && currentUserId > 0 ? [currentUserId] : [],
+      dueDate: '',
+      referenceLinks: ''
     })
     setTaskDialogOpen(true)
   }
@@ -57,18 +59,20 @@ function TasksContent() {
         status: res.task.status,
         projectId: res.task.projectId,
         assignees: res.task.assignees,
-        dueDate: res.task.dueDate
+        dueDate: res.task.dueDate,
+        referenceLinks: res.task.referenceLinks || ''
       })
     } else {
       const assigneeIds = (task.assignees || []).map((a: any) => Number(a.id))
       setFormData({
         id: task.dbId,
         title: task.title,
-        description: task.rawDescription || task.description || '',
+        description: task.description || '',
         status: task.status,
         projectId: task.projectId,
         assignees: assigneeIds,
-        dueDate: task.dueDate ? task.dueDate.split('T')[0] : ''
+        dueDate: task.dueDate ? task.dueDate.split('T')[0] : '',
+        referenceLinks: task.referenceLinks || ''
       })
     }
     setTaskDialogOpen(true)
@@ -82,12 +86,14 @@ function TasksContent() {
     }
     
     saveTaskMutation.mutate({
+      id: formData.id || undefined,
       title: formData.title,
       description: formData.description,
       status: formData.status,
       assignees: formData.assignees,
       projectId: formData.projectId,
-      dueDate: formData.dueDate
+      dueDate: formData.dueDate,
+      referenceLinks: formData.referenceLinks
     })
   }
 
@@ -98,8 +104,12 @@ function TasksContent() {
         {/* Top Navigation Bar */}
         <div className="flex items-center justify-between border-b border-border/40 bg-background/95 px-6 py-5 sticky top-0 z-30 backdrop-blur supports-[backdrop-filter]:bg-background/60">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-foreground">Tasks</h1>
-            <p className="hidden sm:block text-sm text-muted-foreground mt-0.5">Manage and organize your team's work</p>
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
+              {mode === 'my-tasks' ? 'My Tasks' : 'Tasks'}
+            </h1>
+            <p className="hidden sm:block text-sm text-muted-foreground mt-0.5">
+              {mode === 'my-tasks' ? 'Tasks assigned to your account' : "Manage and organize your team's work"}
+            </p>
           </div>
           <Button onClick={openNewTaskDialog} className="shadow-sm bg-primary/90 hover:bg-primary h-9 px-4 md:hidden">
             <Plus className="mr-2 size-4" /> New Task
@@ -170,9 +180,9 @@ function TasksContent() {
   )
 }
 
-export function TasksPage() {
+export function TasksPage({ mode = 'all' }: { mode?: 'all' | 'my-tasks' }) {
   return (
-    <TasksProvider>
+    <TasksProvider mode={mode}>
       <TasksContent />
     </TasksProvider>
   )

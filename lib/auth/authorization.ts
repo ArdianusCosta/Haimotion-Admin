@@ -118,6 +118,10 @@ export async function canAccessProject(user: any, projectId: number, accessLevel
 }
 
 export async function canAccessTask(user: any, taskId: number, accessLevel: 'viewer' | 'editor' | 'manager' = 'viewer'): Promise<boolean> {
+  if (user.role_id === 1 || user.role?.name?.toLowerCase()?.includes('admin') || user.type === 1) return true;
+  if (accessLevel === 'manager' && hasPermission(user, 'tasks.delete')) return true;
+  if (accessLevel === 'editor' && hasPermission(user, 'tasks.update')) return true;
+
   const task = await prisma.task_list.findUnique({ 
     where: { id: taskId },
     include: { assignees: true }
@@ -125,7 +129,7 @@ export async function canAccessTask(user: any, taskId: number, accessLevel: 'vie
   if (!task) return false;
 
   // Creator has full access
-  if (task.created_by === user.id) return true;
+  if (task.created_by === user.id || task.user_id === user.id) return true;
 
   // Assignee checking
   const isAssignee = task.assignees.some(a => a.user_id === user.id);
