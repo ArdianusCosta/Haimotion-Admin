@@ -18,7 +18,7 @@ import { Task } from '@/types/tasks'
 
 function TasksContent() {
   const { 
-    mode, projects, currentUserId, setTaskDialogOpen, 
+    mode, projects, currentUserId, selectedProjectId, setTaskDialogOpen, 
     deleteDialogOpen, setDeleteDialogOpen, executeDelete, deleteTaskMutation,
     isScheduleMeetingOpen, setIsScheduleMeetingOpen, selectedTask,
     saveTaskMutation, todayCount, upcomingCount, overdueCount, completedCount
@@ -41,7 +41,7 @@ function TasksContent() {
       title: '',
       description: '',
       status: 1,
-      projectId: projects[0]?.id || 0,
+      projectId: selectedProjectId || projects[0]?.id || 0,
       assignees: mode === 'my-tasks' && currentUserId > 0 ? [currentUserId] : [],
       dueDate: '',
       referenceLinks: ''

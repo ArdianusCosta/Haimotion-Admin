@@ -52,23 +52,21 @@ export function TaskFormDialog({
 
   return (
     <Dialog open={taskDialogOpen} onOpenChange={setTaskDialogOpen}>
-      <DialogContent className={`${formData.id > 0 ? "sm:max-w-4xl w-[95vw]" : "sm:max-w-[520px]"} p-0 overflow-hidden border-border/60 shadow-2xl`}>
-        <div className={formData.id > 0 ? "flex flex-col md:flex-row h-full max-h-[85vh]" : "max-h-[85vh] overflow-y-auto"}>
+      <DialogContent className={`${formData.id > 0 ? "sm:max-w-4xl w-[95vw]" : "sm:max-w-[620px] w-[95vw]"} p-0 overflow-hidden border-border/60 shadow-2xl rounded-2xl`}>
+        <div className={formData.id > 0 ? "flex flex-col md:flex-row h-[85vh] max-h-[88vh]" : "flex flex-col max-h-[88vh]"}>
           
           {/* Left Column (Task Form) */}
-          <form onSubmit={handleSaveTask} className={`flex flex-col bg-background/50 backdrop-blur-sm min-w-0 ${formData.id > 0 ? 'flex-1 w-full overflow-y-auto custom-scrollbar' : 'p-6'}`}>
-            <div className={formData.id > 0 ? "p-6 pb-4 border-b border-border/40" : "pb-4"}>
+          <form onSubmit={handleSaveTask} className="flex flex-col flex-1 min-w-0 min-h-0 bg-background/50 backdrop-blur-sm">
+            <div className="px-6 py-4 pr-12 border-b border-border/50 bg-background/95 shrink-0">
               <DialogHeader>
-                <DialogTitle className="text-xl font-bold tracking-tight">{formData.id ? 'Task Details' : 'Create Task'}</DialogTitle>
-                {formData.id > 0 && (
-                  <div className="text-xs text-muted-foreground mt-1">
-                    Manage task details, assignees, and status.
-                  </div>
-                )}
+                <DialogTitle className="text-lg font-bold tracking-tight">{formData.id ? 'Task Details' : 'Create New Task'}</DialogTitle>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {formData.id > 0 ? 'Manage task details, assignees, reference links, and status.' : 'Fill in the task details, assign team members, and attach design references.'}
+                </p>
               </DialogHeader>
             </div>
             
-            <div className={`flex flex-col gap-6 ${formData.id > 0 ? "p-6" : ""}`}>
+            <div className="flex-1 overflow-y-auto custom-scrollbar px-6 py-5 space-y-5">
               {/* Section 1: Basic Information */}
               <div className="space-y-4">
                 <div className="flex items-center gap-2">
@@ -332,8 +330,8 @@ export function TaskFormDialog({
 
             </div>
             
-            {/* Sticky Form Footer Bar */}
-            <div className={`mt-auto sticky bottom-0 bg-background/95 backdrop-blur-xs border-t border-border/40 p-4 px-6 flex justify-end gap-2.5 shrink-0 ${formData.id === 0 ? "rounded-b-lg" : ""}`}>
+            {/* Fixed Form Footer Bar */}
+            <div className="bg-background/95 backdrop-blur-xs border-t border-border/50 px-6 py-4 flex justify-end gap-2.5 shrink-0">
               <Button type="button" variant="outline" size="sm" className="h-9 px-4 font-medium border-border/60 hover:bg-muted transition-colors cursor-pointer" onClick={() => setTaskDialogOpen(false)}>
                 Cancel
               </Button>
