@@ -14,10 +14,11 @@ export function KpiSummaryCards({ data, user }: KpiSummaryCardsProps) {
   const { language } = useLanguage()
   const isId = language === 'id'
 
-  const isAdmin = Boolean(
+  const canAccessUsers = Boolean(
     user?.role_id === 1 ||
     user?.type === 1 ||
-    user?.role?.name?.toLowerCase()?.includes('admin')
+    user?.role?.name?.toLowerCase()?.includes('admin') ||
+    user?.role?.permissions?.some((p: any) => p.permission === 'users.view')
   )
 
   const { kpis } = data
@@ -33,9 +34,9 @@ export function KpiSummaryCards({ data, user }: KpiSummaryCardsProps) {
 
       {/* ── Total Users Card (special) ── */}
       <div
-        onClick={isAdmin ? () => router.push('/user-management') : undefined}
+        onClick={canAccessUsers ? () => router.push('/user-management') : undefined}
         className={`group relative overflow-hidden rounded-xl border border-border bg-card p-5 sm:p-6 shadow-xs transition-all duration-200 flex items-center justify-between min-w-0 gap-3 ${
-          isAdmin ? 'hover:shadow-md hover:border-amber-500/40 cursor-pointer' : 'cursor-default'
+          canAccessUsers ? 'hover:shadow-md hover:border-amber-500/40 cursor-pointer' : 'cursor-default'
         }`}
       >
         <div className="min-w-0 flex-1">
