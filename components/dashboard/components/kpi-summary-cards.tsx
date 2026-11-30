@@ -6,12 +6,19 @@ import { useLanguage } from '@/components/language-provider'
 
 interface KpiSummaryCardsProps {
   data: any
+  user?: any
 }
 
-export function KpiSummaryCards({ data }: KpiSummaryCardsProps) {
+export function KpiSummaryCards({ data, user }: KpiSummaryCardsProps) {
   const router = useRouter()
   const { language } = useLanguage()
   const isId = language === 'id'
+
+  const isAdmin = Boolean(
+    user?.role_id === 1 ||
+    user?.type === 1 ||
+    user?.role?.name?.toLowerCase()?.includes('admin')
+  )
 
   const { kpis } = data
 
@@ -26,8 +33,10 @@ export function KpiSummaryCards({ data }: KpiSummaryCardsProps) {
 
       {/* ── Total Users Card (special) ── */}
       <div
-        onClick={() => router.push('/users')}
-        className="group relative overflow-hidden rounded-xl border border-border bg-card p-5 sm:p-6 shadow-xs hover:shadow-md hover:border-amber-500/40 transition-all duration-200 cursor-pointer flex items-center justify-between min-w-0 gap-3"
+        onClick={isAdmin ? () => router.push('/user-management') : undefined}
+        className={`group relative overflow-hidden rounded-xl border border-border bg-card p-5 sm:p-6 shadow-xs transition-all duration-200 flex items-center justify-between min-w-0 gap-3 ${
+          isAdmin ? 'hover:shadow-md hover:border-amber-500/40 cursor-pointer' : 'cursor-default'
+        }`}
       >
         <div className="min-w-0 flex-1">
           {/* active / resign */}

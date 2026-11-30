@@ -215,7 +215,7 @@ export function MainDashboard({ user }: { user: any }) {
       </div>
 
       {/* 2. TOP METRIC CARDS & STATUS RIBBON (Total Users, Total Projects, Total Tasks + 6 Status Badges) */}
-      <KpiSummaryCards data={data} />
+      <KpiSummaryCards data={data} user={user} />
 
       {/* 3. ROW: PROJECT PROGRESS TRENDS & RECENT ACTIVITIES (Matches screenshot!) */}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] min-w-0">
