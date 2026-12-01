@@ -542,7 +542,10 @@ export async function getMyPayslips(payrollId?: number) {
   const canViewAll = hasPermission(user, 'hr.view')
 
   const myPayrolls = await prisma.hrPayroll.findMany({
-    where: { employee_id: uid },
+    where: {
+      employee_id: uid,
+      status: 'Paid',
+    },
     include: {
       employee: {
         select: {
@@ -555,7 +558,7 @@ export async function getMyPayslips(payrollId?: number) {
         },
       },
     },
-    orderBy: { created_at: 'desc' },
+    orderBy: [{ period: 'desc' }, { created_at: 'desc' }],
   })
 
   let selectedPayroll = payrollId
@@ -638,13 +641,15 @@ export async function createPayroll(data: any) {
     description: `Created payroll for employee ${data.employeeId} period ${data.period}`
   })
 
-  notifyPayroll({
-    employeeId: parseInt(data.employeeId, 10),
-    period: data.period,
-    netPay,
-    status: payroll.status,
-    payrollId: payroll.id,
-  }).catch(err => console.warn('Payroll create notification error:', err))
+  if (String(payroll.status).toLowerCase() === 'paid') {
+    notifyPayroll({
+      employeeId: parseInt(data.employeeId, 10),
+      period: data.period,
+      netPay,
+      status: payroll.status,
+      payrollId: payroll.id,
+    }).catch(err => console.warn('Payroll create notification error:', err))
+  }
 
   return payroll;
 }
@@ -738,7 +743,7 @@ export async function updatePayroll(data: {
     description: `Updated payroll status for ${updated.employee.name} (${updated.period}) to ${data.status}`
   })
 
-  if (data.status && data.status !== existing.status) {
+  if (data.status && data.status !== existing.status && String(updated.status).toLowerCase() === 'paid') {
     notifyPayroll({
       employeeId: updated.employee_id,
       period: updated.period,
