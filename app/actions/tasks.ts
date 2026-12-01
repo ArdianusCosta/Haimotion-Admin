@@ -240,7 +240,7 @@ export async function updateTask(id: number, data: { title: string, description:
           description: data.description || '',
           status: data.status,
           project_id: Number(data.projectId),
-          user_id: uniqueAssignees[0] ?? undefined,
+          user_id: uniqueAssignees[0] ?? null,
           ...(data.referenceLinks !== undefined ? { reference_links: data.referenceLinks?.trim() || null } : {}),
           end_date: data.dueDate ? new Date(data.dueDate) : null,
           date_updated: new Date(),

@@ -184,7 +184,10 @@ export function ProjectTaskTable({
   // Quick toggle status between Done (5) and On-Progress (2)
   const handleToggleComplete = (task: any) => {
     const newStatus = task.status === 5 ? 2 : 5
-    const assigneeIds = (task.assignees || []).map((a: any) => a.user_id)
+    const assigneeIds = Array.from(new Set([
+      ...(task.assignees || []).map((a: any) => Number(a.user_id)),
+      ...(task.user_id ? [Number(task.user_id)] : [])
+    ]))
     updateMutation.mutate({
       id: task.id,
       data: {
@@ -200,7 +203,10 @@ export function ProjectTaskTable({
 
   // Quick update status
   const handleQuickStatusChange = (task: any, newStatus: number) => {
-    const assigneeIds = (task.assignees || []).map((a: any) => a.user_id)
+    const assigneeIds = Array.from(new Set([
+      ...(task.assignees || []).map((a: any) => Number(a.user_id)),
+      ...(task.user_id ? [Number(task.user_id)] : [])
+    ]))
     updateMutation.mutate({
       id: task.id,
       data: {
@@ -230,7 +236,10 @@ export function ProjectTaskTable({
     setTaskDescription(task.description || '')
     setTaskStatus(task.status ?? 0)
     setTaskDueDate(task.end_date ? new Date(task.end_date).toISOString().split('T')[0] : '')
-    setTaskAssignees((task.assignees || []).map((a: any) => a.user_id))
+    setTaskAssignees(Array.from(new Set([
+      ...(task.assignees || []).map((a: any) => Number(a.user_id)),
+      ...(task.user_id ? [Number(task.user_id)] : [])
+    ])))
     setIsDialogOpen(true)
   }
 
