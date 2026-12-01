@@ -89,6 +89,7 @@ export function requireCrmPermission(user: any, action: 'view' | 'create' | 'upd
 }
 
 export async function canAccessProject(user: any, projectId: number, accessLevel: 'viewer' | 'editor' | 'manager' = 'viewer'): Promise<boolean> {
+  const uid = Number(user.id);
   const project = await prisma.project_list.findUnique({ 
     where: { id: projectId },
     include: { members: true }
@@ -96,7 +97,7 @@ export async function canAccessProject(user: any, projectId: number, accessLevel
   if (!project) return false;
 
   // Manager has full access
-  if (project.manager_id === user.id) return true;
+  if (project.manager_id === uid) return true;
 
   // Global Admin fallback or users with project permissions
   if (user.role_id === 1 || user.role?.name?.toLowerCase()?.includes('admin') || user.type === 1) return true;
@@ -105,7 +106,7 @@ export async function canAccessProject(user: any, projectId: number, accessLevel
   if (hasPermission(user, 'projects.view') && accessLevel === 'viewer') return true;
 
   // Member checking
-  const isMember = project.members.some(m => m.user_id === user.id);
+  const isMember = project.members.some(m => m.user_id === uid);
   
   if (isMember) {
     // Members can view. Depending on business rules, maybe they can also edit.
@@ -118,6 +119,7 @@ export async function canAccessProject(user: any, projectId: number, accessLevel
 }
 
 export async function canAccessTask(user: any, taskId: number, accessLevel: 'viewer' | 'editor' | 'manager' = 'viewer'): Promise<boolean> {
+  const uid = Number(user.id);
   if (user.role_id === 1 || user.role?.name?.toLowerCase()?.includes('admin') || user.type === 1) return true;
   if (accessLevel === 'manager' && hasPermission(user, 'tasks.delete')) return true;
   if (accessLevel === 'editor' && hasPermission(user, 'tasks.update')) return true;
@@ -129,10 +131,10 @@ export async function canAccessTask(user: any, taskId: number, accessLevel: 'vie
   if (!task) return false;
 
   // Creator has full access
-  if (task.created_by === user.id || task.user_id === user.id) return true;
+  if (task.created_by === uid || task.user_id === uid) return true;
 
   // Assignee checking
-  const isAssignee = task.assignees.some(a => a.user_id === user.id);
+  const isAssignee = task.assignees.some(a => a.user_id === uid);
     
   if (isAssignee) return true; // Assignees usually can view and edit their own tasks
 
