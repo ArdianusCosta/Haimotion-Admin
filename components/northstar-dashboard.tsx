@@ -38,6 +38,7 @@ import { HROverviewPage } from '@/components/hr/hr-overview-page'
 import { EmployeesPage } from '@/components/hr/employees-page'
 import { AttendancePage } from '@/components/hr/attendance-page'
 import { PayrollPage } from '@/components/hr/payroll-page'
+import { PayslipPage } from '@/components/hr/payslip-page'
 
 import { CrmOverviewPage } from '@/components/crm/crm-overview-page'
 import { CrmLeadsPage } from '@/components/crm/crm-leads-page'
@@ -86,6 +87,7 @@ const workMenu: MenuItem[] = [
 ]
 const apps: MenuItem[] = [
   { label: 'Meetings', icon: Video },
+  { label: 'Slip Gaji', icon: Receipt },
 ]
 
 const financeMenu = [
@@ -999,6 +1001,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
                 </div>
               )
               case 'Meetings': return <MeetingsPage slug={slug} />
+              case 'Slip Gaji': return <PayslipPage user={user} />
               default: return <MainDashboard user={user} />
             }
           })()}

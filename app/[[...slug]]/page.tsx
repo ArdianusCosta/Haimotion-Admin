@@ -142,6 +142,8 @@ export default async function Page({ params }: { params: Promise<{ slug?: string
         'mytasks': 'My Tasks',
         'calendar': 'Calendar',
         'meetings': 'Meetings',
+        'slip-gaji': 'Slip Gaji',
+        'payslip': 'Slip Gaji',
         'layouts': 'Layouts',
         'settings': 'Settings',
         'finance': 'Beranda',

@@ -331,7 +331,7 @@ export async function notifyPayroll({
     body: isPaid
       ? `Pembayaran gaji kamu untuk periode ${period} sebesar ${formattedAmount} telah diproses (Paid).`
       : `Data payroll kamu untuk periode ${period} sebesar ${formattedAmount} telah dibuat dengan status ${status}.`,
-    link: '/hr/payroll',
+    link: `/slip-gaji?id=${payrollId}`,
     type: 'payroll',
     data: { payrollId: String(payrollId), period, status },
   })

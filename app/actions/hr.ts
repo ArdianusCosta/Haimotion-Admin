@@ -1,7 +1,7 @@
 'use server'
 
 import prisma from '@/lib/prisma'
-import { requireAuth, requirePermission } from '@/lib/auth/authorization'
+import { requireAuth, requirePermission, hasPermission } from '@/lib/auth/authorization'
 import { logActivity } from '@/lib/activity-log'
 import { PostingEngine, COA_CODES } from '@/lib/finance-posting-engine'
 import { notifyPayroll } from './notifications'
@@ -534,6 +534,56 @@ export async function getPayrolls() {
     orderBy: { created_at: 'desc' },
     include: { employee: true }
   })
+}
+
+export async function getMyPayslips(payrollId?: number) {
+  const user = await requireAuth()
+  const uid = Number(user.id)
+  const canViewAll = hasPermission(user, 'hr.view')
+
+  const myPayrolls = await prisma.hrPayroll.findMany({
+    where: { employee_id: uid },
+    include: {
+      employee: {
+        select: {
+          id: true,
+          firstname: true,
+          lastname: true,
+          email: true,
+          nik: true,
+          role: { select: { name: true } },
+        },
+      },
+    },
+    orderBy: { created_at: 'desc' },
+  })
+
+  let selectedPayroll = payrollId
+    ? myPayrolls.find((p) => p.id === payrollId) || null
+    : myPayrolls[0] || null
+
+  if (!selectedPayroll && payrollId && canViewAll) {
+    selectedPayroll = await prisma.hrPayroll.findUnique({
+      where: { id: payrollId },
+      include: {
+        employee: {
+          select: {
+            id: true,
+            firstname: true,
+            lastname: true,
+            email: true,
+            nik: true,
+            role: { select: { name: true } },
+          },
+        },
+      },
+    })
+  }
+
+  return JSON.parse(JSON.stringify({
+    payslips: myPayrolls,
+    selected: selectedPayroll,
+  }))
 }
 
 export async function createPayroll(data: any) {
