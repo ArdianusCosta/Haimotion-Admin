@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma'
 import { pusherServer } from '@/lib/pusher'
 import { sendPushNotification } from '@/lib/firebase/firebase-admin'
 import { requireAuth } from '@/lib/auth/authorization'
+import { sendEmail, buildNotificationEmailHtml } from '@/lib/email/mailer'
 
 // ============ NOTIFICATION TYPES ============
 export type NotificationType =
@@ -17,6 +18,7 @@ export type NotificationType =
   | 'calendar_reminder'
   | 'meeting_invite'
   | 'finance_approval'
+  | 'payroll'
   | 'call_incoming'
   | 'general'
 
@@ -76,6 +78,55 @@ export async function sendNotification({
       )
     } catch (pushErr) {
       console.warn('Pusher notification broadcast skipped/failed:', pushErr)
+    }
+
+    // 1c. Send Email Notification via SMTP (skip real-time call rings)
+    if (type !== 'call_incoming') {
+      try {
+        const recipients = await prisma.user.findMany({
+          where: {
+            id: { in: userIds },
+            status: { not: 'resign' },
+          },
+          select: {
+            id: true,
+            firstname: true,
+            lastname: true,
+            email: true,
+            notification_email: true,
+          },
+        })
+
+        const emailTasks = recipients
+          .map((u) => {
+            const targetEmail = (u.notification_email || u.email || '').trim()
+            if (!targetEmail || !targetEmail.includes('@') || targetEmail.includes('placeholder')) {
+              return null
+            }
+            const recipientName = `${u.firstname || ''} ${u.lastname || ''}`.trim() || undefined
+            const html = buildNotificationEmailHtml({
+              title,
+              body,
+              link,
+              recipientName,
+            })
+            return sendEmail({
+              to: targetEmail,
+              subject: `[HaiMotion] ${title}`,
+              html,
+              text: `${title}\n\n${body}`,
+            })
+          })
+          .filter(Boolean)
+
+        if (emailTasks.length > 0) {
+          Promise.allSettled(emailTasks).catch((err) =>
+            console.warn('Email notification dispatch warning:', err)
+          )
+        }
+      } catch (emailErr) {
+        console.warn('Email notification skipped/failed:', emailErr)
+      }
     }
 
     // 2. Get FCM tokens for all target users
@@ -255,6 +306,34 @@ export async function notifyMeetingInvite({
     link: `/meetings?id=${meetingId}`,
     type: 'meeting_invite',
     data: { meetingId: String(meetingId) },
+  })
+}
+
+/** Notify employee when payroll is created or paid */
+export async function notifyPayroll({
+  employeeId,
+  period,
+  netPay,
+  status,
+  payrollId,
+}: {
+  employeeId: number
+  period: string
+  netPay: number
+  status: string
+  payrollId: number
+}) {
+  const formattedAmount = `Rp ${Math.round(netPay || 0).toLocaleString('id-ID')}`
+  const isPaid = status.toLowerCase() === 'paid'
+  await sendNotification({
+    userIds: [employeeId],
+    title: isPaid ? `💰 Gaji Periode ${period} Sudah Dibayarkan` : `📄 Slip Payroll Periode ${period}`,
+    body: isPaid
+      ? `Pembayaran gaji kamu untuk periode ${period} sebesar ${formattedAmount} telah diproses (Paid).`
+      : `Data payroll kamu untuk periode ${period} sebesar ${formattedAmount} telah dibuat dengan status ${status}.`,
+    link: '/hr/payroll',
+    type: 'payroll',
+    data: { payrollId: String(payrollId), period, status },
   })
 }
 

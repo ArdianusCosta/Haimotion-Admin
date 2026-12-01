@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { requireAuth, requirePermission, canAccessTask } from '@/lib/auth/authorization'
 import { logActivity } from '@/lib/activity-log'
+import { notifyTaskAssigned, notifyTaskComment } from './notifications'
 
 // Status Map
 const TASK_STATUS_MAP: Record<number, string> = {
@@ -194,6 +195,18 @@ export async function createTask(data: { title: string, description: string, sta
       description: `Created task: ${data.title}`
     })
 
+    const notifyTargets = uniqueAssignees.filter(id => id !== uid)
+    if (notifyTargets.length > 0) {
+      const assignerName = `${user.firstname || ''} ${user.lastname || ''}`.trim() || user.email || 'Team'
+      notifyTaskAssigned({
+        assigneeIds: notifyTargets,
+        taskTitle: data.title,
+        assignerName,
+        taskId: task.id,
+        projectId: Number(data.projectId),
+      }).catch(err => console.warn('Task create notification error:', err))
+    }
+
     revalidatePath('/kanban')
     revalidatePath('/tasks')
     revalidatePath('/my-tasks')
@@ -210,6 +223,12 @@ export async function updateTask(id: number, data: { title: string, description:
     const hasAccess = await canAccessTask(user, id, 'editor');
     if (!hasAccess) return { success: false, error: 'Unauthorized' };
     const uniqueAssignees = Array.from(new Set((data.assignees || []).map(a => Number(a)).filter(n => !isNaN(n) && n > 0)))
+    const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id)
+    const previousAssignees = await prisma.taskAssignee.findMany({
+      where: { task_id: id },
+      select: { user_id: true }
+    })
+    const prevIds = new Set(previousAssignees.map(a => Number(a.user_id)))
     
     const task = await prisma.$transaction(async (tx) => {
       await tx.taskAssignee.deleteMany({ where: { task_id: id } });
@@ -237,6 +256,18 @@ export async function updateTask(id: number, data: { title: string, description:
       activityType: 'update',
       description: `Updated task: ${data.title}`
     })
+
+    const newlyAssigned = uniqueAssignees.filter(assigneeId => !prevIds.has(assigneeId) && assigneeId !== uid)
+    if (newlyAssigned.length > 0) {
+      const assignerName = `${user.firstname || ''} ${user.lastname || ''}`.trim() || user.email || 'Team'
+      notifyTaskAssigned({
+        assigneeIds: newlyAssigned,
+        taskTitle: data.title,
+        assignerName,
+        taskId: id,
+        projectId: Number(data.projectId),
+      }).catch(err => console.warn('Task update notification error:', err))
+    }
     
     revalidatePath('/kanban')
     revalidatePath('/tasks')
@@ -310,14 +341,39 @@ export async function createTaskComment(taskId: number, commentText: string, par
       return { success: false, error: 'Comment cannot be empty' };
     }
 
+    const commenterId = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id)
     const newComment = await prisma.task_comments.create({
       data: {
         task_id: taskId,
-        user_id: typeof user.id === 'string' ? parseInt(user.id) : user.id,
+        user_id: commenterId,
         comment: commentText.trim(),
         parent_id: parentId || null
       }
     });
+
+    // Notify task assignees & creator (excluding commenter)
+    const taskInfo = await prisma.task_list.findUnique({
+      where: { id: taskId },
+      include: { assignees: { select: { user_id: true } } }
+    })
+    if (taskInfo) {
+      const targetIds = Array.from(new Set([
+        ...taskInfo.assignees.map(a => Number(a.user_id)),
+        ...(taskInfo.user_id ? [Number(taskInfo.user_id)] : []),
+        ...(taskInfo.created_by ? [Number(taskInfo.created_by)] : []),
+      ])).filter(id => id > 0 && id !== commenterId)
+
+      if (targetIds.length > 0) {
+        const commenterName = `${user.firstname || ''} ${user.lastname || ''}`.trim() || user.email || 'Team'
+        notifyTaskComment({
+          userIds: targetIds,
+          commenterName,
+          taskTitle: taskInfo.task,
+          commentPreview: commentText.trim(),
+          taskId,
+        }).catch(err => console.warn('Task comment notification error:', err))
+      }
+    }
     
     return { success: true, comment: newComment };
   } catch (error: any) {

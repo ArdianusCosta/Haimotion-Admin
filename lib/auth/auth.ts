@@ -7,6 +7,7 @@ import { passkey } from "@better-auth/passkey";
 import { bearer } from "better-auth/plugins/bearer";
 import fs from 'fs';
 import path from 'path';
+import { sendEmail, buildNotificationEmailHtml } from '@/lib/email/mailer';
 
 // === DEBUG: Write to file so cPanel Passenger errors are visible ===
 const LOG_FILE = path.join(process.cwd(), 'auth-debug.log');
@@ -381,7 +382,20 @@ export const auth = betterAuth({
     enabled: true,
     sendResetPassword: async ({ user, url }) => {
       console.log(`Reset password link for ${user.email}: ${url}`);
-      // TODO: Implement actual email sending using Resend or Nodemailer
+      if (user.email) {
+        const html = buildNotificationEmailHtml({
+          title: 'Reset Password Akun HaiMotion',
+          body: `Kami menerima permintaan untuk mereset password akun Anda. Klik tombol di bawah ini untuk membuat password baru.`,
+          link: url,
+          recipientName: user.name || user.email,
+        });
+        await sendEmail({
+          to: user.email,
+          subject: '[HaiMotion] Reset Password Akun Anda',
+          html,
+          text: `Reset password akun HaiMotion Anda melalui link berikut: ${url}`,
+        });
+      }
     },
     password: {
       async verify({ hash, password }) {

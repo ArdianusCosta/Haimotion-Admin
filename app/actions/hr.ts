@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma'
 import { requireAuth, requirePermission } from '@/lib/auth/authorization'
 import { logActivity } from '@/lib/activity-log'
 import { PostingEngine, COA_CODES } from '@/lib/finance-posting-engine'
+import { notifyPayroll } from './notifications'
 
 // -----------------------------------------------------------------------------
 // OVERVIEW & SUMMARY
@@ -587,6 +588,14 @@ export async function createPayroll(data: any) {
     description: `Created payroll for employee ${data.employeeId} period ${data.period}`
   })
 
+  notifyPayroll({
+    employeeId: parseInt(data.employeeId, 10),
+    period: data.period,
+    netPay,
+    status: payroll.status,
+    payrollId: payroll.id,
+  }).catch(err => console.warn('Payroll create notification error:', err))
+
   return payroll;
 }
 
@@ -678,6 +687,16 @@ export async function updatePayroll(data: {
     activityType: 'update',
     description: `Updated payroll status for ${updated.employee.name} (${updated.period}) to ${data.status}`
   })
+
+  if (data.status && data.status !== existing.status) {
+    notifyPayroll({
+      employeeId: updated.employee_id,
+      period: updated.period,
+      netPay: updated.net_pay,
+      status: updated.status,
+      payrollId: updated.id,
+    }).catch(err => console.warn('Payroll update notification error:', err))
+  }
 
   return updated
 }

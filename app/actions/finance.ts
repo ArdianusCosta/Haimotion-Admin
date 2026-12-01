@@ -5,6 +5,7 @@ import { requireAuth, requirePermission } from '@/lib/auth/authorization'
 import { logActivity } from '@/lib/activity-log'
 import type { FinanceReportKind } from '@/types/finance'
 import { PostingEngine, COA_CODES } from '@/lib/finance-posting-engine'
+import { notifyPayroll } from './notifications'
 
 /**
  * Modul Finance.
@@ -1163,7 +1164,7 @@ export async function payExpense(data: {
 
     // 3. If linked to hr_payrolls, update hr_payrolls as Paid with proof and date!
     if (expense.payroll_id) {
-      await tx.hrPayroll.update({
+      const paidPayroll = await tx.hrPayroll.update({
         where: { id: expense.payroll_id },
         data: {
           status: 'Paid',
@@ -1171,7 +1172,20 @@ export async function payExpense(data: {
           payment_proof: data.receiptUrl || undefined,
           notes: data.notes || undefined
         }
-      }).catch(err => console.warn('Could not update linked payroll:', err))
+      }).catch(err => {
+        console.warn('Could not update linked payroll:', err)
+        return null
+      })
+
+      if (paidPayroll) {
+        notifyPayroll({
+          employeeId: paidPayroll.employee_id,
+          period: paidPayroll.period,
+          netPay: paidPayroll.net_pay,
+          status: 'Paid',
+          payrollId: paidPayroll.id,
+        }).catch(err => console.warn('Finance payroll payment notification error:', err))
+      }
     }
 
     return exp
