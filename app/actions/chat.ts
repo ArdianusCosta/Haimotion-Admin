@@ -41,7 +41,10 @@ export async function getConversations(userId: number | string) {
       OR: [
         { user1_id: uid },
         { user2_id: uid }
-      ]
+      ],
+      messages: {
+        some: {}
+      }
     },
     include: {
       user1: { 
@@ -396,12 +399,13 @@ export async function endCallSession(roomName: string, durationSeconds: number) 
   return JSON.parse(JSON.stringify(updatedCall))
 }
 
-export async function searchUsers(query: string, currentUserId: number) {
+export async function searchUsers(query: string, currentUserId: number | string) {
   const user = await requireAuth();
   if (!query) return []
+  const uid = Number(currentUserId)
   return await prisma.user.findMany({
     where: {
-      id: { not: currentUserId },
+      id: { not: uid },
       status: { not: 'resign' },
       OR: [
         { firstname: { contains: query } },
@@ -436,11 +440,14 @@ export async function getOrCreateThread(userId1: number, userId2: number) {
   return thread
 }
 
-export async function getUserChatProfile(targetUserId: number, threadId?: number) {
+export async function getUserChatProfile(targetUserId: number | string, threadId?: number | string) {
   try {
     await requireAuth();
+    const parsedUserId = Number(targetUserId);
+    if (!Number.isFinite(parsedUserId) || parsedUserId <= 0) return null;
+
     const user = await prisma.user.findUnique({
-      where: { id: targetUserId },
+      where: { id: parsedUserId },
       select: {
         id: true,
         firstname: true,
@@ -464,10 +471,11 @@ export async function getUserChatProfile(targetUserId: number, threadId?: number
     if (!user) return null;
 
     let sharedFiles: any[] = [];
-    if (threadId) {
+    const parsedThreadId = threadId ? Number(threadId) : 0;
+    if (Number.isFinite(parsedThreadId) && parsedThreadId > 0) {
       sharedFiles = await prisma.chatMessage.findMany({
         where: {
-          thread_id: threadId,
+          thread_id: parsedThreadId,
           attachment: { not: null }
         },
         orderBy: { created_at: 'desc' },
@@ -482,10 +490,10 @@ export async function getUserChatProfile(targetUserId: number, threadId?: number
       });
     }
 
-    return {
+    return JSON.parse(JSON.stringify({
       user,
       sharedFiles
-    };
+    }));
   } catch (error) {
     console.error('Error in getUserChatProfile:', error);
     return null;

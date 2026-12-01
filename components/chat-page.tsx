@@ -208,8 +208,35 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
 
   const handleStartChatWithUser = async (userId: number) => {
     if (!currentUser) return
+    const selectedUser = searchResults.find((u: any) => Number(u.id) === Number(userId))
     const thread = await getOrCreateThread(currentUser.id, userId)
     await refetchConversations()
+    if (thread?.id && selectedUser) {
+      const threadKey = `thread-${thread.id}`
+      queryClient.setQueryData(['conversations', currentUser.id], (old: any[] = []) => {
+        if (old.some((c: any) => c.key === threadKey)) return old
+        const displayName = `${selectedUser.firstname || ''} ${selectedUser.lastname || ''}`.trim() || 'User'
+        const initials = `${selectedUser.firstname?.[0] || ''}${selectedUser.lastname?.[0] || ''}`.toUpperCase() || 'U'
+        return [
+          {
+            id: thread.id,
+            key: threadKey,
+            type: 'thread',
+            name: displayName,
+            initials,
+            avatar: selectedUser.avatar,
+            preview: 'No messages yet',
+            time: new Date().toISOString(),
+            otherUserId: Number(selectedUser.id),
+            email: selectedUser.email || '',
+            role: 'Team Member',
+            status: 'active',
+            unreadCount: 0,
+          },
+          ...old,
+        ]
+      })
+    }
     setActiveChatKey(`thread-${thread.id}`)
     setActiveThreadId(thread.id)
     setSearchQuery('')

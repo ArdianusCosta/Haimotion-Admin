@@ -64,8 +64,11 @@ export function UserProfileSheet({
   useEffect(() => {
     if (open && userId) {
       setIsLoading(true)
-      getUserChatProfile(userId, threadId || undefined)
+      getUserChatProfile(Number(userId), threadId ? Number(threadId) : undefined)
         .then((data) => {
+          if (!data || !data.user) {
+            toast.error(t('Failed to load user profile'))
+          }
           setProfileData(data)
         })
         .catch((err) => {
