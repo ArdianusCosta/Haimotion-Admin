@@ -1,4 +1,5 @@
 import { pusherServer } from '@/lib/pusher'
+import { getUserSession } from '@/lib/auth/authorization'
 import { NextResponse } from 'next/server'
 
 export async function POST(request: Request) {
@@ -8,7 +9,11 @@ export async function POST(request: Request) {
     const socketId = params.get('socket_id')
     const channelName = params.get('channel_name')
     const url = new URL(request.url)
-    const userId = params.get('user_id') || url.searchParams.get('user_id')
+    let userId = params.get('user_id') || url.searchParams.get('user_id')
+    if (!userId) {
+      const sessionUser = await getUserSession()
+      if (sessionUser?.id) userId = String(sessionUser.id)
+    }
     
     console.log("[PUSHER AUTH]", { data, socketId, channelName, userId })
 

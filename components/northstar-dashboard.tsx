@@ -675,7 +675,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
       )}
 
       {incomingCall && !activeCall && (
-        <div className="absolute top-10 right-10 z-[100] bg-card border border-border shadow-xl rounded-xl p-5 flex flex-col gap-4 animate-in slide-in-from-top-4">
+        <div className="fixed top-6 right-6 z-[120] w-80 bg-card border border-border shadow-2xl rounded-xl p-5 flex flex-col gap-4 animate-in slide-in-from-top-4">
           <div>
             <h3 className="font-semibold text-lg">{incomingCall.callerName}</h3>
             <p className="text-sm text-muted-foreground">Incoming {incomingCall.type} call...</p>

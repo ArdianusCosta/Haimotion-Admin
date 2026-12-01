@@ -224,7 +224,7 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
     const personalChannel = pusherClient.subscribe(personalChannelName)
 
     // Listen on personal channel for incoming messages from ANY thread
-    personalChannel.bind('chat:message', (data: any) => {
+    const onPersonalChatMessage = (data: any) => {
       const currentActive = activeConversationRef.current
       const isCurrentActiveThread = currentActive && currentActive.type === 'thread' && currentActive.id === data.threadId
 
@@ -257,7 +257,8 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
           return c
         }).sort((a: any, b: any) => new Date(b.time || 0).getTime() - new Date(a.time || 0).getTime())
       })
-    })
+    }
+    personalChannel.bind('chat:message', onPersonalChatMessage)
 
     let channel: any = null
     let channelName = ''
@@ -346,8 +347,7 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
     }
 
     return () => {
-      personalChannel.unbind('chat:message')
-      pusherClient.unsubscribe(personalChannelName)
+      personalChannel.unbind('chat:message', onPersonalChatMessage)
       if (channel && channelName) {
         channel.unbind('message:created')
         channel.unbind('call:incoming')
