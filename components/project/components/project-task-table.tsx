@@ -58,6 +58,8 @@ interface ProjectTaskTableProps {
   projectName: string
   tasks?: any[]
   users?: any[]
+  projectMembers?: any[]
+  managerId?: number | null
   isLoading?: boolean
 }
 
@@ -66,6 +68,8 @@ export function ProjectTaskTable({
   projectName,
   tasks = [],
   users = [],
+  projectMembers = [],
+  managerId = null,
   isLoading = false
 }: ProjectTaskTableProps) {
   const queryClient = useQueryClient()
@@ -116,6 +120,20 @@ export function ProjectTaskTable({
     }
     return map
   }, [users])
+
+  // Only allow assigning members who belong to this project (plus manager)
+  const assignableUsers = useMemo(() => {
+    const allowedIds = new Set<number>()
+    if (Array.isArray(projectMembers)) {
+      projectMembers.forEach((m: any) => {
+        const uid = Number(m?.user_id || m?.id)
+        if (uid > 0) allowedIds.add(uid)
+      })
+    }
+    if (managerId) allowedIds.add(Number(managerId))
+    if (allowedIds.size === 0) return users
+    return users.filter(u => allowedIds.has(Number(u.id)))
+  }, [users, projectMembers, managerId])
 
   // Filter tasks for this project
   const filteredTasks = useMemo(() => {
@@ -596,10 +614,10 @@ export function ProjectTaskTable({
                 <span>Pilih Assignee ({taskAssignees.length} dipilih)</span>
               </label>
               <div className="max-h-36 overflow-y-auto rounded-md border border-border p-2 space-y-1 bg-muted/20">
-                {(!Array.isArray(users) || users.length === 0) ? (
-                  <p className="text-xs text-muted-foreground text-center py-2">Tidak ada user tersedia</p>
+                {(!Array.isArray(assignableUsers) || assignableUsers.length === 0) ? (
+                  <p className="text-xs text-muted-foreground text-center py-2">Tidak ada member di project ini</p>
                 ) : (
-                  users.map((u) => {
+                  assignableUsers.map((u) => {
                     const isSelected = taskAssignees.includes(u.id)
                     return (
                       <div

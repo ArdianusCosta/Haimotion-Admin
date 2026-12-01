@@ -42,6 +42,12 @@ export function TaskFormDialog({
   const [assigneeSearchQuery, setAssigneeSearchQuery] = useState('')
   const todayStr = new Date().toISOString().split('T')[0]
 
+  const selectedProject = projects.find((p: any) => Number(p.id) === Number(formData.projectId))
+  const availableAssignees =
+    selectedProject?.members && selectedProject.members.length > 0
+      ? selectedProject.members
+      : users
+
   const {
     comments, newComment, setNewComment,
     replyToId, setReplyToId,
@@ -93,7 +99,17 @@ export function TaskFormDialog({
                     <Label htmlFor="project" className="text-xs font-semibold text-muted-foreground">Project</Label>
                     <Select 
                       value={formData.projectId ? formData.projectId.toString() : ""} 
-                      onValueChange={(v) => setFormData({...formData, projectId: parseInt(v)})}
+                      onValueChange={(v) => {
+                        const nextProjectId = parseInt(v)
+                        const nextProject = projects.find((p: any) => Number(p.id) === nextProjectId)
+                        const nextMemberIds = new Set(
+                          (nextProject?.members || []).map((m: any) => Number(m.id))
+                        )
+                        const filteredAssignees = nextMemberIds.size > 0
+                          ? (formData.assignees || []).filter((id: number) => nextMemberIds.has(Number(id)))
+                          : formData.assignees
+                        setFormData({ ...formData, projectId: nextProjectId, assignees: filteredAssignees })
+                      }}
                     >
                       <SelectTrigger className="!w-full !h-10 bg-card/50 border-border/60 rounded-lg shadow-xs transition-colors hover:bg-card/80 px-3">
                         <div className="flex items-center gap-2 text-foreground min-w-0 flex-1 overflow-hidden">
@@ -239,7 +255,7 @@ export function TaskFormDialog({
                         />
                       </div>
                       <div className="overflow-y-auto p-1 max-h-36 custom-scrollbar">
-                        {users.filter((u: any) => u.name.toLowerCase().includes(assigneeSearchQuery.toLowerCase())).map((u: any) => {
+                        {availableAssignees.filter((u: any) => u.name.toLowerCase().includes(assigneeSearchQuery.toLowerCase())).map((u: any) => {
                           const isSelected = formData.assignees.some((id: number) => Number(id) === Number(u.id))
                           return (
                             <div 

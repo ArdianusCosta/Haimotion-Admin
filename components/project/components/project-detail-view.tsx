@@ -371,6 +371,8 @@ export function ProjectDetailView({
           projectName={selectedProject.name}
           tasks={(projectDetailRes?.data?.tasks as any[]) || detailTasks || []}
           users={users}
+          projectMembers={projectDetailRes?.data?.project?.members || selectedProject.members || []}
+          managerId={projectDetailRes?.data?.project?.manager_id || selectedProject.manager_id}
           isLoading={isDetailLoading}
         />
 
