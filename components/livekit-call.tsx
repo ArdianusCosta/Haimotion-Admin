@@ -14,6 +14,7 @@ import {
 } from '@livekit/components-react'
 import { Track, ConnectionState } from 'livekit-client'
 import { Phone, Video, Mic, MicOff, VideoOff, Camera, PhoneOff, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
 import '@livekit/components-styles'
 
 interface LiveKitCallUIProps {
@@ -103,7 +104,13 @@ export function LiveKitCallUI({ roomName, displayName, email, isAudioOnly, onClo
         style={{ height: '100vh', width: '100vw', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' }}
         onDisconnected={handleClose}
       >
-        <CallContent isAudioOnly={!!isAudioOnly} displayName={displayName} email={email} />
+        <CallContent
+          roomName={roomName}
+          isAudioOnly={!!isAudioOnly}
+          displayName={displayName}
+          email={email}
+          onEndCall={handleClose}
+        />
         <RoomAudioRenderer />
       </LiveKitRoom>
     </div>
@@ -111,7 +118,19 @@ export function LiveKitCallUI({ roomName, displayName, email, isAudioOnly, onClo
 }
 
 
-function CallContent({ isAudioOnly, displayName, email }: { isAudioOnly: boolean, displayName: string, email?: string }) {
+function CallContent({
+  roomName,
+  isAudioOnly,
+  displayName,
+  email,
+  onEndCall,
+}: {
+  roomName: string
+  isAudioOnly: boolean
+  displayName: string
+  email?: string
+  onEndCall: () => void
+}) {
   const tracks = useTracks(
     [
       { source: Track.Source.Camera, withPlaceholder: true },
@@ -123,9 +142,37 @@ function CallContent({ isAudioOnly, displayName, email }: { isAudioOnly: boolean
   const { localParticipant } = useLocalParticipant()
   const connectionState = useConnectionState()
   const [duration, setDuration] = useState(0)
+  const hadRemoteRef = useRef(false)
+  const onEndCallRef = useRef(onEndCall)
+  onEndCallRef.current = onEndCall
+  const isGroupCall = roomName.startsWith('group-call-')
 
   const remoteParticipants = participants.filter((p) => p.identity !== localParticipant.identity)
   const remoteParticipant = remoteParticipants[0]
+
+  useEffect(() => {
+    if (remoteParticipants.length > 0) {
+      hadRemoteRef.current = true
+    } else if (!isGroupCall && hadRemoteRef.current && connectionState === ConnectionState.Connected) {
+      // In 1-on-1 call, if the other person leaves/hangs up, end the call for this user too
+      onEndCallRef.current()
+    }
+  }, [remoteParticipants.length, isGroupCall, connectionState])
+
+  useEffect(() => {
+    // Auto-end call if nobody else joins within 20 seconds
+    if (connectionState !== ConnectionState.Connected) return
+    if (hadRemoteRef.current || remoteParticipants.length > 0) return
+
+    const timeout = setTimeout(() => {
+      if (!hadRemoteRef.current) {
+        toast.info('Tidak ada jawaban (20 detik). Panggilan diakhiri.')
+        onEndCallRef.current()
+      }
+    }, 20000)
+
+    return () => clearTimeout(timeout)
+  }, [connectionState, remoteParticipants.length])
 
   useEffect(() => {
     let interval: NodeJS.Timeout

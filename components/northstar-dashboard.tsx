@@ -263,8 +263,16 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
     }
   }
 
-  const rejectCall = () => {
+  const rejectCall = async () => {
+    const call = incomingCall
     setIncomingCall(null)
+    if (call && !call.room_name.startsWith('group-call-')) {
+      try {
+        await endCallSession(call.room_name, 0)
+      } catch (err) {
+        console.error('Failed to decline call session:', err)
+      }
+    }
   }
 
   // activeCallRef lets handleEndCall access the latest activeCall inside async callbacks
