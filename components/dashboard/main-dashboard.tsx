@@ -105,7 +105,8 @@ export function MainDashboard({ user }: { user: any }) {
     </div>
   )
 
-  const userName = user?.firstname || user?.name?.split(' ')[0] || 'User'
+  const rawFirst = (user?.firstname || user?.name || 'User').replace(/\[RESIGN\]\s*/gi, '').replace(/\s*\([^)]*\)/g, '').trim()
+  const userName = rawFirst.split(/\s+/)[0] || 'User'
   const userInitials = ((user?.firstname?.[0] || user?.name?.[0] || 'U') + (user?.lastname?.[0] || '')).toUpperCase()
   let avatarUrl = user?.avatar || ''
   if (avatarUrl && !avatarUrl.startsWith('http') && !avatarUrl.startsWith('/')) {
@@ -128,7 +129,6 @@ export function MainDashboard({ user }: { user: any }) {
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-foreground truncate flex items-center">
               <span>{greeting},{' '}</span>
               <span className="text-primary ml-1.5">{userName}</span>
-              <Sparkles className="size-5 sm:size-6 text-amber-500 shrink-0 ml-2" />
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1 line-clamp-2 max-w-2xl leading-relaxed">
               {userBio}
