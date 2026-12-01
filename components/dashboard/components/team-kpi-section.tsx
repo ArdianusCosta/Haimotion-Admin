@@ -544,68 +544,93 @@ export function TeamKpiSection({
 
       {/* ─── 2. Unified Live KPI Summary Metric Cards (5 Cards) ─── */}
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 min-w-0">
-        <div className="bg-blue-500/5 border border-blue-500/20 rounded-xl p-3 sm:p-3.5 flex flex-col justify-between">
+        <div className="relative overflow-hidden bg-gradient-to-br from-blue-500/10 via-blue-500/5 to-transparent border border-blue-500/20 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between text-blue-600 dark:text-blue-400">
             <span className="text-[11px] font-semibold">Total Ditugaskan</span>
             <ListTodo className="size-3.5" />
           </div>
-          <div className="mt-2">
-            <span className="text-xl sm:text-2xl font-black text-foreground">
-              {summaryMetrics.totalAssigned}
-            </span>
-            <span className="text-xs font-normal text-muted-foreground ml-1">task</span>
+          <div className="mt-2.5 flex items-end justify-between gap-2">
+            <div>
+              <span className="text-xl sm:text-2xl font-black text-foreground">
+                {summaryMetrics.totalAssigned}
+              </span>
+              <span className="text-xs font-normal text-muted-foreground ml-1">task</span>
+            </div>
+            <svg viewBox="0 0 64 26" className="w-14 h-6 shrink-0 opacity-80" aria-hidden="true">
+              <path d="M2 22 Q16 18, 28 14 T48 10 T62 4" fill="none" stroke="#3b82f6" strokeWidth="2" strokeLinecap="round" />
+            </svg>
           </div>
         </div>
 
-        <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-xl p-3 sm:p-3.5 flex flex-col justify-between">
+        <div className="relative overflow-hidden bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent border border-emerald-500/20 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
             <span className="text-[11px] font-semibold">Tugas Selesai (Done)</span>
             <CheckCircle2 className="size-3.5" />
           </div>
-          <div className="mt-2">
-            <span className="text-xl sm:text-2xl font-black text-foreground">
-              {summaryMetrics.totalDone}
-            </span>
-            <span className="text-xs font-normal text-muted-foreground ml-1">task</span>
+          <div className="mt-2.5 flex items-end justify-between gap-2">
+            <div>
+              <span className="text-xl sm:text-2xl font-black text-foreground">
+                {summaryMetrics.totalDone}
+              </span>
+              <span className="text-xs font-normal text-muted-foreground ml-1">task</span>
+            </div>
+            <svg viewBox="0 0 64 26" className="w-14 h-6 shrink-0 opacity-80" aria-hidden="true">
+              <path d="M2 23 Q18 19, 32 13 T50 8 T62 3" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" />
+            </svg>
           </div>
         </div>
 
-        <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl p-3 sm:p-3.5 flex flex-col justify-between">
+        <div className="relative overflow-hidden bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between text-amber-600 dark:text-amber-400">
             <span className="text-[11px] font-semibold">Dalam Pengerjaan</span>
             <Clock className="size-3.5" />
           </div>
-          <div className="mt-2">
-            <span className="text-xl sm:text-2xl font-black text-foreground">
-              {summaryMetrics.totalInProgress}
-            </span>
-            <span className="text-xs font-normal text-muted-foreground ml-1">task</span>
+          <div className="mt-2.5 flex items-end justify-between gap-2">
+            <div>
+              <span className="text-xl sm:text-2xl font-black text-foreground">
+                {summaryMetrics.totalInProgress}
+              </span>
+              <span className="text-xs font-normal text-muted-foreground ml-1">task</span>
+            </div>
+            <svg viewBox="0 0 64 26" className="w-14 h-6 shrink-0 opacity-80" aria-hidden="true">
+              <path d="M2 20 Q18 22, 30 14 T48 12 T62 5" fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" />
+            </svg>
           </div>
         </div>
 
-        <div className="bg-rose-500/5 border border-rose-500/20 rounded-xl p-3 sm:p-3.5 flex flex-col justify-between">
+        <div className="relative overflow-hidden bg-gradient-to-br from-rose-500/10 via-rose-500/5 to-transparent border border-rose-500/20 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
           <div className="flex items-center justify-between text-rose-600 dark:text-rose-400">
             <span className="text-[11px] font-semibold">Revisi / Overdue</span>
             <RotateCcw className="size-3.5" />
           </div>
-          <div className="mt-2">
-            <span className="text-xl sm:text-2xl font-black text-foreground">
-              {summaryMetrics.totalRevised + summaryMetrics.totalOverdue}
-            </span>
-            <span className="text-xs font-normal text-muted-foreground ml-1">task</span>
+          <div className="mt-2.5 flex items-end justify-between gap-2">
+            <div>
+              <span className="text-xl sm:text-2xl font-black text-foreground">
+                {summaryMetrics.totalRevised + summaryMetrics.totalOverdue}
+              </span>
+              <span className="text-xs font-normal text-muted-foreground ml-1">task</span>
+            </div>
+            <svg viewBox="0 0 64 26" className="w-14 h-6 shrink-0 opacity-80" aria-hidden="true">
+              <path d="M2 8 Q18 14, 32 16 T50 20 T62 22" fill="none" stroke="#f43f5e" strokeWidth="2" strokeLinecap="round" />
+            </svg>
           </div>
         </div>
 
-        <div className="bg-violet-500/5 border border-violet-500/20 rounded-xl p-3 sm:p-3.5 flex flex-col justify-between col-span-2 sm:col-span-1">
+        <div className="relative overflow-hidden bg-gradient-to-br from-violet-500/10 via-violet-500/5 to-transparent border border-violet-500/20 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between col-span-2 sm:col-span-1">
           <div className="flex items-center justify-between text-violet-600 dark:text-violet-400">
             <span className="text-[11px] font-semibold">Rata-rata Selesai</span>
             <TrendingUp className="size-3.5" />
           </div>
-          <div className="mt-2">
-            <span className="text-xl sm:text-2xl font-black text-foreground">
-              {summaryMetrics.avgRate}%
-            </span>
-            <span className="text-xs font-normal text-muted-foreground ml-1">rate</span>
+          <div className="mt-2.5 flex items-end justify-between gap-2">
+            <div>
+              <span className="text-xl sm:text-2xl font-black text-foreground">
+                {summaryMetrics.avgRate}%
+              </span>
+              <span className="text-xs font-normal text-muted-foreground ml-1">rate</span>
+            </div>
+            <svg viewBox="0 0 64 26" className="w-14 h-6 shrink-0 opacity-80" aria-hidden="true">
+              <path d="M2 22 Q16 18, 30 14 T48 9 T62 4" fill="none" stroke="#8b5cf6" strokeWidth="2" strokeLinecap="round" />
+            </svg>
           </div>
         </div>
       </div>
