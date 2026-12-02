@@ -657,6 +657,18 @@ export async function getDashboardData(dateRangeStr: string, projectFilter?: str
       foundTasks.forEach(t => taskProjectMap.set(t.id, t.project_id));
     }
     
+    const roleNameLower = (user.role?.name || '').toLowerCase();
+    const canViewPayrollActivities = Boolean(
+      user.role_id === 1 ||
+      roleNameLower.includes('admin') ||
+      roleNameLower.includes('finance') ||
+      user.role?.permissions?.some((p: any) =>
+        p.permission === 'hr.payroll.view' ||
+        p.permission === 'finance.view' ||
+        p.permission === 'finance.expenses.view'
+      )
+    );
+
     // Combine logs and task comments for rich activities
     const combinedActs: any[] = [];
     activityLogs.forEach(a => {
@@ -669,6 +681,25 @@ export async function getDashboardData(dateRangeStr: string, projectFilter?: str
         descLower.includes('logged in') ||
         descLower.includes('logged out')
       ) {
+        return;
+      }
+
+      // Hide payroll / slip gaji / expense activities from non-admin & non-finance roles
+      const isPayrollOrExpenseActivity =
+        typeLower.includes('payroll') ||
+        typeLower.includes('payslip') ||
+        typeLower.includes('gaji') ||
+        typeLower.includes('salary') ||
+        typeLower.includes('expense') ||
+        descLower.includes('payroll') ||
+        descLower.includes('payslip') ||
+        descLower.includes('slip gaji') ||
+        descLower.includes('penggajian') ||
+        descLower.includes('gaji') ||
+        descLower.includes('salary') ||
+        descLower.includes('expense');
+
+      if (!canViewPayrollActivities && isPayrollOrExpenseActivity) {
         return;
       }
 
