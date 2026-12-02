@@ -602,14 +602,14 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <MessageCircle className="size-4 text-primary" />Apps / Chat
         </div>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight">Team chat</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Keep conversations, decisions, and handoffs in one focused workspace.</p>
+        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">Team chat</h1>
+        <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground">Keep conversations, decisions, and handoffs in one focused workspace.</p>
       </div>
       
-      <div className={`flex flex-col lg:grid h-[640px] min-h-0 overflow-hidden rounded-2xl border border-border bg-card relative ${
+      <div className={`flex flex-col lg:grid h-[calc(100dvh-12rem)] min-h-[440px] max-h-[760px] overflow-hidden rounded-2xl border border-border bg-card relative ${
         isDetailsPanelOpen && activeConversation 
-          ? 'lg:grid-cols-[290px_minmax(0,1fr)_300px]' 
-          : 'lg:grid-cols-[290px_minmax(0,1fr)]'
+          ? 'lg:grid-cols-[240px_minmax(0,1fr)_250px] xl:grid-cols-[270px_minmax(0,1fr)_280px]' 
+          : 'lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[270px_minmax(0,1fr)]'
       }`}>
         {/* SIDEBAR */}
         <aside className={`flex flex-col border-b border-border lg:border-b-0 lg:border-r min-h-0 bg-card transition-all ${isMobileListVisible ? 'absolute inset-0 z-30' : 'hidden lg:flex'} lg:static lg:z-auto`}>
@@ -787,8 +787,8 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
 
         {/* MAIN CHAT */}
         <section className="flex min-h-0 min-w-0 flex-col relative">
-          <header className="flex h-16 shrink-0 items-center justify-between border-b border-border bg-card px-5 relative">
-            <div className="flex items-center gap-3 w-full">
+          <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 sm:px-5 relative">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               {isChatSearching ? (
                 <div className="flex items-center gap-2 w-full bg-background rounded-full px-4 py-2 border border-border">
                   <Search className="size-4 text-muted-foreground shrink-0" />
@@ -855,10 +855,10 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                   ) : (
                     <div 
                       onClick={() => setIsProfileSheetOpen(true)}
-                      className="flex items-center gap-3 cursor-pointer hover:opacity-85 transition-opacity"
+                      className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer hover:opacity-85 transition-opacity"
                       title="Click to view profile"
                     >
-                      <div className="relative">
+                      <div className="relative shrink-0">
                         <Avatar className="size-9">
                           <AvatarImage src={getChatAvatarSrc(activeConversation.avatar)} alt={activeConversation.name} className="object-cover" />
                           <AvatarFallback className={`text-[11px] font-semibold text-primary-foreground ${getAvatarColor(activeConversation.otherUserId)}`}>
@@ -867,9 +867,9 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                         </Avatar>
                         {onlineUsers.has(activeConversation.otherUserId) && <span className="absolute bottom-0 right-0 size-2.5 rounded-full border-2 border-background bg-green-500" />}
                       </div>
-                      <div>
-                        <p className="text-sm font-semibold hover:underline">{activeConversation.name}</p>
-                        <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold hover:underline truncate">{activeConversation.name}</p>
+                        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                           {onlineUsers.has(activeConversation.otherUserId) ? (
                             <><span className="size-1.5 rounded-full bg-green-500" />Online</>
                           ) : (
