@@ -634,9 +634,9 @@ export function ReceiptPreviewModal({
           </div>
         </DialogHeader>
 
-        <div className="flex-1 overflow-auto my-4 flex items-center justify-center bg-muted/20 dark:bg-zinc-950/40 rounded-2xl border border-border/80 p-4 min-h-[420px] max-h-[62vh]">
+        <div className="flex-1 overflow-auto my-3 flex items-center justify-center bg-muted/20 dark:bg-zinc-950/40 rounded-2xl border border-border/80 p-4 min-h-[220px] max-h-[55vh]">
           {isPdf ? (
-            <iframe src={receiptUrl} className="w-full h-[520px] rounded-xl border border-border" />
+            <iframe src={receiptUrl} className="w-full h-[52vh] rounded-xl border border-border" />
           ) : imageError ? (
             <div className="flex flex-col items-center justify-center text-center p-8 space-y-3">
               <AlertCircle className="size-12 text-rose-500/80" />
@@ -657,7 +657,7 @@ export function ReceiptPreviewModal({
               src={receiptUrl} 
               alt="Bukti Transfer" 
               onError={() => setImageError(true)}
-              className="max-h-[520px] max-w-full w-auto object-contain rounded-xl shadow-lg border border-border/40" 
+              className="max-h-[50vh] max-w-full w-auto object-contain rounded-xl shadow-lg border border-border/40" 
             />
           )}
         </div>
