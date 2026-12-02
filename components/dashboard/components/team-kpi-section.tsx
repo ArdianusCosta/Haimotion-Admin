@@ -75,8 +75,8 @@ function ScoreBadge({
     score >= 70
       ? 'text-emerald-500 bg-emerald-500/15 border-emerald-500/30 dark:text-emerald-400 dark:bg-emerald-500/20'
       : score >= 40
-      ? 'text-amber-500 bg-amber-500/15 border-amber-500/30 dark:text-amber-400 dark:bg-amber-500/20'
-      : 'text-rose-500 bg-rose-500/15 border-rose-500/30 dark:text-rose-400 dark:bg-rose-500/20'
+        ? 'text-amber-500 bg-amber-500/15 border-amber-500/30 dark:text-amber-400 dark:bg-amber-500/20'
+        : 'text-rose-500 bg-rose-500/15 border-rose-500/30 dark:text-rose-400 dark:bg-rose-500/20'
 
   if (variant === 'circle') {
     return (
@@ -184,11 +184,10 @@ function LeaderboardPodium({
               {/* Avatar + badge */}
               <div className="relative">
                 <Avatar
-                  className={`${
-                    rank === 1
+                  className={`${rank === 1
                       ? 'size-14 sm:size-16 ring-4 ring-amber-400/70 shadow-lg'
                       : 'size-11 sm:size-12 ring-2 ring-border shadow-xs'
-                  }`}
+                    }`}
                 >
                   <AvatarImage src={member.avatar} />
                   <AvatarFallback className="bg-primary/20 text-primary text-xs sm:text-sm font-bold">
@@ -261,21 +260,21 @@ export function TeamKpiSection({
       if (savedMode && ['active', 'all'].includes(savedMode)) {
         setFilterModeState(savedMode as any)
       }
-    } catch (_) {}
+    } catch (_) { }
   }, [])
 
   const setActiveTab = (tab: 'overview' | 'leaderboard' | 'performance' | 'projects') => {
     setActiveTabState(tab)
     try {
       localStorage.setItem('pref_team_kpi_tab', tab)
-    } catch (_) {}
+    } catch (_) { }
   }
 
   const setFilterMode = (mode: 'active' | 'all') => {
     setFilterModeState(mode)
     try {
       localStorage.setItem('pref_team_kpi_filter_mode', mode)
-    } catch (_) {}
+    } catch (_) { }
   }
 
   // Modals
@@ -493,22 +492,20 @@ export function TeamKpiSection({
             <button
               type="button"
               onClick={() => setFilterMode('active')}
-              className={`px-2.5 py-1 rounded-lg font-medium transition-all ${
-                filterMode === 'active'
+              className={`px-2.5 py-1 rounded-lg font-medium transition-all ${filterMode === 'active'
                   ? 'bg-background text-foreground shadow-xs font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
-              }`}
+                }`}
             >
               {isId ? 'Tim Aktif' : 'Active Team'} ({rawTeamData.filter(m => !m.isResigned).length})
             </button>
             <button
               type="button"
               onClick={() => setFilterMode('all')}
-              className={`px-2.5 py-1 rounded-lg font-medium transition-all ${
-                filterMode === 'all'
+              className={`px-2.5 py-1 rounded-lg font-medium transition-all ${filterMode === 'all'
                   ? 'bg-background text-foreground shadow-xs font-semibold'
                   : 'text-muted-foreground hover:text-foreground'
-              }`}
+                }`}
             >
               {isId ? 'Semua' : 'All'} ({rawTeamData.length})
             </button>
@@ -671,11 +668,10 @@ export function TeamKpiSection({
           <button
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
-            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 cursor-pointer ${
-              activeTab === tab.key
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 cursor-pointer ${activeTab === tab.key
                 ? 'hm-nav-active text-white shadow-sm'
                 : 'text-muted-foreground hover:text-foreground hover:bg-background/40'
-            }`}
+              }`}
           >
             <tab.icon className="size-3.5" />
             <span>{tab.label}</span>
@@ -896,9 +892,8 @@ export function TeamKpiSection({
                     return (
                       <tr
                         key={member.id}
-                        className={`hover:bg-muted/30 transition-colors ${
-                          member.rank <= 3 ? 'bg-muted/10' : ''
-                        }`}
+                        className={`hover:bg-muted/30 transition-colors ${member.rank <= 3 ? 'bg-muted/10' : ''
+                          }`}
                       >
                         {/* Rank */}
                         <td className="py-3 px-4 text-center">
@@ -957,13 +952,12 @@ export function TeamKpiSection({
                           <div className="space-y-1">
                             <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
                               <div
-                                className={`h-full rounded-full transition-all duration-500 ${
-                                  member.completionRate >= 80
+                                className={`h-full rounded-full transition-all duration-500 ${member.completionRate >= 80
                                     ? 'bg-emerald-500'
                                     : member.completionRate >= 50
-                                    ? 'bg-blue-500'
-                                    : 'bg-amber-500'
-                                }`}
+                                      ? 'bg-blue-500'
+                                      : 'bg-amber-500'
+                                  }`}
                                 style={{ width: `${Math.min(member.completionRate, 100)}%` }}
                               />
                             </div>
@@ -1013,8 +1007,8 @@ export function TeamKpiSection({
                 member.completionRate >= 70
                   ? 'bg-emerald-500'
                   : member.completionRate >= 40
-                  ? 'bg-amber-500'
-                  : 'bg-rose-500'
+                    ? 'bg-amber-500'
+                    : 'bg-rose-500'
 
               return (
                 <div
@@ -1157,13 +1151,12 @@ export function TeamKpiSection({
                     <div className="hidden md:flex items-center gap-2 w-[140px] shrink-0">
                       <div className="flex-1 h-2 bg-secondary rounded-full overflow-hidden">
                         <div
-                          className={`h-full rounded-full ${
-                            project.completionRate >= 70
+                          className={`h-full rounded-full ${project.completionRate >= 70
                               ? 'bg-emerald-500'
                               : project.completionRate >= 40
-                              ? 'bg-amber-500'
-                              : 'bg-rose-500'
-                          }`}
+                                ? 'bg-amber-500'
+                                : 'bg-rose-500'
+                            }`}
                           style={{ width: `${project.completionRate}%` }}
                         />
                       </div>
@@ -1206,9 +1199,8 @@ export function TeamKpiSection({
                                   </div>
                                   <div className="h-1.5 bg-secondary rounded-full overflow-hidden">
                                     <div
-                                      className={`h-full rounded-full ${
-                                        memberRate >= 70 ? 'bg-emerald-500' : memberRate >= 40 ? 'bg-amber-500' : 'bg-rose-500'
-                                      }`}
+                                      className={`h-full rounded-full ${memberRate >= 70 ? 'bg-emerald-500' : memberRate >= 40 ? 'bg-amber-500' : 'bg-rose-500'
+                                        }`}
                                       style={{ width: `${memberRate}%` }}
                                     />
                                   </div>
@@ -1372,13 +1364,12 @@ export function TeamKpiSection({
                       </p>
                       <div className="w-full bg-muted rounded-full h-1.5 mt-2 overflow-hidden">
                         <div
-                          className={`h-full rounded-full ${
-                            selectedMember.completionRate >= 70
+                          className={`h-full rounded-full ${selectedMember.completionRate >= 70
                               ? 'bg-emerald-500'
                               : selectedMember.completionRate >= 40
-                              ? 'bg-amber-500'
-                              : 'bg-rose-500'
-                          }`}
+                                ? 'bg-amber-500'
+                                : 'bg-rose-500'
+                            }`}
                           style={{ width: `${Math.min(selectedMember.completionRate, 100)}%` }}
                         />
                       </div>
@@ -1469,17 +1460,16 @@ export function TeamKpiSection({
                                           </div>
                                         </td>
                                         <td className="py-3 px-5 text-center">
-                                          <span className={`inline-flex px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide border ${
-                                            t.status === 5
+                                          <span className={`inline-flex px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide border ${t.status === 5
                                               ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
                                               : t.status === 6 || t.status === 2
-                                              ? 'bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30'
-                                              : t.status === 4
-                                              ? 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30'
-                                              : t.status === 8
-                                              ? 'bg-red-500/20 text-red-600 dark:text-red-400 border-red-500/40'
-                                              : 'bg-muted text-muted-foreground border-border'
-                                          }`}>
+                                                ? 'bg-blue-500/15 text-blue-700 dark:text-blue-400 border-blue-500/30'
+                                                : t.status === 4
+                                                  ? 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30'
+                                                  : t.status === 8
+                                                    ? 'bg-red-500/20 text-red-600 dark:text-red-400 border-red-500/40'
+                                                    : 'bg-muted text-muted-foreground border-border'
+                                            }`}>
                                             {t.statusLabel}
                                           </span>
                                         </td>
