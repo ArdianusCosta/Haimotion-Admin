@@ -7,6 +7,7 @@ import { Calendar, Briefcase, SlidersHorizontal, RotateCcw, Sparkles } from 'luc
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useDashboard } from '@/hooks/use-dashboard'
 import { useLanguage } from '@/components/language-provider'
+import { CyberPortalLoader } from '@/components/cyber-portal-loader'
 import { KpiSummaryCards } from './components/kpi-summary-cards'
 import { ProjectProgressTrends } from './components/project-progress-trends'
 import { RecentActivitiesCard } from './components/recent-activities-card'
@@ -89,12 +90,7 @@ export function MainDashboard({ user }: { user: any }) {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full min-h-[500px]">
-        <div className="flex flex-col items-center gap-4">
-          <div className="size-9 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-          <p className="text-sm font-medium text-muted-foreground">
-            {isId ? 'Memuat data dashboard workspace...' : 'Loading workspace dashboard...'}
-          </p>
-        </div>
+        <CyberPortalLoader label={isId ? 'Memuat data dashboard workspace...' : 'Loading workspace dashboard...'} />
       </div>
     )
   }

@@ -459,6 +459,27 @@ body.hacker,
   filter: drop-shadow(0 0 6px rgba(16, 214, 160, 0.35));
 }
 
+@keyframes hm-portal-spin-rev {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+.hm-portal-spin-rev {
+  animation: hm-portal-spin-rev 2.6s linear infinite;
+}
+
+/* Transform all circular loading spinners into glowing Cyber Portals in Hacker mode */
+.hacker div.animate-spin.rounded-full {
+  border-color: #10d6a0 #38bdf8 rgba(146, 61, 206, 0.75) transparent !important;
+  background: radial-gradient(circle, rgba(16, 214, 160, 0.32) 0%, rgba(6, 182, 212, 0.14) 55%, transparent 72%);
+  box-shadow: 0 0 18px rgba(16, 214, 160, 0.6), inset 0 0 12px rgba(16, 214, 160, 0.4);
+}
+
+.hacker svg.animate-spin {
+  color: #10d6a0;
+  filter: drop-shadow(0 0 6px rgba(16, 214, 160, 0.75));
+}
+
 :root.cewek,
 html.cewek,
 body.cewek,
