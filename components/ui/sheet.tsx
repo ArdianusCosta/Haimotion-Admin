@@ -43,11 +43,19 @@ const sideVariants: Record<string, string> = {
   right: "inset-y-0 right-0 h-full w-3/4 border-l sm:max-w-sm data-ending-style:translate-x-[2.5rem] data-starting-style:translate-x-[2.5rem]"
 }
 
+const sideStyles: Record<string, React.CSSProperties> = {
+  top: { position: 'fixed', top: 0, left: 0, right: 0, bottom: 'auto' },
+  bottom: { position: 'fixed', bottom: 0, left: 0, right: 0, top: 'auto' },
+  left: { position: 'fixed', top: 0, left: 0, bottom: 0, right: 'auto', height: '100dvh' },
+  right: { position: 'fixed', top: 0, right: 0, bottom: 0, left: 'auto', height: '100dvh' },
+}
+
 function SheetContent({
   className,
   children,
   side = "right",
   showCloseButton = true,
+  style,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: "top" | "right" | "bottom" | "left"
@@ -59,6 +67,7 @@ function SheetContent({
       <SheetPrimitive.Popup
         data-slot="sheet-content"
         data-side={side}
+        style={{ ...(sideStyles[side] || sideStyles.right), ...style }}
         className={cn(
           "fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0",
           sideVariants[side] || sideVariants.right,

@@ -107,7 +107,7 @@ export function UserProfileSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-md p-0 overflow-y-auto overflow-x-hidden border-l border-border bg-card shadow-2xl"
+        className="w-full sm:max-w-md p-0 overflow-y-auto overflow-x-hidden border-l border-border bg-popover text-popover-foreground shadow-2xl"
       >
         <SheetHeader className="sr-only">
           <SheetTitle>{fullName || t('User Profile')}</SheetTitle>
