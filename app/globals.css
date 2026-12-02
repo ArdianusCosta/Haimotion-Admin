@@ -219,11 +219,15 @@ html.cewek .hm-ambient-bg,
 
 html.hacker .hm-ambient-bg,
 .hacker .hm-ambient-bg {
+  background-color: #030806;
   background-image:
-    radial-gradient(540px 280px at 15% 4%, rgba(34, 197, 94, 0.11), transparent 70%),
-    radial-gradient(640px 280px at 88% 2%, rgba(34, 197, 94, 0.16), transparent 70%),
-    radial-gradient(460px 240px at 62% 8%, rgba(16, 185, 129, 0.09), transparent 75%),
-    radial-gradient(520px 300px at 92% 94%, rgba(34, 197, 94, 0.10), transparent 72%);
+    radial-gradient(620px 320px at 14% 4%, rgba(16, 214, 160, 0.16), transparent 70%),
+    radial-gradient(680px 320px at 88% 2%, rgba(6, 182, 212, 0.14), transparent 70%),
+    radial-gradient(500px 280px at 56% 14%, rgba(16, 185, 129, 0.09), transparent 75%),
+    radial-gradient(600px 340px at 90% 94%, rgba(16, 214, 160, 0.15), transparent 72%),
+    radial-gradient(rgba(16, 214, 160, 0.07) 1px, transparent 1px),
+    linear-gradient(180deg, #04100b 0%, #030806 55%, #04120c 100%);
+  background-size: auto, auto, auto, auto, 24px 24px, auto;
 }
 
 .hm-sidebar-glow {
@@ -250,8 +254,9 @@ html.cewek .hm-sidebar-glow,
 html.hacker .hm-sidebar-glow,
 .hacker .hm-sidebar-glow {
   background-image:
-    radial-gradient(280px 260px at 50% 100%, rgba(34, 197, 94, 0.14), transparent 72%),
-    linear-gradient(180deg, rgba(10, 22, 16, 0.92) 0%, rgba(12, 16, 14, 0.97) 100%);
+    radial-gradient(280px 240px at 20% 0%, rgba(16, 214, 160, 0.14), transparent 72%),
+    radial-gradient(300px 260px at 50% 100%, rgba(16, 214, 160, 0.22), transparent 72%),
+    linear-gradient(180deg, rgba(4, 16, 11, 0.96) 0%, rgba(3, 8, 6, 0.98) 55%, rgba(4, 18, 12, 0.96) 100%);
 }
 
 .hm-gradient-border {
@@ -283,7 +288,7 @@ html.cewek .hm-gradient-border::before,
 
 html.hacker .hm-gradient-border::before,
 .hacker .hm-gradient-border::before {
-  background: linear-gradient(135deg, rgba(34, 197, 94, 0.34), rgba(16, 185, 129, 0.18), rgba(56, 189, 248, 0.16));
+  background: linear-gradient(135deg, rgba(16, 214, 160, 0.42), rgba(56, 189, 248, 0.24), rgba(146, 61, 206, 0.16), rgba(16, 214, 160, 0.08));
 }
 
 .hm-gradient-divider {
@@ -322,9 +327,40 @@ html.cewek .hm-nav-active,
 
 html.hacker .hm-nav-active,
 .hacker .hm-nav-active {
-  background: linear-gradient(90deg, #22c55e 0%, #16a34a 100%) !important;
-  color: #022c22 !important;
-  box-shadow: 0 8px 22px -6px rgba(34, 197, 94, 0.45);
+  background: linear-gradient(90deg, #10d6a0 0%, #059669 65%, #0d9488 100%) !important;
+  color: #021a11 !important;
+  box-shadow: 0 0 22px -4px rgba(16, 214, 160, 0.55), 0 8px 20px -6px rgba(16, 214, 160, 0.35);
+}
+
+/* Theme-scoped ambient layers */
+.hm-hacker-only {
+  display: none;
+}
+html.hacker .hm-hacker-only,
+.hacker .hm-hacker-only {
+  display: block;
+}
+html.hacker .hm-non-hacker,
+.hacker .hm-non-hacker {
+  display: none;
+}
+
+@keyframes hm-circuit-pulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.92; }
+}
+
+@keyframes hm-ambient-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-10px, 8px, 0) scale(1.03); }
+}
+
+.hm-circuit-pulse {
+  animation: hm-circuit-pulse 5.5s ease-in-out infinite;
+}
+
+.hm-ambient-drift {
+  animation: hm-ambient-drift 16s ease-in-out infinite;
 }
 
 .bg-card {
@@ -371,34 +407,56 @@ html.hacker .hm-nav-active,
   pointer-events: none;
 }
 
+html.hacker,
+body.hacker,
 .hacker {
   color-scheme: dark;
-  --background: oklch(0.15 0 0);
-  --foreground: oklch(0.85 0.25 150);
-  --card: oklch(0.2 0 0);
-  --card-foreground: oklch(0.85 0.25 150);
-  --popover: oklch(0.2 0 0);
-  --popover-foreground: oklch(0.85 0.25 150);
-  --primary: oklch(0.85 0.25 150);
-  --primary-foreground: oklch(0.15 0 0);
-  --secondary: oklch(0.25 0 0);
-  --secondary-foreground: oklch(0.85 0.25 150);
-  --muted: oklch(0.25 0 0);
-  --muted-foreground: oklch(0.7 0.1 150);
-  --accent: oklch(0.25 0 0);
-  --accent-foreground: oklch(0.85 0.25 150);
-  --destructive: oklch(0.7 0.2 25);
-  --border: oklch(0.85 0.25 150 / 30%);
-  --input: oklch(0.85 0.25 150 / 30%);
-  --ring: oklch(0.85 0.25 150);
-  --sidebar: oklch(0.15 0 0);
-  --sidebar-foreground: oklch(0.85 0.25 150);
-  --sidebar-primary: oklch(0.85 0.25 150);
-  --sidebar-primary-foreground: oklch(0.15 0 0);
-  --sidebar-accent: oklch(0.25 0 0);
-  --sidebar-accent-foreground: oklch(0.85 0.25 150);
-  --sidebar-border: oklch(0.85 0.25 150 / 30%);
-  --sidebar-ring: oklch(0.85 0.25 150);
+  --background: #030806;
+  --foreground: #ecfdf5;
+  --card: rgba(6, 18, 13, 0.78);
+  --card-foreground: #ecfdf5;
+  --popover: #06140e;
+  --popover-foreground: #ecfdf5;
+  --primary: #10d6a0;
+  --primary-foreground: #021a11;
+  --secondary: #0a2219;
+  --secondary-foreground: #d1fae5;
+  --muted: #0b241b;
+  --muted-foreground: #74a892;
+  --accent: rgba(16, 214, 160, 0.14);
+  --accent-foreground: #a7f3d0;
+  --destructive: #f43f5e;
+  --border: rgba(16, 214, 160, 0.16);
+  --input: rgba(16, 214, 160, 0.22);
+  --ring: #10d6a0;
+  --chart-1: #10d6a0;
+  --chart-2: #38bdf8;
+  --chart-3: #a855f7;
+  --chart-4: #22c55e;
+  --chart-5: #06b6d4;
+  --sidebar: rgba(4, 11, 8, 0.94);
+  --sidebar-foreground: #d1fae5;
+  --sidebar-primary: #10d6a0;
+  --sidebar-primary-foreground: #021a11;
+  --sidebar-accent: rgba(16, 214, 160, 0.12);
+  --sidebar-accent-foreground: #ecfdf5;
+  --sidebar-border: rgba(16, 214, 160, 0.14);
+  --sidebar-ring: #10d6a0;
+}
+
+.hacker .bg-card,
+.hacker [data-slot="dialog-content"],
+.hacker [data-slot="dropdown-menu-content"],
+.hacker [data-slot="select-content"],
+.hacker [data-slot="popover-content"] {
+  background-color: rgba(6, 18, 13, 0.84) !important;
+  border-color: rgba(16, 214, 160, 0.18) !important;
+  box-shadow: 0 12px 36px -12px rgba(0, 0, 0, 0.85), 0 0 24px -10px rgba(16, 214, 160, 0.16);
+  backdrop-filter: blur(16px);
+}
+
+.hacker .recharts-area-curve {
+  filter: drop-shadow(0 0 6px rgba(16, 214, 160, 0.35));
 }
 
 :root.cewek,
