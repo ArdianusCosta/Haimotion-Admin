@@ -91,11 +91,11 @@ export function NotificationBell() {
       {/* Dropdown Panel */}
       {open && (
         <div
-          className="absolute right-0 top-full z-50 mt-2.5 w-[min(380px,calc(100vw-24px))] sm:w-[400px] rounded-2xl border border-border bg-card text-card-foreground shadow-2xl overflow-hidden flex flex-col max-h-[min(520px,calc(100vh-80px))] animate-in fade-in-0 zoom-in-95 duration-150"
+          className="fixed right-3 sm:right-8 top-[4.5rem] z-[100] w-[min(380px,calc(100vw-24px))] sm:w-[400px] rounded-2xl border border-border bg-popover text-popover-foreground shadow-[0_20px_50px_rgba(0,0,0,0.65)] overflow-hidden flex flex-col max-h-[min(520px,calc(100vh-92px))] animate-in fade-in-0 zoom-in-95 duration-150"
           id="notification-dropdown"
         >
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-border/80 px-4 py-3 shrink-0 bg-card/95 backdrop-blur-sm select-none">
+          <div className="flex items-center justify-between border-b border-border/80 px-4 py-3 shrink-0 bg-popover select-none">
             <div className="flex items-center gap-2.5">
               <div className="size-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
                 <Bell className="size-4" />
