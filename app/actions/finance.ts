@@ -854,46 +854,6 @@ export async function getExpenses(filters?: { category?: string; search?: string
   const user = await requireAuth()
   requirePermission(user, 'finance.view')
 
-  // Auto-sync any existing HR payrolls to Finance Expenses if not yet queued
-  try {
-    const payrolls = await prisma.hrPayroll.findMany({
-      include: { employee: true }
-    })
-    for (const p of payrolls) {
-      if (p.net_pay > 0) {
-        const existingExp = await prisma.financeExpense.findFirst({
-          where: {
-            OR: [
-              { payroll_id: p.id },
-              { description: { contains: `Periode ${p.period}` }, vendor: p.employee?.name || '' }
-            ]
-          }
-        })
-        if (!existingExp) {
-          const category = await prisma.financeCategory.findFirst({
-            where: { name: { contains: 'Gaji' } }
-          })
-          await prisma.financeExpense.create({
-            data: {
-              date: p.payment_date || p.created_at || new Date(),
-              description: `Gaji Karyawan: ${p.employee?.name || 'Karyawan'} (Periode ${p.period})`,
-              category: 'Salaries',
-              category_id: category?.id || null,
-              amount: p.net_pay,
-              vendor: p.employee?.name || 'Karyawan',
-              status: p.status || 'Pending',
-              payroll_id: p.id,
-              receipt_url: p.payment_proof || null,
-              notes: p.notes || null
-            }
-          })
-        }
-      }
-    }
-  } catch (err) {
-    console.error('Error auto-syncing payrolls into expenses:', err)
-  }
-
   const where: any = {}
   if (filters?.category && filters.category !== 'All') {
     where.category = filters.category
