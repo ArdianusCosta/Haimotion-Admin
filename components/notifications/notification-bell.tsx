@@ -1,6 +1,7 @@
 'use client'
 
 import { useRef, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Bell, X, CheckCheck, ExternalLink, Loader2, ClipboardList, Pencil, MessageSquare, Tag, Calendar, Clock, Video, DollarSign, Lock, Smartphone } from 'lucide-react'
 import { useNotifications } from './notification-provider'
 import { formatDistanceToNow } from 'date-fns'
@@ -34,7 +35,9 @@ function NotificationTypeIcon({ type }: { type: string }) {
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false)
+  const [coords, setCoords] = useState({ top: 72, right: 24 })
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const portalRef = useRef<HTMLDivElement>(null)
   const {
     notifications,
     unreadCount,
@@ -48,17 +51,34 @@ export function NotificationBell() {
     markAllAsRead,
   } = useNotifications()
 
-  // Close dropdown on outside click
+  // Position portal right below the bell button & close on outside click
   useEffect(() => {
+    function updatePosition() {
+      if (dropdownRef.current) {
+        const rect = dropdownRef.current.getBoundingClientRect()
+        setCoords({
+          top: Math.max(64, Math.round(rect.bottom + 10)),
+          right: Math.max(12, Math.round(window.innerWidth - rect.right)),
+        })
+      }
+    }
     function handleClick(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      const target = e.target as Node
+      const insideTrigger = dropdownRef.current?.contains(target)
+      const insidePortal = portalRef.current?.contains(target)
+      if (!insideTrigger && !insidePortal) {
         setOpen(false)
       }
     }
     if (open) {
+      updatePosition()
+      window.addEventListener('resize', updatePosition)
       document.addEventListener('mousedown', handleClick)
     }
-    return () => document.removeEventListener('mousedown', handleClick)
+    return () => {
+      window.removeEventListener('resize', updatePosition)
+      document.removeEventListener('mousedown', handleClick)
+    }
   }, [open])
 
   const handleNotifClick = async (notif: any) => {
@@ -88,10 +108,16 @@ export function NotificationBell() {
         )}
       </button>
 
-      {/* Dropdown Panel */}
-      {open && (
+      {/* Dropdown Panel (rendered in document.body portal so header backdrop-blur never clips or turns it transparent) */}
+      {open && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed right-3 sm:right-8 top-[4.5rem] z-[100] w-[min(380px,calc(100vw-24px))] sm:w-[400px] rounded-2xl border border-border bg-popover text-popover-foreground shadow-[0_20px_50px_rgba(0,0,0,0.65)] overflow-hidden flex flex-col max-h-[min(520px,calc(100vh-92px))] animate-in fade-in-0 zoom-in-95 duration-150"
+          ref={portalRef}
+          style={{
+            top: `${coords.top}px`,
+            right: `${coords.right}px`,
+            backgroundColor: 'var(--popover)',
+          }}
+          className="fixed z-[120] w-[min(380px,calc(100vw-24px))] sm:w-[400px] rounded-2xl border border-border bg-popover text-popover-foreground shadow-[0_24px_60px_rgba(0,0,0,0.75)] overflow-hidden flex flex-col max-h-[min(520px,calc(100vh-92px))] animate-in fade-in-0 zoom-in-95 duration-150"
           id="notification-dropdown"
         >
           {/* Header */}
@@ -269,7 +295,8 @@ export function NotificationBell() {
               </p>
             </div>
           )}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   )
