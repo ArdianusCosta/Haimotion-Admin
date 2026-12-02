@@ -33,11 +33,11 @@ export function RecentActivitiesCard({ data }: RecentActivitiesCardProps) {
   }
 
   return (
-    <div className="rounded-xl border border-border bg-card p-5 sm:p-6 shadow-xs flex flex-col h-full min-w-0 max-w-full">
+    <div className="rounded-2xl border border-border/80 bg-card/80 backdrop-blur-md p-5 sm:p-6 shadow-sm flex flex-col h-full min-w-0 max-w-full">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
-          <div className="size-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-500">
+          <div className="size-10 rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500 shadow-xs">
             <Activity className="size-5" />
           </div>
           <div>
@@ -59,17 +59,20 @@ export function RecentActivitiesCard({ data }: RecentActivitiesCardProps) {
               <div 
                 key={act.id || idx} 
                 onClick={() => handleNavigate(act)}
-                className="pt-2 first:pt-0 flex items-start gap-3 group p-2.5 -mx-2 rounded-xl hover:bg-muted/60 transition-all duration-200 cursor-pointer border border-transparent hover:border-border/60 hover:shadow-2xs"
+                className="relative pt-2 first:pt-0 flex items-start gap-3 group p-2.5 -mx-2 rounded-xl hover:bg-muted/50 transition-all duration-200 cursor-pointer border border-transparent hover:border-border/70 hover:shadow-xs"
                 title={isId ? 'Klik untuk membuka perubahan ini' : 'Click to view this change'}
               >
-                <Avatar className="size-9 ring-1 ring-border shrink-0 mt-0.5 shadow-2xs overflow-hidden group-hover:ring-primary/40 transition-all">
+                <div className="relative shrink-0 mt-0.5">
+                  <Avatar className="size-9 ring-2 ring-primary/25 shrink-0 shadow-xs overflow-hidden group-hover:ring-primary/60 transition-all">
                   {act.avatar ? (
                     <AvatarImage src={act.avatar} alt={act.user} className="object-cover size-full" />
                   ) : null}
                   <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">
                     {initials || 'U'}
                   </AvatarFallback>
-                </Avatar>
+                  </Avatar>
+                  <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-primary ring-2 ring-card opacity-80 group-hover:opacity-100 transition-opacity" />
+                </div>
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">

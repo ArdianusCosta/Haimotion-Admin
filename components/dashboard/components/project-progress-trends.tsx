@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Legend } from 'recharts'
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Legend } from 'recharts'
 import { TrendingUp, BarChart2 } from 'lucide-react'
 import { useLanguage } from '@/components/language-provider'
 
@@ -46,7 +46,7 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
   const currentData = activeTab === 'status' ? statusTrendData : perfTrendData
 
   return (
-    <div className="rounded-xl border border-border bg-card p-5 sm:p-6 shadow-xs flex flex-col justify-between min-w-0 max-w-full">
+    <div className="rounded-2xl border border-border/80 bg-card/80 backdrop-blur-md p-5 sm:p-6 shadow-sm flex flex-col justify-between min-w-0 max-w-full">
       {/* Header with Title and Mode Switcher */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 min-w-0">
         <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -66,13 +66,13 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
         </div>
 
         {/* View Mode Toggle: Status Progress vs Tren Performa */}
-        <div className="flex items-center gap-1 bg-muted/60 p-1 rounded-lg border border-border self-start md:self-auto shrink-0">
+        <div className="flex items-center gap-1 bg-muted/40 p-1 rounded-xl border border-border/70 self-start md:self-auto shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('status')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
               activeTab === 'status'
-                ? 'bg-card text-foreground shadow-xs'
+                ? 'hm-nav-active text-white shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -81,9 +81,9 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
           <button
             type="button"
             onClick={() => setActiveTab('performance')}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+            className={`px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
               activeTab === 'performance'
-                ? 'bg-card text-foreground shadow-xs'
+                ? 'hm-nav-active text-white shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -96,8 +96,42 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
       {currentData.length > 0 ? (
         <div className="h-[320px] w-full min-w-0 overflow-hidden">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={currentData} margin={{ top: 10, right: 15, left: -10, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.5} />
+            <AreaChart data={currentData} margin={{ top: 10, right: 15, left: -10, bottom: 0 }}>
+              <defs>
+                <linearGradient id="hmAreaPending" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.32} />
+                  <stop offset="95%" stopColor="#38bdf8" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="hmAreaHold" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#f97316" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="#f97316" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="hmAreaOnProgress" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#2563eb" stopOpacity={0.32} />
+                  <stop offset="95%" stopColor="#2563eb" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="hmAreaReview" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#eab308" stopOpacity={0.32} />
+                  <stop offset="95%" stopColor="#eab308" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="hmAreaCancelled" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.32} />
+                  <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="hmAreaDone" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#10b981" stopOpacity={0.36} />
+                  <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="hmAreaPrimary" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="hmAreaBlue" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.32} />
+                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.45} />
               <XAxis
                 dataKey="date"
                 tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
@@ -143,63 +177,75 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
                       )
                     }}
                   />
-                  <Line
+                  <Area
                     hide={hiddenStatusLines.pending}
                     type="monotone"
                     dataKey="pending"
                     name="Pending"
                     stroke="#38bdf8"
-                    strokeWidth={2}
+                    strokeWidth={2.25}
+                    fill="url(#hmAreaPending)"
+                    fillOpacity={1}
                     dot={false}
                     activeDot={{ r: 5 }}
                   />
-                  <Line
+                  <Area
                     hide={hiddenStatusLines.hold}
                     type="monotone"
                     dataKey="hold"
                     name="Hold"
                     stroke="#f97316"
-                    strokeWidth={2}
+                    strokeWidth={2.25}
+                    fill="url(#hmAreaHold)"
+                    fillOpacity={1}
                     dot={false}
                     activeDot={{ r: 5 }}
                   />
-                  <Line
+                  <Area
                     hide={hiddenStatusLines.onProgress}
                     type="monotone"
                     dataKey="onProgress"
                     name="On-Progress"
                     stroke="#2563eb"
-                    strokeWidth={2}
+                    strokeWidth={2.25}
+                    fill="url(#hmAreaOnProgress)"
+                    fillOpacity={1}
                     dot={false}
                     activeDot={{ r: 5 }}
                   />
-                  <Line
+                  <Area
                     hide={hiddenStatusLines.review}
                     type="monotone"
                     dataKey="review"
                     name="Review"
                     stroke="#eab308"
-                    strokeWidth={2}
+                    strokeWidth={2.25}
+                    fill="url(#hmAreaReview)"
+                    fillOpacity={1}
                     dot={false}
                     activeDot={{ r: 5 }}
                   />
-                  <Line
+                  <Area
                     hide={hiddenStatusLines.cancelled}
                     type="monotone"
                     dataKey="cancelled"
                     name="Cancelled"
                     stroke="#8b5cf6"
-                    strokeWidth={2}
+                    strokeWidth={2.25}
+                    fill="url(#hmAreaCancelled)"
+                    fillOpacity={1}
                     dot={false}
                     activeDot={{ r: 5 }}
                   />
-                  <Line
+                  <Area
                     hide={hiddenStatusLines.done}
                     type="monotone"
                     dataKey="done"
                     name="Done"
                     stroke="#10b981"
                     strokeWidth={2.5}
+                    fill="url(#hmAreaDone)"
+                    fillOpacity={1}
                     dot={false}
                     activeDot={{ r: 6 }}
                   />
@@ -223,39 +269,45 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
                       )
                     }}
                   />
-                  <Line
+                  <Area
                     hide={hiddenPerfLines.projectsCreated}
                     type="monotone"
                     dataKey="projectsCreated"
                     name="Project Dibuat"
                     stroke="var(--primary)"
-                    strokeWidth={2}
+                    strokeWidth={2.25}
+                    fill="url(#hmAreaPrimary)"
+                    fillOpacity={1}
                     dot={{ r: 3 }}
                     activeDot={{ r: 6 }}
                   />
-                  <Line
+                  <Area
                     hide={hiddenPerfLines.tasksCompleted}
                     type="monotone"
                     dataKey="tasksCompleted"
                     name="Task Selesai"
                     stroke="#10b981"
                     strokeWidth={2.5}
+                    fill="url(#hmAreaDone)"
+                    fillOpacity={1}
                     dot={{ r: 3 }}
                     activeDot={{ r: 6 }}
                   />
-                  <Line
+                  <Area
                     hide={hiddenPerfLines.tasksCreated}
                     type="monotone"
                     dataKey="tasksCreated"
                     name="Task Dibuat"
                     stroke="#3b82f6"
-                    strokeWidth={2}
+                    strokeWidth={2.25}
+                    fill="url(#hmAreaBlue)"
+                    fillOpacity={1}
                     dot={{ r: 3 }}
                     activeDot={{ r: 6 }}
                   />
                 </>
               )}
-            </LineChart>
+            </AreaChart>
           </ResponsiveContainer>
         </div>
       ) : (

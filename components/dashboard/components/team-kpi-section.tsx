@@ -643,7 +643,7 @@ export function TeamKpiSection({
             onClick={() => setActiveTab(tab.key)}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 cursor-pointer ${
               activeTab === tab.key
-                ? 'bg-background text-foreground shadow-xs border border-border/60'
+                ? 'hm-nav-active text-white shadow-sm'
                 : 'text-muted-foreground hover:text-foreground hover:bg-background/40'
             }`}
           >
@@ -688,6 +688,16 @@ export function TeamKpiSection({
                     margin={{ top: 20, right: 15, left: -15, bottom: 50 }}
                     barGap={3}
                   >
+                    <defs>
+                      <linearGradient id="hmBarAssigned" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#60a5fa" stopOpacity={0.95} />
+                        <stop offset="100%" stopColor="#2563eb" stopOpacity={0.6} />
+                      </linearGradient>
+                      <linearGradient id="hmBarDone" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#34d399" stopOpacity={0.95} />
+                        <stop offset="100%" stopColor="#059669" stopOpacity={0.6} />
+                      </linearGradient>
+                    </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.4} />
                     <XAxis
                       dataKey="shortName"
@@ -748,8 +758,8 @@ export function TeamKpiSection({
                     <Bar
                       dataKey="assigned"
                       name="Tasks Assigned"
-                      fill="#3b82f6"
-                      radius={[4, 4, 0, 0]}
+                      fill="url(#hmBarAssigned)"
+                      radius={[6, 6, 0, 0]}
                       maxBarSize={18}
                       className="cursor-pointer"
                       onClick={(entry) => setSelectedMember(entry)}
@@ -757,8 +767,8 @@ export function TeamKpiSection({
                     <Bar
                       dataKey="done"
                       name="Tasks Done"
-                      fill="#10b981"
-                      radius={[4, 4, 0, 0]}
+                      fill="url(#hmBarDone)"
+                      radius={[6, 6, 0, 0]}
                       maxBarSize={18}
                       className="cursor-pointer"
                       onClick={(entry) => setSelectedMember(entry)}

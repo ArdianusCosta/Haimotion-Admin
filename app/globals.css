@@ -165,6 +165,7 @@
 /* ─── Ambient Glassmorphic Redesign Utilities (All 4 Modes) ─── */
 .hm-ambient-bg {
   background-image:
+    radial-gradient(640px 300px at 14% 4%, rgba(249, 115, 22, 0.11), transparent 70%),
     radial-gradient(640px 280px at 88% 2%, rgba(249, 115, 22, 0.14), transparent 70%),
     radial-gradient(460px 240px at 62% 8%, rgba(168, 85, 247, 0.06), transparent 75%);
 }
@@ -179,15 +180,42 @@ html.light .hm-ambient-bg,
 html.cewek .hm-ambient-bg,
 .cewek .hm-ambient-bg {
   background-image:
-    radial-gradient(640px 280px at 88% 2%, rgba(244, 114, 182, 0.22), transparent 70%),
-    radial-gradient(460px 240px at 62% 8%, rgba(192, 132, 252, 0.12), transparent 75%);
+    radial-gradient(580px 320px at 10% 4%, rgba(255, 61, 145, 0.16), transparent 70%),
+    radial-gradient(620px 300px at 88% 4%, rgba(146, 61, 206, 0.18), transparent 72%),
+    radial-gradient(420px 260px at 55% 18%, rgba(217, 38, 117, 0.08), transparent 75%);
 }
 
 html.hacker .hm-ambient-bg,
 .hacker .hm-ambient-bg {
   background-image:
+    radial-gradient(540px 280px at 15% 4%, rgba(34, 197, 94, 0.10), transparent 70%),
     radial-gradient(640px 280px at 88% 2%, rgba(34, 197, 94, 0.16), transparent 70%),
     radial-gradient(460px 240px at 62% 8%, rgba(16, 185, 129, 0.08), transparent 75%);
+}
+
+.hm-sidebar-glow {
+  background-image:
+    radial-gradient(280px 240px at 20% 0%, rgba(249, 115, 22, 0.08), transparent 70%),
+    radial-gradient(280px 260px at 50% 100%, rgba(249, 115, 22, 0.10), transparent 72%);
+}
+
+html.light .hm-sidebar-glow,
+.light .hm-sidebar-glow {
+  background-image:
+    radial-gradient(260px 220px at 50% 100%, rgba(251, 146, 60, 0.10), transparent 72%);
+}
+
+html.cewek .hm-sidebar-glow,
+.cewek .hm-sidebar-glow {
+  background-image:
+    radial-gradient(280px 260px at 15% 0%, rgba(146, 61, 206, 0.18), transparent 72%),
+    radial-gradient(300px 260px at 50% 100%, rgba(255, 61, 145, 0.18), transparent 72%);
+}
+
+html.hacker .hm-sidebar-glow,
+.hacker .hm-sidebar-glow {
+  background-image:
+    radial-gradient(280px 260px at 50% 100%, rgba(34, 197, 94, 0.14), transparent 72%);
 }
 
 .hm-nav-active {
@@ -198,9 +226,9 @@ html.hacker .hm-ambient-bg,
 
 html.cewek .hm-nav-active,
 .cewek .hm-nav-active {
-  background: linear-gradient(90deg, #ec4899 0%, #db2777 100%) !important;
+  background: linear-gradient(90deg, #FF3D91 0%, #D92675 55%, #923DCE 100%) !important;
   color: #ffffff !important;
-  box-shadow: 0 8px 22px -6px rgba(236, 72, 153, 0.42);
+  box-shadow: 0 8px 24px -6px rgba(255, 61, 145, 0.5);
 }
 
 html.hacker .hm-nav-active,
@@ -211,7 +239,31 @@ html.hacker .hm-nav-active,
 }
 
 .bg-card {
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(14px);
+}
+
+/* Sleek global custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 @keyframes profile-float {
@@ -264,43 +316,48 @@ html.hacker .hm-nav-active,
 html.cewek,
 body.cewek,
 .cewek {
-  color-scheme: light !important;
-  --background: oklch(0.98 0.05 350) !important;
-  --foreground: oklch(0.35 0.14 350) !important;
-  --card: oklch(1 0 0) !important;
-  --card-foreground: oklch(0.35 0.14 350) !important;
-  --popover: oklch(1 0 0) !important;
-  --popover-foreground: oklch(0.35 0.14 350) !important;
-  --primary: oklch(0.65 0.2 350) !important;
-  --primary-foreground: oklch(1 0 0) !important;
-  --secondary: oklch(0.94 0.08 350) !important;
-  --secondary-foreground: oklch(0.35 0.14 350) !important;
-  --muted: oklch(0.95 0.05 350) !important;
-  --muted-foreground: oklch(0.55 0.1 350) !important;
-  --accent: oklch(0.93 0.08 350) !important;
-  --accent-foreground: oklch(0.35 0.14 350) !important;
-  --destructive: oklch(0.6 0.2 25) !important;
-  --border: oklch(0.88 0.08 350) !important;
-  --input: oklch(0.88 0.08 350) !important;
-  --ring: oklch(0.65 0.2 350) !important;
-  --sidebar: oklch(0.985 0.04 350) !important;
-  --sidebar-foreground: oklch(0.35 0.14 350) !important;
-  --sidebar-primary: oklch(0.65 0.2 350) !important;
-  --sidebar-primary-foreground: oklch(1 0 0) !important;
-  --sidebar-accent: oklch(0.94 0.08 350) !important;
-  --sidebar-accent-foreground: oklch(0.35 0.14 350) !important;
-  --sidebar-border: oklch(0.88 0.08 350) !important;
-  --sidebar-ring: oklch(0.65 0.2 350) !important;
+  color-scheme: dark !important;
+  --background: #09070C !important;
+  --foreground: #F8F5FA !important;
+  --card: rgba(23, 18, 27, 0.84) !important;
+  --card-foreground: #F8F5FA !important;
+  --popover: #17121B !important;
+  --popover-foreground: #F8F5FA !important;
+  --primary: #FF3D91 !important;
+  --primary-foreground: #FFFFFF !important;
+  --secondary: #110B13 !important;
+  --secondary-foreground: #F8F5FA !important;
+  --muted: #17121B !important;
+  --muted-foreground: #A7A0AE !important;
+  --accent: rgba(255, 61, 145, 0.16) !important;
+  --accent-foreground: #F8F5FA !important;
+  --destructive: #f43f5e !important;
+  --border: rgba(255, 255, 255, 0.08) !important;
+  --input: rgba(255, 255, 255, 0.12) !important;
+  --ring: #FF3D91 !important;
+  --chart-1: #FF3D91 !important;
+  --chart-2: #923DCE !important;
+  --chart-3: #FF75B5 !important;
+  --chart-4: #10b981 !important;
+  --chart-5: #38bdf8 !important;
+  --sidebar: #110B13 !important;
+  --sidebar-foreground: #F8F5FA !important;
+  --sidebar-primary: #FF3D91 !important;
+  --sidebar-primary-foreground: #FFFFFF !important;
+  --sidebar-accent: rgba(255, 61, 145, 0.14) !important;
+  --sidebar-accent-foreground: #F8F5FA !important;
+  --sidebar-border: rgba(255, 255, 255, 0.08) !important;
+  --sidebar-ring: #FF3D91 !important;
 }
 
-/* Ensure all Dialogs, Dropdowns, Popovers, and Modals render in crisp white & pink in Cewek mode */
+/* Ensure all Dialogs, Dropdowns, Popovers, and Modals render in Dark Glassmorphic Pink-Purple in Cewek mode */
 html.cewek [data-slot="dialog-content"],
 body.cewek [data-slot="dialog-content"],
 .cewek [data-slot="dialog-content"] {
-  background-color: oklch(1 0 0) !important;
-  color: oklch(0.35 0.14 350) !important;
-  border-color: oklch(0.88 0.08 350) !important;
-  box-shadow: 0 20px 40px -15px oklch(0.65 0.2 350 / 0.18) !important;
+  background-color: #17121B !important;
+  color: #F8F5FA !important;
+  border-color: rgba(255, 61, 145, 0.25) !important;
+  box-shadow: 0 24px 48px -15px rgba(255, 61, 145, 0.22) !important;
 }
 
 html.cewek [data-slot="dropdown-menu-content"],
@@ -312,24 +369,24 @@ body.cewek [data-slot="select-content"],
 html.cewek [data-slot="popover-content"],
 body.cewek [data-slot="popover-content"],
 .cewek [data-slot="popover-content"] {
-  background-color: oklch(1 0 0) !important;
-  color: oklch(0.35 0.14 350) !important;
-  border-color: oklch(0.88 0.08 350) !important;
-  box-shadow: 0 12px 30px -8px oklch(0.65 0.2 350 / 0.15) !important;
+  background-color: #17121B !important;
+  color: #F8F5FA !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 16px 36px -10px rgba(146, 61, 206, 0.25) !important;
 }
 
 html.cewek [data-slot="select-item"]:focus,
 body.cewek [data-slot="select-item"]:focus,
 .cewek [data-slot="select-item"]:focus {
-  background-color: oklch(0.93 0.08 350) !important;
-  color: oklch(0.35 0.14 350) !important;
+  background-color: rgba(255, 61, 145, 0.18) !important;
+  color: #F8F5FA !important;
 }
 
 html.cewek [data-slot="dropdown-menu-item"]:focus,
 body.cewek [data-slot="dropdown-menu-item"]:focus,
 .cewek [data-slot="dropdown-menu-item"]:focus {
-  background-color: oklch(0.93 0.08 350) !important;
-  color: oklch(0.35 0.14 350) !important;
+  background-color: rgba(255, 61, 145, 0.18) !important;
+  color: #F8F5FA !important;
 }
 
 html.cewek [data-slot="dialog-content"] input,
@@ -338,9 +395,9 @@ html.cewek [data-slot="dialog-content"] textarea,
 body.cewek [data-slot="dialog-content"] input,
 body.cewek [data-slot="dialog-content"] select,
 body.cewek [data-slot="dialog-content"] textarea {
-  border-color: oklch(0.88 0.08 350) !important;
-  background-color: oklch(1 0 0) !important;
-  color: oklch(0.35 0.14 350) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  background-color: #110B13 !important;
+  color: #F8F5FA !important;
 }
 
 /* Decorative Elements for Themes */
