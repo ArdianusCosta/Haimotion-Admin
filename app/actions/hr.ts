@@ -589,6 +589,42 @@ export async function getMyPayslips(payrollId?: number) {
   }))
 }
 
+export async function deleteMyPayslip(payrollId: number) {
+  const auth = await requireAuth()
+  const uid = Number(auth.id)
+  const id = Number(payrollId)
+  if (!Number.isFinite(id) || id <= 0) {
+    throw new Error('ID slip gaji tidak valid.')
+  }
+
+  const existing = await prisma.hrPayroll.findUnique({
+    where: { id },
+    include: { employee: true },
+  })
+  if (!existing) {
+    throw new Error('Slip gaji tidak ditemukan.')
+  }
+
+  const canDelete = Number(existing.employee_id) === uid || hasPermission(auth, 'hr.delete')
+  if (!canDelete) {
+    throw new Error('Anda tidak memiliki izin untuk menghapus slip gaji ini.')
+  }
+
+  await prisma.financeExpense.deleteMany({
+    where: { payroll_id: id, status: 'Pending' },
+  }).catch(() => {})
+
+  await prisma.hrPayroll.delete({ where: { id } })
+
+  await logActivity({
+    userId: uid,
+    activityType: 'delete',
+    description: `Deleted payslip #${id} (${existing.employee?.name || 'Karyawan'} - ${existing.period})`,
+  })
+
+  return { success: true }
+}
+
 export async function createPayroll(data: any) {
   const auth = await requireAuth()
   requirePermission(auth, 'hr.create')
