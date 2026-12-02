@@ -46,7 +46,7 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
   const currentData = activeTab === 'status' ? statusTrendData : perfTrendData
 
   return (
-    <div className="rounded-2xl border border-border/80 bg-card/80 backdrop-blur-md p-5 sm:p-6 shadow-sm flex flex-col justify-between min-w-0 max-w-full">
+    <div className="hm-gradient-border rounded-2xl bg-card/80 backdrop-blur-md p-5 sm:p-6 shadow-sm flex flex-col justify-between min-w-0 max-w-full">
       {/* Header with Title and Mode Switcher */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 min-w-0">
         <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -98,37 +98,44 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={currentData} margin={{ top: 10, right: 15, left: -10, bottom: 0 }}>
               <defs>
+                <filter id="hm-line-glow" x="-10%" y="-10%" width="120%" height="120%">
+                  <feGaussianBlur stdDeviation="2.5" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
                 <linearGradient id="hmAreaPending" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.32} />
-                  <stop offset="95%" stopColor="#38bdf8" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#38BDF8" stopOpacity={0.34} />
+                  <stop offset="95%" stopColor="#38BDF8" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="hmAreaHold" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#f97316" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="#f97316" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#FF9B45" stopOpacity={0.36} />
+                  <stop offset="95%" stopColor="#FF9B45" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="hmAreaOnProgress" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#2563eb" stopOpacity={0.32} />
-                  <stop offset="95%" stopColor="#2563eb" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#923DCE" stopOpacity={0.34} />
+                  <stop offset="95%" stopColor="#923DCE" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="hmAreaReview" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#eab308" stopOpacity={0.32} />
-                  <stop offset="95%" stopColor="#eab308" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#FF3D91" stopOpacity={0.32} />
+                  <stop offset="95%" stopColor="#FF3D91" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="hmAreaCancelled" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.32} />
-                  <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#D92675" stopOpacity={0.32} />
+                  <stop offset="95%" stopColor="#D92675" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="hmAreaDone" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#10b981" stopOpacity={0.36} />
-                  <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#10D6A0" stopOpacity={0.38} />
+                  <stop offset="95%" stopColor="#10D6A0" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="hmAreaPrimary" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.35} />
-                  <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#FF3D91" stopOpacity={0.36} />
+                  <stop offset="95%" stopColor="#923DCE" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="hmAreaBlue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.32} />
-                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#38BDF8" stopOpacity={0.34} />
+                  <stop offset="95%" stopColor="#38BDF8" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.45} />
@@ -182,10 +189,11 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
                     type="monotone"
                     dataKey="pending"
                     name="Pending"
-                    stroke="#38bdf8"
+                    stroke="#38BDF8"
                     strokeWidth={2.25}
                     fill="url(#hmAreaPending)"
                     fillOpacity={1}
+                    filter="url(#hm-line-glow)"
                     dot={false}
                     activeDot={{ r: 5 }}
                   />
@@ -194,10 +202,11 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
                     type="monotone"
                     dataKey="hold"
                     name="Hold"
-                    stroke="#f97316"
+                    stroke="#FF9B45"
                     strokeWidth={2.25}
                     fill="url(#hmAreaHold)"
                     fillOpacity={1}
+                    filter="url(#hm-line-glow)"
                     dot={false}
                     activeDot={{ r: 5 }}
                   />
@@ -206,10 +215,11 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
                     type="monotone"
                     dataKey="onProgress"
                     name="On-Progress"
-                    stroke="#2563eb"
+                    stroke="#923DCE"
                     strokeWidth={2.25}
                     fill="url(#hmAreaOnProgress)"
                     fillOpacity={1}
+                    filter="url(#hm-line-glow)"
                     dot={false}
                     activeDot={{ r: 5 }}
                   />
@@ -218,10 +228,11 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
                     type="monotone"
                     dataKey="review"
                     name="Review"
-                    stroke="#eab308"
+                    stroke="#FF3D91"
                     strokeWidth={2.25}
                     fill="url(#hmAreaReview)"
                     fillOpacity={1}
+                    filter="url(#hm-line-glow)"
                     dot={false}
                     activeDot={{ r: 5 }}
                   />
@@ -230,10 +241,11 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
                     type="monotone"
                     dataKey="cancelled"
                     name="Cancelled"
-                    stroke="#8b5cf6"
+                    stroke="#D92675"
                     strokeWidth={2.25}
                     fill="url(#hmAreaCancelled)"
                     fillOpacity={1}
+                    filter="url(#hm-line-glow)"
                     dot={false}
                     activeDot={{ r: 5 }}
                   />
@@ -242,10 +254,11 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
                     type="monotone"
                     dataKey="done"
                     name="Done"
-                    stroke="#10b981"
+                    stroke="#10D6A0"
                     strokeWidth={2.5}
                     fill="url(#hmAreaDone)"
                     fillOpacity={1}
+                    filter="url(#hm-line-glow)"
                     dot={false}
                     activeDot={{ r: 6 }}
                   />
@@ -274,10 +287,11 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
                     type="monotone"
                     dataKey="projectsCreated"
                     name="Project Dibuat"
-                    stroke="var(--primary)"
+                    stroke="#FF3D91"
                     strokeWidth={2.25}
                     fill="url(#hmAreaPrimary)"
                     fillOpacity={1}
+                    filter="url(#hm-line-glow)"
                     dot={{ r: 3 }}
                     activeDot={{ r: 6 }}
                   />
@@ -286,10 +300,11 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
                     type="monotone"
                     dataKey="tasksCompleted"
                     name="Task Selesai"
-                    stroke="#10b981"
+                    stroke="#10D6A0"
                     strokeWidth={2.5}
                     fill="url(#hmAreaDone)"
                     fillOpacity={1}
+                    filter="url(#hm-line-glow)"
                     dot={{ r: 3 }}
                     activeDot={{ r: 6 }}
                   />
@@ -298,10 +313,11 @@ export function ProjectProgressTrends({ data, range, setRange }: ProjectProgress
                     type="monotone"
                     dataKey="tasksCreated"
                     name="Task Dibuat"
-                    stroke="#3b82f6"
+                    stroke="#38BDF8"
                     strokeWidth={2.25}
                     fill="url(#hmAreaBlue)"
                     fillOpacity={1}
+                    filter="url(#hm-line-glow)"
                     dot={{ r: 3 }}
                     activeDot={{ r: 6 }}
                   />

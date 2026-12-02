@@ -7,6 +7,7 @@ import { ChatPage } from '@/components/chat-page'
 import { PushNotificationBanner } from '@/components/notifications/push-notification-banner'
 
 import { GlobalSearch } from '@/components/global-search'
+import { SidebarAmbientRibbons, MainAmbientRibbons } from '@/components/ambient-ribbons'
 import { KanbanPage } from '@/components/kanban-page'
 import { CalendarPage } from '@/components/calendar-page'
 import { SettingsPage } from '@/components/settings-page'
@@ -644,8 +645,8 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
   const isSidebarMini = sidebarStyle === 'icon' || collapsed
   const effectiveCollapsed = isSidebarMini && !mobileMenuOpen
 
-  const asideClasses = `${mobileMenuOpen ? 'flex flex-col absolute z-50' : 'hidden'} transition-all duration-300 md:flex md:relative md:flex-col bg-sidebar/95 hm-sidebar-glow backdrop-blur-xl shrink-0 ${sidebarStyle === 'offcanvas' ? '!hidden' : ''} ${sidebarStyle === 'floating' ? 'm-4 rounded-xl border border-sidebar-border shadow-sm h-[calc(100vh-2rem)]' : 'border-r border-sidebar-border h-screen'} ${effectiveCollapsed && !mobileMenuOpen ? 'w-20' : 'w-64'}`
-  const headerClasses = `relative flex shrink-0 items-center justify-between border-border/60 bg-background/60 px-4 backdrop-blur-xl md:px-8 z-10 ${headerStyle === 'sticky' ? 'h-16 border-b sticky top-0' : ''} ${headerStyle === 'scroll' ? 'h-16 border-b' : ''} ${headerStyle === 'inset' ? 'h-14 mx-4 mt-4 rounded-xl border sticky top-4' : ''}`
+  const asideClasses = `${mobileMenuOpen ? 'flex flex-col absolute z-50' : 'hidden'} relative overflow-hidden transition-all duration-300 md:flex md:relative md:flex-col bg-sidebar/95 hm-sidebar-glow backdrop-blur-xl shrink-0 ${sidebarStyle === 'offcanvas' ? '!hidden' : ''} ${sidebarStyle === 'floating' ? 'm-4 rounded-xl border border-sidebar-border shadow-sm h-[calc(100vh-2rem)]' : 'border-r border-sidebar-border h-screen'} ${effectiveCollapsed && !mobileMenuOpen ? 'w-20' : 'w-64'}`
+  const headerClasses = `relative flex shrink-0 items-center justify-between border-border/60 bg-background/45 px-4 backdrop-blur-xl md:px-8 z-20 ${headerStyle === 'sticky' ? 'h-16 border-b sticky top-0' : ''} ${headerStyle === 'scroll' ? 'h-16 border-b' : ''} ${headerStyle === 'inset' ? 'h-14 mx-4 mt-4 rounded-xl border sticky top-4' : ''}`
 
   const colorPresets: Record<string, string> = useMemo(() => ({
     Zinc: 'oklch(0.4 0.02 260)',
@@ -705,13 +706,15 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
         />
       )}
         <aside className={asideClasses}>
-          <div className={`flex items-center justify-center border-b border-sidebar-border px-2 ${sidebarStyle === 'floating' ? 'h-14' : 'h-16'}`}>
+          <SidebarAmbientRibbons />
+          <div className={`relative z-10 flex items-center justify-center px-2 ${sidebarStyle === 'floating' ? 'h-14' : 'h-16'}`}>
             {effectiveCollapsed
               ? <img src={workspaceLogo} alt="Logo" className="h-8 w-auto object-contain max-h-10" />
               : <img src={workspaceLogo} alt="Workspace Logo" className="h-14 w-auto object-contain max-h-14" />
             }
           </div>
-          <div ref={sidebarRef} onScroll={handleSidebarScroll} className="flex flex-1 flex-col gap-7 px-3 py-6 overflow-y-auto">
+          <div className="hm-gradient-divider relative z-10" />
+          <div ref={sidebarRef} onScroll={handleSidebarScroll} className="relative z-10 flex flex-1 flex-col gap-7 px-3 py-6 overflow-y-auto">
             <div className="flex flex-col gap-1"><p className={`px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground ${effectiveCollapsed ? 'sr-only' : ''}`}>{t('Workspace')}</p>
               {nav.map(({ label, icon, badge }) => <button key={label} onClick={() => handleNavigate(label)} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${section === label ? 'hm-nav-active font-semibold rounded-xl' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'}`}><Icon icon={icon} className="size-4 shrink-0" />{!effectiveCollapsed && <><span className="flex-1 text-left">{t(label)}</span>{badge && <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">{badge}</span>}</>}</button>)}
             </div>
@@ -834,7 +837,8 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
             </div>
             <div className="flex flex-col gap-1"><p className={`px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground ${effectiveCollapsed ? 'sr-only' : ''}`}>{t('Folder & Settings')}</p><button onClick={() => handleNavigate('File Manager')} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${isFiles ? 'hm-nav-active font-semibold rounded-xl' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'}`}><FolderOpen className="size-4 shrink-0" />{!effectiveCollapsed && <span>{t('File Manager')}</span>}</button><button onClick={() => handleNavigate('Settings')} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${section === 'Settings' ? 'hm-nav-active font-semibold rounded-xl' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'}`}><Settings className="size-4 shrink-0" />{!effectiveCollapsed && <span>{t('Settings')}</span>}</button></div>
           </div>
-          <div className="border-t border-sidebar-border p-3">
+          <div className="hm-gradient-divider relative z-10" />
+          <div className="relative z-10 p-3">
             <div className="flex flex-col gap-1">
               {/* <button className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-sidebar-accent">
                 <Avatar className="size-8">
@@ -858,12 +862,15 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
           </div>
         </aside>
       <main className="min-w-0 flex-1 h-screen overflow-y-auto overflow-x-hidden relative hm-ambient-bg">
+        <MainAmbientRibbons />
         <header className={headerClasses}>
           <div className="flex items-center gap-3">
             <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="rounded-lg p-2 hover:bg-muted md:hidden" aria-label="Open menu"><Menu className="size-5" /></button>
             <button onClick={() => setCollapsed(!collapsed)} className="hidden rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-foreground md:block" aria-label="Toggle sidebar"><PanelLeft className="size-4" /></button>
             <div className="hidden h-5 w-px bg-border md:block" />
-            <GlobalSearch />
+            <div className="hm-gradient-border rounded-xl bg-card/45">
+              <GlobalSearch />
+            </div>
           </div>
 
           {/* Center Clock */}
@@ -920,7 +927,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
             </div>
           </div>
         </header>
-        <div className={`p-4 md:p-8 ${contentWidth === 'centered' ? 'w-full' : 'w-full max-w-full min-w-0'}`}>
+        <div className={`relative z-10 p-4 md:p-8 ${contentWidth === 'centered' ? 'w-full' : 'w-full max-w-full min-w-0'}`}>
           <PushNotificationBanner />
           {isFiles ? <FileManager user={user} /> : (() => {
             switch (section) {

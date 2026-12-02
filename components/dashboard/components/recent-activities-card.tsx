@@ -33,7 +33,7 @@ export function RecentActivitiesCard({ data }: RecentActivitiesCardProps) {
   }
 
   return (
-    <div className="rounded-2xl border border-border/80 bg-card/80 backdrop-blur-md p-5 sm:p-6 shadow-sm flex flex-col h-full min-w-0 max-w-full">
+    <div className="hm-gradient-border rounded-2xl bg-card/80 backdrop-blur-md p-5 sm:p-6 shadow-sm flex flex-col h-full min-w-0 max-w-full">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">

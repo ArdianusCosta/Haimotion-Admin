@@ -35,12 +35,12 @@ export function KpiSummaryCards({ data, user }: KpiSummaryCardsProps) {
       {/* ── Total Users Card (special) ── */}
       <div
         onClick={canAccessUsers ? () => router.push('/user-management') : undefined}
-        className={`group relative overflow-hidden rounded-2xl border border-border/80 bg-card/80 backdrop-blur-md p-5 sm:p-6 shadow-xs transition-all duration-200 flex items-center justify-between min-w-0 gap-3 ${
-          canAccessUsers ? 'hover:shadow-lg hover:border-amber-500/40 cursor-pointer' : 'cursor-default'
+        className={`hm-gradient-border group relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-500/[0.08] via-card/85 to-card/75 backdrop-blur-md p-5 sm:p-6 shadow-sm transition-all duration-200 flex items-center justify-between min-w-0 gap-3 ${
+          canAccessUsers ? 'hover:shadow-lg hover:from-amber-500/[0.12] cursor-pointer' : 'cursor-default'
         }`}
       >
         <div className="flex items-center gap-3.5 min-w-0 flex-1">
-          <div className="size-12 rounded-2xl flex items-center justify-center bg-amber-500/15 text-amber-500 border border-amber-500/25 shadow-inner transition-transform group-hover:scale-105 duration-200 shrink-0">
+          <div className="size-12 rounded-2xl flex items-center justify-center bg-gradient-to-br from-amber-500/25 to-orange-500/10 text-amber-400 border border-amber-500/25 shadow-xs transition-transform group-hover:scale-105 duration-200 shrink-0">
             <Users className="size-5 sm:size-6" />
           </div>
           <div className="min-w-0 flex-1">
@@ -66,18 +66,24 @@ export function KpiSummaryCards({ data, user }: KpiSummaryCardsProps) {
             </p>
           </div>
         </div>
-        <svg viewBox="0 0 92 38" className="w-20 h-9 shrink-0 opacity-85 group-hover:opacity-100 transition-opacity hidden sm:block" aria-hidden="true">
-          <path d="M2 31 Q18 22, 32 25 T60 14 T90 6" fill="none" stroke="#f59e0b" strokeWidth="2.5" strokeLinecap="round" />
+        <svg viewBox="0 0 92 38" className="w-20 h-9 shrink-0 opacity-90 group-hover:opacity-100 transition-opacity hidden sm:block drop-shadow-[0_2px_6px_rgba(255,155,69,0.45)]" aria-hidden="true">
+          <defs>
+            <linearGradient id="hmSparkUsers" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#FF9B45" />
+              <stop offset="100%" stopColor="#FF3D91" />
+            </linearGradient>
+          </defs>
+          <path d="M2 31 Q18 22, 32 25 T60 14 T90 6" fill="none" stroke="url(#hmSparkUsers)" strokeWidth="2.5" strokeLinecap="round" />
         </svg>
       </div>
 
       {/* ── Total Projects Card ── */}
       <div
         onClick={() => router.push('/projects')}
-        className="group relative overflow-hidden rounded-2xl border border-border/80 bg-card/80 backdrop-blur-md p-5 sm:p-6 shadow-xs hover:shadow-lg hover:border-violet-500/40 transition-all duration-200 cursor-pointer flex items-center justify-between min-w-0 gap-3"
+        className="hm-gradient-border group relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-500/[0.08] via-card/85 to-card/75 backdrop-blur-md p-5 sm:p-6 shadow-sm hover:shadow-lg hover:from-violet-500/[0.12] transition-all duration-200 cursor-pointer flex items-center justify-between min-w-0 gap-3"
       >
         <div className="flex items-center gap-3.5 min-w-0 flex-1">
-          <div className="size-12 rounded-2xl flex items-center justify-center bg-violet-500/15 text-violet-500 border border-violet-500/25 shadow-inner transition-transform group-hover:scale-105 duration-200 shrink-0">
+          <div className="size-12 rounded-2xl flex items-center justify-center bg-gradient-to-br from-violet-500/25 to-fuchsia-500/10 text-violet-400 border border-violet-500/25 shadow-xs transition-transform group-hover:scale-105 duration-200 shrink-0">
             <FolderKanban className="size-5 sm:size-6" />
           </div>
           <div className="min-w-0 flex-1">
@@ -89,18 +95,24 @@ export function KpiSummaryCards({ data, user }: KpiSummaryCardsProps) {
             </p>
           </div>
         </div>
-        <svg viewBox="0 0 92 38" className="w-20 h-9 shrink-0 opacity-85 group-hover:opacity-100 transition-opacity hidden sm:block" aria-hidden="true">
-          <path d="M2 33 Q22 27, 38 20 T68 15 T90 5" fill="none" stroke="#8b5cf6" strokeWidth="2.5" strokeLinecap="round" />
+        <svg viewBox="0 0 92 38" className="w-20 h-9 shrink-0 opacity-90 group-hover:opacity-100 transition-opacity hidden sm:block drop-shadow-[0_2px_6px_rgba(146,61,206,0.45)]" aria-hidden="true">
+          <defs>
+            <linearGradient id="hmSparkProjects" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#923DCE" />
+              <stop offset="100%" stopColor="#FF3D91" />
+            </linearGradient>
+          </defs>
+          <path d="M2 33 Q22 27, 38 20 T68 15 T90 5" fill="none" stroke="url(#hmSparkProjects)" strokeWidth="2.5" strokeLinecap="round" />
         </svg>
       </div>
 
       {/* ── Total Tasks Card ── */}
       <div
         onClick={() => router.push('/tasks')}
-        className="group relative overflow-hidden rounded-2xl border border-border/80 bg-card/80 backdrop-blur-md p-5 sm:p-6 shadow-xs hover:shadow-lg hover:border-emerald-500/40 transition-all duration-200 cursor-pointer flex items-center justify-between min-w-0 gap-3 sm:col-span-2 lg:col-span-1"
+        className="hm-gradient-border group relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500/[0.08] via-card/85 to-card/75 backdrop-blur-md p-5 sm:p-6 shadow-sm hover:shadow-lg hover:from-emerald-500/[0.12] transition-all duration-200 cursor-pointer flex items-center justify-between min-w-0 gap-3 sm:col-span-2 lg:col-span-1"
       >
         <div className="flex items-center gap-3.5 min-w-0 flex-1">
-          <div className="size-12 rounded-2xl flex items-center justify-center bg-emerald-500/15 text-emerald-500 border border-emerald-500/25 shadow-inner transition-transform group-hover:scale-105 duration-200 shrink-0">
+          <div className="size-12 rounded-2xl flex items-center justify-center bg-gradient-to-br from-emerald-500/25 to-teal-500/10 text-emerald-400 border border-emerald-500/25 shadow-xs transition-transform group-hover:scale-105 duration-200 shrink-0">
             <CheckSquare className="size-5 sm:size-6" />
           </div>
           <div className="min-w-0 flex-1">
@@ -112,8 +124,14 @@ export function KpiSummaryCards({ data, user }: KpiSummaryCardsProps) {
             </p>
           </div>
         </div>
-        <svg viewBox="0 0 92 38" className="w-20 h-9 shrink-0 opacity-85 group-hover:opacity-100 transition-opacity hidden sm:block" aria-hidden="true">
-          <path d="M2 31 Q24 25, 44 18 T72 11 T90 4" fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" />
+        <svg viewBox="0 0 92 38" className="w-20 h-9 shrink-0 opacity-90 group-hover:opacity-100 transition-opacity hidden sm:block drop-shadow-[0_2px_6px_rgba(16,214,160,0.45)]" aria-hidden="true">
+          <defs>
+            <linearGradient id="hmSparkTasks" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#10D6A0" />
+              <stop offset="100%" stopColor="#38BDF8" />
+            </linearGradient>
+          </defs>
+          <path d="M2 31 Q24 25, 44 18 T72 11 T90 4" fill="none" stroke="url(#hmSparkTasks)" strokeWidth="2.5" strokeLinecap="round" />
         </svg>
       </div>
 

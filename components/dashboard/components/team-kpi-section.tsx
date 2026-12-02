@@ -456,7 +456,7 @@ export function TeamKpiSection({
   ] as const
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs flex flex-col space-y-6 min-w-0 max-w-full overflow-hidden">
+    <div className="hm-gradient-border rounded-2xl bg-card/80 backdrop-blur-md p-5 sm:p-6 shadow-sm flex flex-col space-y-6 min-w-0 max-w-full overflow-hidden">
       {/* ─── 1. Header Toolbar (Title, Filters, SOP Guide) ─── */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -544,8 +544,8 @@ export function TeamKpiSection({
 
       {/* ─── 2. Unified Live KPI Summary Metric Cards (5 Cards) ─── */}
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 min-w-0">
-        <div className="relative overflow-hidden bg-gradient-to-br from-blue-500/10 via-blue-500/5 to-transparent border border-blue-500/20 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-blue-600 dark:text-blue-400">
+        <div className="hm-gradient-border relative overflow-hidden bg-gradient-to-br from-sky-500/12 via-sky-500/4 to-transparent rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between shadow-xs">
+          <div className="flex items-center justify-between text-sky-500 dark:text-sky-400">
             <span className="text-[11px] font-semibold">Total Ditugaskan</span>
             <ListTodo className="size-3.5" />
           </div>
@@ -556,14 +556,20 @@ export function TeamKpiSection({
               </span>
               <span className="text-xs font-normal text-muted-foreground ml-1">task</span>
             </div>
-            <svg viewBox="0 0 64 26" className="w-14 h-6 shrink-0 opacity-80" aria-hidden="true">
-              <path d="M2 22 Q16 18, 28 14 T48 10 T62 4" fill="none" stroke="#3b82f6" strokeWidth="2" strokeLinecap="round" />
+            <svg viewBox="0 0 64 26" className="w-14 h-6 shrink-0 opacity-90 drop-shadow-[0_2px_5px_rgba(56,189,248,0.45)]" aria-hidden="true">
+              <defs>
+                <linearGradient id="hmKpiBlue" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#38BDF8" />
+                  <stop offset="100%" stopColor="#923DCE" />
+                </linearGradient>
+              </defs>
+              <path d="M2 22 Q16 18, 28 14 T48 10 T62 4" fill="none" stroke="url(#hmKpiBlue)" strokeWidth="2.2" strokeLinecap="round" />
             </svg>
           </div>
         </div>
 
-        <div className="relative overflow-hidden bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent border border-emerald-500/20 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
+        <div className="hm-gradient-border relative overflow-hidden bg-gradient-to-br from-emerald-500/12 via-emerald-500/4 to-transparent rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between shadow-xs">
+          <div className="flex items-center justify-between text-emerald-500 dark:text-emerald-400">
             <span className="text-[11px] font-semibold">Tugas Selesai (Done)</span>
             <CheckCircle2 className="size-3.5" />
           </div>
@@ -574,14 +580,20 @@ export function TeamKpiSection({
               </span>
               <span className="text-xs font-normal text-muted-foreground ml-1">task</span>
             </div>
-            <svg viewBox="0 0 64 26" className="w-14 h-6 shrink-0 opacity-80" aria-hidden="true">
-              <path d="M2 23 Q18 19, 32 13 T50 8 T62 3" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" />
+            <svg viewBox="0 0 64 26" className="w-14 h-6 shrink-0 opacity-90 drop-shadow-[0_2px_5px_rgba(16,214,160,0.45)]" aria-hidden="true">
+              <defs>
+                <linearGradient id="hmKpiGreen" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#10D6A0" />
+                  <stop offset="100%" stopColor="#38BDF8" />
+                </linearGradient>
+              </defs>
+              <path d="M2 23 Q18 19, 32 13 T50 8 T62 3" fill="none" stroke="url(#hmKpiGreen)" strokeWidth="2.2" strokeLinecap="round" />
             </svg>
           </div>
         </div>
 
-        <div className="relative overflow-hidden bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-amber-600 dark:text-amber-400">
+        <div className="hm-gradient-border relative overflow-hidden bg-gradient-to-br from-amber-500/12 via-amber-500/4 to-transparent rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between shadow-xs">
+          <div className="flex items-center justify-between text-amber-500 dark:text-amber-400">
             <span className="text-[11px] font-semibold">Dalam Pengerjaan</span>
             <Clock className="size-3.5" />
           </div>
@@ -592,14 +604,20 @@ export function TeamKpiSection({
               </span>
               <span className="text-xs font-normal text-muted-foreground ml-1">task</span>
             </div>
-            <svg viewBox="0 0 64 26" className="w-14 h-6 shrink-0 opacity-80" aria-hidden="true">
-              <path d="M2 20 Q18 22, 30 14 T48 12 T62 5" fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" />
+            <svg viewBox="0 0 64 26" className="w-14 h-6 shrink-0 opacity-90 drop-shadow-[0_2px_5px_rgba(255,155,69,0.45)]" aria-hidden="true">
+              <defs>
+                <linearGradient id="hmKpiOrange" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#FF9B45" />
+                  <stop offset="100%" stopColor="#FF3D91" />
+                </linearGradient>
+              </defs>
+              <path d="M2 20 Q18 22, 30 14 T48 12 T62 5" fill="none" stroke="url(#hmKpiOrange)" strokeWidth="2.2" strokeLinecap="round" />
             </svg>
           </div>
         </div>
 
-        <div className="relative overflow-hidden bg-gradient-to-br from-rose-500/10 via-rose-500/5 to-transparent border border-rose-500/20 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-rose-600 dark:text-rose-400">
+        <div className="hm-gradient-border relative overflow-hidden bg-gradient-to-br from-rose-500/12 via-rose-500/4 to-transparent rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between shadow-xs">
+          <div className="flex items-center justify-between text-rose-500 dark:text-rose-400">
             <span className="text-[11px] font-semibold">Revisi / Overdue</span>
             <RotateCcw className="size-3.5" />
           </div>
@@ -610,14 +628,20 @@ export function TeamKpiSection({
               </span>
               <span className="text-xs font-normal text-muted-foreground ml-1">task</span>
             </div>
-            <svg viewBox="0 0 64 26" className="w-14 h-6 shrink-0 opacity-80" aria-hidden="true">
-              <path d="M2 8 Q18 14, 32 16 T50 20 T62 22" fill="none" stroke="#f43f5e" strokeWidth="2" strokeLinecap="round" />
+            <svg viewBox="0 0 64 26" className="w-14 h-6 shrink-0 opacity-90 drop-shadow-[0_2px_5px_rgba(255,61,145,0.45)]" aria-hidden="true">
+              <defs>
+                <linearGradient id="hmKpiRose" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#FF3D91" />
+                  <stop offset="100%" stopColor="#D92675" />
+                </linearGradient>
+              </defs>
+              <path d="M2 8 Q18 14, 32 16 T50 20 T62 22" fill="none" stroke="url(#hmKpiRose)" strokeWidth="2.2" strokeLinecap="round" />
             </svg>
           </div>
         </div>
 
-        <div className="relative overflow-hidden bg-gradient-to-br from-violet-500/10 via-violet-500/5 to-transparent border border-violet-500/20 rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between text-violet-600 dark:text-violet-400">
+        <div className="hm-gradient-border relative overflow-hidden bg-gradient-to-br from-violet-500/12 via-violet-500/4 to-transparent rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between col-span-2 sm:col-span-1 shadow-xs">
+          <div className="flex items-center justify-between text-violet-500 dark:text-violet-400">
             <span className="text-[11px] font-semibold">Rata-rata Selesai</span>
             <TrendingUp className="size-3.5" />
           </div>
@@ -628,8 +652,14 @@ export function TeamKpiSection({
               </span>
               <span className="text-xs font-normal text-muted-foreground ml-1">rate</span>
             </div>
-            <svg viewBox="0 0 64 26" className="w-14 h-6 shrink-0 opacity-80" aria-hidden="true">
-              <path d="M2 22 Q16 18, 30 14 T48 9 T62 4" fill="none" stroke="#8b5cf6" strokeWidth="2" strokeLinecap="round" />
+            <svg viewBox="0 0 64 26" className="w-14 h-6 shrink-0 opacity-90 drop-shadow-[0_2px_5px_rgba(146,61,206,0.45)]" aria-hidden="true">
+              <defs>
+                <linearGradient id="hmKpiPurple" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#923DCE" />
+                  <stop offset="100%" stopColor="#FF3D91" />
+                </linearGradient>
+              </defs>
+              <path d="M2 22 Q16 18, 30 14 T48 9 T62 4" fill="none" stroke="url(#hmKpiPurple)" strokeWidth="2.2" strokeLinecap="round" />
             </svg>
           </div>
         </div>
