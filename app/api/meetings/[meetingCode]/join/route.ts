@@ -1,198 +1,295 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { AccessToken } from 'livekit-server-sdk';
-import { auth } from '@/lib/auth/auth';
-import { headers } from 'next/headers';
-import prisma from '@/lib/prisma';
+import { NextRequest, NextResponse } from 'next/server'
+import prisma from '@/lib/prisma'
+import { getUserSession } from '@/lib/auth/authorization'
+import {
+  checkRateLimit,
+  getClientIp,
+  verifyMeetingPasscode,
+  isPublicLinkPolicy,
+  generateTokenPair,
+  hashToken,
+  sanitizeText,
+} from '@/lib/meetings/security'
+import { createMeetingAccessToken, type MeetingRole } from '@/lib/meetings/livekit'
+import { notifyHostWaitingRoomRequest } from '@/lib/meetings/notifications'
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ meetingCode: string }> }
 ) {
   try {
-    const { meetingCode } = await params;
-    const body = await req.json();
-    const { guestName, guestEmail, passcode } = body;
+    const ip = getClientIp(req.headers)
+    const rl = checkRateLimit(`meeting-join:${ip}`, 30, 60_000)
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many join attempts. Please try again shortly.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSeconds) } }
+      )
+    }
 
-    // 1. Find the meeting
+    const { meetingCode } = await params
+    const body = await req.json().catch(() => ({}))
+    const { guestName, guestEmail, passcode, inviteToken } = body
+
     const meeting = await prisma.meeting.findFirst({
       where: { meeting_code: meetingCode },
       include: {
         participants: true,
-        organizer: { select: { id: true, firstname: true, lastname: true } }
-      }
-    });
+        invitations: true,
+        organizer: { select: { id: true, firstname: true, lastname: true } },
+      },
+    })
 
     if (!meeting) {
-      return NextResponse.json({ error: 'Meeting not found' }, { status: 404 });
+      return NextResponse.json({ error: 'Meeting not found' }, { status: 404 })
     }
 
-    // 2. Validate meeting status
     if (meeting.status === 'CANCELLED') {
-      return NextResponse.json({ error: 'This meeting has been cancelled' }, { status: 410 });
+      return NextResponse.json({ error: 'This meeting has been cancelled' }, { status: 410 })
     }
     if (meeting.status === 'ENDED') {
-      return NextResponse.json({ error: 'This meeting has already ended' }, { status: 410 });
+      return NextResponse.json({ error: 'This meeting has already ended' }, { status: 410 })
     }
-
-    // 3. Check passcode if required
-    if (meeting.passcode && meeting.passcode !== passcode) {
-      return NextResponse.json({ error: 'Invalid passcode' }, { status: 403 });
-    }
-
-    // 4. Check if requester is an authenticated internal user
-    let authenticatedUser: any = null;
-    try {
-      const session = await auth.api.getSession({ headers: await headers() });
-      if (session?.user?.id) {
-        authenticatedUser = await prisma.user.findUnique({
-          where: { id: parseInt(session.user.id) }
-        });
-      }
-    } catch {
-      // Not authenticated — that's fine for public meetings
-    }
-
-    const apiKey = process.env.LIVEKIT_API_KEY;
-    const apiSecret = process.env.LIVEKIT_API_SECRET;
-
-    if (!apiKey || !apiSecret) {
-      return NextResponse.json({ error: 'LiveKit credentials not configured' }, { status: 500 });
-    }
-
     if (!meeting.room_name) {
-      return NextResponse.json({ error: 'Meeting room not configured' }, { status: 500 });
+      return NextResponse.json({ error: 'Meeting room not configured' }, { status: 500 })
     }
 
-    let participantIdentity: string;
-    let participantName: string;
-    let participantRole = 'PARTICIPANT';
-    let requiresWaitingRoom = false;
-    let participantId: number | null = null;
+    // Check authenticated internal user
+    const authenticatedUser = await getUserSession()
+
+    // Verify passcode (host bypasses passcode)
+    const isOrganizer = Boolean(
+      authenticatedUser && Number(authenticatedUser.id) === meeting.organizer_id
+    )
+    if (!isOrganizer) {
+      const passcodeOk = await verifyMeetingPasscode(passcode, meeting)
+      if (!passcodeOk) {
+        return NextResponse.json({ error: 'Invalid meeting passcode' }, { status: 403 })
+      }
+    }
+
+    // Lock check (host & already-admitted participants can still enter)
+    if (meeting.is_locked && !isOrganizer) {
+      const uid = authenticatedUser ? Number(authenticatedUser.id) : null
+      const existingInternal = uid
+        ? meeting.participants.find((p) => p.user_id === uid && (p.status === 'ADMITTED' || p.status === 'JOINED'))
+        : null
+      if (!existingInternal) {
+        return NextResponse.json(
+          { error: 'This meeting is currently locked by the host' },
+          { status: 403 }
+        )
+      }
+    }
+
+    let participantIdentity: string
+    let participantName: string
+    let participantType: 'INTERNAL' | 'GUEST' = 'INTERNAL'
+    let participantRole: MeetingRole = 'PARTICIPANT'
+    let requiresWaitingRoom = false
+    let participantId: number
+    let guestSessionToken: string | undefined
 
     if (authenticatedUser) {
-      // INTERNAL USER FLOW
-      const uid = authenticatedUser.id;
-      participantIdentity = `hm-user-${uid}`;
-      participantName = `${authenticatedUser.firstname} ${authenticatedUser.lastname}`.trim();
+      const uid = Number(authenticatedUser.id)
+      participantIdentity = `hm-user-${uid}`
+      participantName =
+        `${authenticatedUser.firstname || ''} ${authenticatedUser.lastname || ''}`.trim() ||
+        authenticatedUser.name ||
+        'Team Member'
+      participantType = 'INTERNAL'
 
-      const isOrganizer = meeting.organizer_id === uid;
-      if (isOrganizer) participantRole = 'HOST';
+      const existing = meeting.participants.find((p) => p.user_id === uid)
 
-      // Check join policy for internal users
-      if (!isOrganizer && meeting.join_policy === 'INVITED_ONLY') {
-        const isParticipant = meeting.participants.some((p: any) => p.user_id === uid);
-        if (!isParticipant) {
-          return NextResponse.json({ error: 'You are not invited to this meeting' }, { status: 403 });
-        }
+      if (isOrganizer) {
+        participantRole = 'HOST'
+      } else if (existing?.role === 'CO_HOST') {
+        participantRole = 'CO_HOST'
+      } else {
+        participantRole = 'PARTICIPANT'
       }
 
-      // Waiting room applies to non-hosts
-      if (!isOrganizer && meeting.waiting_room) {
-        requiresWaitingRoom = true;
+      if (!isOrganizer && meeting.join_policy === 'INVITED_ONLY' && !existing) {
+        return NextResponse.json(
+          { error: 'You are not invited to this meeting' },
+          { status: 403 }
+        )
       }
 
-      // Upsert participant record
-      const existing = meeting.participants.find((p: any) => p.user_id === uid);
+      const isModerator = participantRole === 'HOST' || participantRole === 'CO_HOST'
+      if (!isModerator && meeting.waiting_room) {
+        requiresWaitingRoom = true
+      }
+
       if (!existing) {
-        const newParticipant = await prisma.meetingParticipant.create({
+        const created = await prisma.meetingParticipant.create({
           data: {
             meeting_id: meeting.id,
             user_id: uid,
+            participant_type: 'INTERNAL',
             role: participantRole,
             status: requiresWaitingRoom ? 'WAITING' : 'JOINED',
             joined_at: requiresWaitingRoom ? null : new Date(),
-          }
-        });
-        participantId = newParticipant.id;
+          },
+        })
+        participantId = created.id
       } else {
-        participantId = existing.id;
-        if (existing.status === 'ADMITTED' || existing.status === 'JOINED' || isOrganizer) {
-          requiresWaitingRoom = false;
-        } else if (existing.status === 'WAITING') {
-          requiresWaitingRoom = true;
-        } else if (existing.status === 'REJECTED') {
-          return NextResponse.json({ error: 'You have been removed from this meeting' }, { status: 403 });
+        participantId = existing.id
+        if (existing.status === 'REJECTED') {
+          return NextResponse.json(
+            { error: 'You have been removed or declined from this meeting' },
+            { status: 403 }
+          )
         }
+        if (existing.status === 'ADMITTED' || existing.status === 'JOINED' || isModerator) {
+          requiresWaitingRoom = false
+        } else if (existing.status === 'WAITING') {
+          requiresWaitingRoom = true
+        }
+
         await prisma.meetingParticipant.update({
           where: { id: existing.id },
-          data: { 
+          data: {
             status: requiresWaitingRoom ? 'WAITING' : 'JOINED',
             joined_at: requiresWaitingRoom ? null : new Date(),
-          }
-        });
+            left_at: null,
+          },
+        })
       }
     } else {
-      // GUEST FLOW
-      if (!guestName || !guestName.trim()) {
-        return NextResponse.json({ error: 'Name is required to join this meeting' }, { status: 400 });
+      // EXTERNAL GUEST FLOW
+      if (!meeting.allow_guests) {
+        return NextResponse.json(
+          { error: 'Guest access is disabled for this meeting. Please sign in.' },
+          { status: 403 }
+        )
       }
 
-      if (meeting.join_policy === 'INVITED_ONLY') {
-        return NextResponse.json({ error: 'This meeting is for invited members only' }, { status: 403 });
+      const cleanName = sanitizeText(guestName || '', 100)
+      if (!cleanName) {
+        return NextResponse.json({ error: 'Please enter your display name' }, { status: 400 })
       }
 
-      participantName = guestName.trim();
-      participantIdentity = `hm-guest-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const cleanEmail = guestEmail ? sanitizeText(guestEmail, 255).toLowerCase() : null
 
-      requiresWaitingRoom = meeting.waiting_room;
+      // Enforce INVITED_ONLY for guests via invitation token or invited email
+      if (!isPublicLinkPolicy(meeting.join_policy)) {
+        let validInvite = null
+        if (inviteToken) {
+          const tokenHash = hashToken(String(inviteToken))
+          validInvite = meeting.invitations.find(
+            (inv) =>
+              inv.invitation_token_hash === tokenHash &&
+              inv.status !== 'REVOKED' &&
+              new Date(inv.expires_at) > new Date()
+          )
+        } else if (cleanEmail) {
+          validInvite = meeting.invitations.find(
+            (inv) =>
+              inv.email.toLowerCase() === cleanEmail &&
+              inv.status !== 'REVOKED' &&
+              new Date(inv.expires_at) > new Date()
+          )
+        }
 
-      const newParticipant = await prisma.meetingParticipant.create({
+        if (!validInvite) {
+          return NextResponse.json(
+            { error: 'This meeting is for invited participants only. Please use your invitation link.' },
+            { status: 403 }
+          )
+        }
+
+        await prisma.meetingInvitation.update({
+          where: { id: validInvite.id },
+          data: { status: 'ACCEPTED' },
+        })
+      }
+
+      participantName = cleanName
+      participantType = 'GUEST'
+      participantRole = 'GUEST'
+      requiresWaitingRoom = meeting.waiting_room
+
+      const { rawToken, tokenHash } = generateTokenPair()
+      guestSessionToken = rawToken
+
+      const created = await prisma.meetingParticipant.create({
         data: {
           meeting_id: meeting.id,
           user_id: null,
           guest_name: participantName,
-          guest_email: guestEmail || null,
+          guest_email: cleanEmail,
+          participant_type: 'GUEST',
           role: 'GUEST',
           status: requiresWaitingRoom ? 'WAITING' : 'JOINED',
+          session_token_hash: tokenHash,
           joined_at: requiresWaitingRoom ? null : new Date(),
-        }
-      });
-      participantId = newParticipant.id;
+        },
+      })
+      participantId = created.id
+      participantIdentity = `hm-guest-${participantId}`
     }
 
-    // If waiting room is required, don't issue a token yet
     if (requiresWaitingRoom) {
+      notifyHostWaitingRoomRequest({
+        hostUserId: meeting.organizer_id,
+        meetingCode: meeting.meeting_code || meetingCode,
+        meetingTitle: meeting.title,
+        participantId,
+        guestName: participantName,
+      }).catch(() => {})
+
       return NextResponse.json({
         requiresWaitingRoom: true,
         participantId,
+        sessionToken: guestSessionToken,
         meetingTitle: meeting.title,
-      });
+      })
     }
 
-    // Generate LiveKit token
-    const at = new AccessToken(apiKey, apiSecret, {
+    const { token, serverUrl } = await createMeetingAccessToken({
+      roomName: meeting.room_name,
       identity: participantIdentity,
       name: participantName,
-    });
+      role: participantRole,
+      participantType,
+      participantId,
+      allowCamera: meeting.allow_camera,
+      allowMicrophone: meeting.allow_microphone,
+      allowScreenSharing: meeting.allow_screen_sharing,
+      allowChat: meeting.allow_chat,
+    })
 
-    at.addGrant({
-      roomJoin: true,
-      room: meeting.room_name,
-      canPublish: true,
-      canSubscribe: true,
-      canPublishData: true,
-    });
-
-    const token = await at.toJwt();
-
-    // Transition meeting to LIVE if it was SCHEDULED
+    // Transition meeting to LIVE if SCHEDULED
     if (meeting.status === 'SCHEDULED') {
+      const now = new Date()
       await prisma.meeting.update({
         where: { id: meeting.id },
-        data: { status: 'LIVE' }
-      });
+        data: { status: 'LIVE', started_at: meeting.started_at || now },
+      })
+      await prisma.meetingSession.create({
+        data: { meeting_id: meeting.id, started_at: now, participant_count: 1 },
+      })
     }
 
     return NextResponse.json({
       token,
-      serverUrl: process.env.LIVEKIT_URL,
+      serverUrl,
       roomName: meeting.room_name,
       participantId,
+      participantRole,
+      participantType,
+      sessionToken: guestSessionToken,
       requiresWaitingRoom: false,
-    });
-
+      permissions: {
+        allowCamera: participantRole === 'HOST' || participantRole === 'CO_HOST' || meeting.allow_camera,
+        allowMicrophone: participantRole === 'HOST' || participantRole === 'CO_HOST' || meeting.allow_microphone,
+        allowScreenSharing: participantRole === 'HOST' || participantRole === 'CO_HOST' || meeting.allow_screen_sharing,
+        allowChat: participantRole === 'HOST' || participantRole === 'CO_HOST' || meeting.allow_chat,
+      },
+    })
   } catch (error: any) {
-    console.error('Meeting join error:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    console.error('Meeting join error:', error)
+    return NextResponse.json({ error: error?.message || 'Internal Server Error' }, { status: 500 })
   }
 }

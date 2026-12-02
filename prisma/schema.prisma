@@ -777,53 +777,133 @@ model HrCandidate {
 }
 
 model Meeting {
-  id           Int                  @id @default(autoincrement())
-  title        String               @db.VarChar(255)
-  description  String?              @db.Text
-  organizer_id Int
-  date         DateTime             @db.Date
-  start_time   DateTime             @db.Time(0)
-  duration     Int
-  status       String               @default("SCHEDULED") @db.VarChar(50)
-  room_name    String?              @unique @default(uuid()) @db.VarChar(255)
-  meeting_code String?              @unique @db.VarChar(20)
-  join_policy  String               @default("PUBLIC_LINK") @db.VarChar(50)
-  waiting_room Boolean              @default(false)
-  passcode     String?              @db.VarChar(50)
-  project_id   Int?
-  task_id      Int?
-  created_at   DateTime             @default(now())
-  updated_at   DateTime             @default(now()) @updatedAt
-  participants MeetingParticipant[]
-  organizer    User                 @relation("MeetingOrganizer", fields: [organizer_id], references: [id])
-  project      project_list?        @relation(fields: [project_id], references: [id])
-  task         task_list?           @relation(fields: [task_id], references: [id])
+  id                   Int                  @id @default(autoincrement())
+  title                String               @db.VarChar(255)
+  description          String?              @db.Text
+  agenda               String?              @db.Text
+  organizer_id         Int
+  date                 DateTime             @db.Date
+  start_time           DateTime             @db.Time(0)
+  duration             Int
+  timezone             String               @default("Asia/Jakarta") @db.VarChar(64)
+  status               String               @default("SCHEDULED") @db.VarChar(50)
+  room_name            String?              @unique @default(uuid()) @db.VarChar(255)
+  meeting_code         String?              @unique @db.VarChar(64)
+  join_policy          String               @default("ANYONE_WITH_LINK") @db.VarChar(50)
+  waiting_room         Boolean              @default(false)
+  passcode             String?              @db.VarChar(50)
+  passcode_hash        String?              @db.VarChar(255)
+  allow_guests         Boolean              @default(true)
+  allow_screen_sharing Boolean              @default(true)
+  allow_chat           Boolean              @default(true)
+  allow_camera         Boolean              @default(true)
+  allow_microphone     Boolean              @default(true)
+  is_locked            Boolean              @default(false)
+  started_at           DateTime?
+  ended_at             DateTime?
+  project_id           Int?
+  task_id              Int?
+  created_at           DateTime             @default(now())
+  updated_at           DateTime             @default(now()) @updatedAt
+  participants         MeetingParticipant[]
+  invitations          MeetingInvitation[]
+  sessions             MeetingSession[]
+  messages             MeetingMessage[]
+  recordings           MeetingRecording[]
+  organizer            User                 @relation("MeetingOrganizer", fields: [organizer_id], references: [id])
+  project              project_list?        @relation(fields: [project_id], references: [id])
+  task                 task_list?           @relation(fields: [task_id], references: [id])
 
   @@index([meeting_code], map: "meetings_meeting_code_idx")
   @@index([organizer_id], map: "meetings_organizer_id_fkey")
   @@index([project_id], map: "meetings_project_id_fkey")
   @@index([task_id], map: "meetings_task_id_fkey")
+  @@index([status], map: "meetings_status_idx")
+  @@index([date], map: "meetings_date_idx")
   @@map("meetings")
 }
 
 model MeetingParticipant {
-  id          Int       @id @default(autoincrement())
-  meeting_id  Int
-  user_id     Int?
-  guest_name  String?   @db.VarChar(255)
-  guest_email String?   @db.VarChar(255)
-  role        String    @default("PARTICIPANT") @db.VarChar(50)
-  status      String    @default("JOINED") @db.VarChar(50)
-  joined_at   DateTime?
-  left_at     DateTime?
-  created_at  DateTime  @default(now())
-  meeting     Meeting   @relation(fields: [meeting_id], references: [id], onDelete: Cascade)
-  user        User?     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  id                 Int       @id @default(autoincrement())
+  meeting_id         Int
+  user_id            Int?
+  guest_name         String?   @db.VarChar(255)
+  guest_email        String?   @db.VarChar(255)
+  participant_type   String    @default("INTERNAL") @db.VarChar(20)
+  role               String    @default("PARTICIPANT") @db.VarChar(50)
+  status             String    @default("JOINED") @db.VarChar(50)
+  is_hand_raised     Boolean   @default(false)
+  is_muted           Boolean   @default(false)
+  session_token_hash String?   @db.VarChar(255)
+  joined_at          DateTime?
+  left_at            DateTime?
+  created_at         DateTime  @default(now())
+  meeting            Meeting   @relation(fields: [meeting_id], references: [id], onDelete: Cascade)
+  user               User?     @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@unique([meeting_id, user_id])
   @@index([meeting_id], map: "meeting_participants_meeting_id_fkey")
   @@index([user_id], map: "meeting_participants_user_id_fkey")
+  @@index([status], map: "meeting_participants_status_idx")
   @@map("meeting_participants")
+}
+
+model MeetingInvitation {
+  id                    Int       @id @default(autoincrement())
+  meeting_id            Int
+  email                 String    @db.VarChar(255)
+  name                  String?   @db.VarChar(255)
+  invitation_token_hash String    @unique @db.VarChar(255)
+  status                String    @default("PENDING") @db.VarChar(50)
+  expires_at            DateTime
+  created_at            DateTime  @default(now())
+  meeting               Meeting   @relation(fields: [meeting_id], references: [id], onDelete: Cascade)
+
+  @@unique([meeting_id, email])
+  @@index([meeting_id], map: "meeting_invitations_meeting_id_idx")
+  @@index([email], map: "meeting_invitations_email_idx")
+  @@map("meeting_invitations")
+}
+
+model MeetingSession {
+  id                Int       @id @default(autoincrement())
+  meeting_id        Int
+  started_at        DateTime  @default(now())
+  ended_at          DateTime?
+  participant_count Int       @default(0)
+  created_at        DateTime  @default(now())
+  meeting           Meeting   @relation(fields: [meeting_id], references: [id], onDelete: Cascade)
+
+  @@index([meeting_id], map: "meeting_sessions_meeting_id_idx")
+  @@map("meeting_sessions")
+}
+
+model MeetingMessage {
+  id             Int      @id @default(autoincrement())
+  meeting_id     Int
+  sender_id      Int?
+  participant_id Int?
+  sender_name    String   @db.VarChar(255)
+  sender_type    String   @default("INTERNAL") @db.VarChar(20)
+  message        String   @db.Text
+  created_at     DateTime @default(now())
+  meeting        Meeting  @relation(fields: [meeting_id], references: [id], onDelete: Cascade)
+
+  @@index([meeting_id, created_at], map: "meeting_messages_meeting_id_created_at_idx")
+  @@map("meeting_messages")
+}
+
+model MeetingRecording {
+  id          Int      @id @default(autoincrement())
+  meeting_id  Int
+  storage_url String?  @db.VarChar(1024)
+  duration    Int?
+  status      String   @default("PENDING") @db.VarChar(50)
+  created_at  DateTime @default(now())
+  meeting     Meeting  @relation(fields: [meeting_id], references: [id], onDelete: Cascade)
+
+  @@index([meeting_id], map: "meeting_recordings_meeting_id_idx")
+  @@map("meeting_recordings")
 }
 
 model FinanceProductService {

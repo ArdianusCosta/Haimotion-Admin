@@ -6,11 +6,31 @@ import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Separator } from '@/components/ui/separator'
 import {
-  Calendar, Clock, Copy, ExternalLink, Globe, Lock, Play,
-  Share2, ShieldCheck, Users, X, AlertCircle, CheckCircle2, Trash2, Ban,
-  Check, X as XIcon
+  Calendar,
+  Clock,
+  Copy,
+  Globe,
+  Lock,
+  Play,
+  Share2,
+  ShieldCheck,
+  Users,
+  X,
+  AlertCircle,
+  CheckCircle2,
+  Trash2,
+  Ban,
+  Check,
+  Pencil,
+  FolderKanban,
+  MessageSquare,
 } from 'lucide-react'
-import { useCancelMeeting, useDeleteMeeting, useAdmitParticipant, useRejectParticipant } from '@/hooks/use-meetings'
+import {
+  useCancelMeeting,
+  useDeleteMeeting,
+  useAdmitParticipant,
+  useRejectParticipant,
+} from '@/hooks/use-meetings'
 import { toast } from 'sonner'
 import { authClient } from '@/lib/auth/client'
 
@@ -19,6 +39,7 @@ interface MeetingDetailSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onJoin: () => void
+  onEdit?: (meeting: any) => void
 }
 
 function getRoleColor(role: string) {
@@ -35,7 +56,13 @@ function getStatusIcon(status: string) {
   return null
 }
 
-export function MeetingDetailSheet({ meeting, open, onOpenChange, onJoin }: MeetingDetailSheetProps) {
+export function MeetingDetailSheet({
+  meeting,
+  open,
+  onOpenChange,
+  onJoin,
+  onEdit,
+}: MeetingDetailSheetProps) {
   const { data: session } = authClient.useSession()
   const [showConfirmCancel, setShowConfirmCancel] = useState(false)
   const [showConfirmDelete, setShowConfirmDelete] = useState(false)
@@ -47,60 +74,112 @@ export function MeetingDetailSheet({ meeting, open, onOpenChange, onJoin }: Meet
 
   if (!open || !meeting) return null
 
-  const isHost = session?.user?.id === String(meeting.organizer_id) || session?.user?.id === meeting.organizer_id
+  const isHost =
+    session?.user?.id === String(meeting.organizer_id) ||
+    Number(session?.user?.id) === meeting.organizer_id
 
-
-  const meetingUrl = typeof window !== 'undefined' ? `${window.location.origin}/meet/${meeting.meeting_code}` : `/meet/${meeting.meeting_code}`
+  const meetingUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/meet/${meeting.meeting_code}`
+      : `/meet/${meeting.meeting_code}`
 
   const startTime = new Date(meeting.start_time)
-  const dateStr = new Date(meeting.date).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
-  const timeStr = startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const dateStr = new Date(meeting.date).toLocaleDateString('id-ID', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  })
+  const timeStr = startTime.toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Asia/Jakarta',
+  })
 
   const isEnded = meeting.status === 'ENDED' || meeting.status === 'CANCELLED'
   const isLive = meeting.status === 'LIVE'
+  const hostName = `${meeting.organizer?.firstname || ''} ${meeting.organizer?.lastname || ''}`.trim() || 'Host'
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(meetingUrl)
-    toast.success('Link copied to clipboard!')
+    toast.success('Meeting link copied to clipboard!')
   }
 
-  const handleShare = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: meeting.title, url: meetingUrl })
-      } catch {
-        handleCopyLink()
-      }
-    } else {
-      handleCopyLink()
-    }
+  const handleCopyWhatsApp = () => {
+    const text = [
+      `*HAI Motion Meetings Invitation*`,
+      ``,
+      `*Topic:* ${meeting.title}`,
+      `*Meeting ID:* ${meeting.meeting_code}`,
+      `*Host:* ${hostName}`,
+      `*Time:* ${dateStr}, ${timeStr} WIB (${meeting.duration} min)`,
+      meeting.agenda ? `*Agenda:* ${meeting.agenda}` : '',
+      ``,
+      `*Join Meeting:* ${meetingUrl}`,
+    ]
+      .filter(Boolean)
+      .join('\n')
+
+    navigator.clipboard.writeText(text)
+    toast.success('WhatsApp invitation copied!')
   }
 
   const handleCancel = () => {
     cancelMeeting(meeting.id, {
-      onSuccess: () => { onOpenChange(false); setShowConfirmCancel(false) }
+      onSuccess: () => {
+        onOpenChange(false)
+        setShowConfirmCancel(false)
+      },
     })
   }
 
   const handleDelete = () => {
     deleteMeeting(meeting.id, {
-      onSuccess: () => { onOpenChange(false); setShowConfirmDelete(false) }
+      onSuccess: () => {
+        onOpenChange(false)
+        setShowConfirmDelete(false)
+      },
     })
   }
 
+  const participants = meeting.participants || []
+  const invitations = meeting.invitations || []
+
   return (
-    <div className="fixed inset-0 z-50 flex" onClick={() => onOpenChange(false)}>
+    <div className="fixed inset-0 z-50 flex bg-black/40 backdrop-blur-[1px]" onClick={() => onOpenChange(false)}>
       <div className="flex-1" />
       <div
-        className="relative w-full max-w-sm bg-background border-l shadow-2xl flex flex-col overflow-hidden"
-        onClick={e => e.stopPropagation()}
+        className="relative w-full max-w-md bg-background border-l shadow-2xl flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b">
-          <span className="font-semibold text-sm">Meeting Details</span>
-          <button onClick={() => onOpenChange(false)} className="p-1 hover:bg-muted rounded-md transition-colors">
-            <X className="size-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-sm">Meeting Details</span>
+            {meeting.meeting_code && (
+              <Badge variant="outline" className="font-mono text-[11px]">
+                {meeting.meeting_code}
+              </Badge>
+            )}
+          </div>
+          <div className="flex items-center gap-1">
+            {isHost && !isEnded && onEdit && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                onClick={() => onEdit(meeting)}
+                title="Edit Meeting"
+              >
+                <Pencil className="size-4" />
+              </Button>
+            )}
+            <button onClick={() => onOpenChange(false)} className="p-1.5 hover:bg-muted rounded-md transition-colors">
+              <X className="size-4" />
+            </button>
+          </div>
         </div>
 
         {/* Content */}
@@ -108,14 +187,41 @@ export function MeetingDetailSheet({ meeting, open, onOpenChange, onJoin }: Meet
           <div className="px-5 py-4 space-y-5">
             {/* Status + Title */}
             <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                {isLive && <Badge variant="destructive" className="text-xs">● Live Now</Badge>}
-                {meeting.status === 'SCHEDULED' && <Badge variant="default" className="text-xs">Scheduled</Badge>}
-                {meeting.status === 'ENDED' && <Badge variant="secondary" className="text-xs">Ended</Badge>}
-                {meeting.status === 'CANCELLED' && <Badge variant="outline" className="text-xs">Cancelled</Badge>}
+              <div className="flex items-center gap-2 flex-wrap">
+                {isLive && (
+                  <Badge variant="destructive" className="text-xs">
+                    ● Live Now
+                  </Badge>
+                )}
+                {meeting.status === 'SCHEDULED' && (
+                  <Badge variant="default" className="text-xs">
+                    Scheduled
+                  </Badge>
+                )}
+                {meeting.status === 'ENDED' && (
+                  <Badge variant="secondary" className="text-xs">
+                    Ended
+                  </Badge>
+                )}
+                {meeting.status === 'CANCELLED' && (
+                  <Badge variant="outline" className="text-xs">
+                    Cancelled
+                  </Badge>
+                )}
+                {meeting.hasPasscode && (
+                  <Badge variant="outline" className="text-xs gap-1">
+                    <Lock className="size-3" /> Passcode
+                  </Badge>
+                )}
               </div>
               <h2 className="text-lg font-bold leading-tight">{meeting.title}</h2>
               {meeting.description && <p className="text-sm text-muted-foreground">{meeting.description}</p>}
+              {meeting.agenda && (
+                <div className="bg-muted/40 border rounded-lg p-3 text-xs space-y-1">
+                  <div className="font-semibold text-foreground">Agenda</div>
+                  <p className="text-muted-foreground whitespace-pre-line">{meeting.agenda}</p>
+                </div>
+              )}
             </div>
 
             <Separator />
@@ -126,27 +232,41 @@ export function MeetingDetailSheet({ meeting, open, onOpenChange, onJoin }: Meet
                 <Calendar className="size-4 text-muted-foreground shrink-0 mt-0.5" />
                 <div>
                   <div className="font-medium">{dateStr}</div>
-                  <div className="text-muted-foreground">{timeStr} · {meeting.duration} min</div>
+                  <div className="text-muted-foreground">
+                    {timeStr} WIB · {meeting.duration} min
+                  </div>
                 </div>
               </div>
               <div className="flex gap-3">
                 <Users className="size-4 text-muted-foreground shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-medium">Organizer</div>
-                  <div className="text-muted-foreground">
-                    {meeting.organizer?.firstname} {meeting.organizer?.lastname}
-                  </div>
+                  <div className="font-medium">Host</div>
+                  <div className="text-muted-foreground">{hostName}</div>
                 </div>
               </div>
+              {(meeting.project || meeting.task) && (
+                <div className="flex gap-3">
+                  <FolderKanban className="size-4 text-muted-foreground shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-medium">Project Context</div>
+                    <div className="text-muted-foreground">
+                      {meeting.project?.name}
+                      {meeting.task ? ` / ${meeting.task.task}` : ''}
+                    </div>
+                  </div>
+                </div>
+              )}
               <div className="flex gap-3">
-                {meeting.join_policy === 'INVITED_ONLY'
-                  ? <Lock className="size-4 text-muted-foreground shrink-0 mt-0.5" />
-                  : <Globe className="size-4 text-muted-foreground shrink-0 mt-0.5" />
-                }
+                {meeting.join_policy === 'INVITED_ONLY' ? (
+                  <Lock className="size-4 text-muted-foreground shrink-0 mt-0.5" />
+                ) : (
+                  <Globe className="size-4 text-muted-foreground shrink-0 mt-0.5" />
+                )}
                 <div>
-                  <div className="font-medium">Access</div>
-                  <div className="text-muted-foreground capitalize">
-                    {meeting.join_policy === 'INVITED_ONLY' ? 'Invited members only' : 'Anyone with the link'}
+                  <div className="font-medium">Access Policy</div>
+                  <div className="text-muted-foreground">
+                    {meeting.join_policy === 'INVITED_ONLY' ? 'Invited participants only' : 'Anyone with the link'}
+                    {meeting.allow_guests === false ? ' · Guests disabled' : ''}
                   </div>
                 </div>
               </div>
@@ -155,7 +275,7 @@ export function MeetingDetailSheet({ meeting, open, onOpenChange, onJoin }: Meet
                   <ShieldCheck className="size-4 text-muted-foreground shrink-0 mt-0.5" />
                   <div>
                     <div className="font-medium">Waiting Room</div>
-                    <div className="text-muted-foreground">Enabled — host must admit participants</div>
+                    <div className="text-muted-foreground">Enabled — host admits participants</div>
                   </div>
                 </div>
               )}
@@ -163,140 +283,159 @@ export function MeetingDetailSheet({ meeting, open, onOpenChange, onJoin }: Meet
 
             <Separator />
 
-            {/* Meeting Link */}
-            {meeting.meeting_code && (
-              <div className="space-y-2">
-                <div className="text-sm font-medium">Meeting Link</div>
-                <div className="flex items-center gap-2 bg-muted rounded-lg px-3 py-2">
-                  <code className="text-xs flex-1 truncate text-foreground">{meetingUrl}</code>
-                  <button onClick={handleCopyLink} className="p-1 hover:bg-background rounded transition-colors shrink-0">
-                    <Copy className="size-3.5" />
-                  </button>
-                </div>
-                <div className="flex gap-2">
-                  <Button size="sm" variant="outline" className="flex-1 h-8 text-xs" onClick={handleCopyLink}>
-                    <Copy className="size-3 mr-1" /> Copy Link
-                  </Button>
-                  <Button size="sm" variant="outline" className="flex-1 h-8 text-xs" onClick={handleShare}>
-                    <Share2 className="size-3 mr-1" /> Share
-                  </Button>
-                  <Button size="sm" variant="outline" className="h-8 w-8 p-0" asChild>
-                    <a href={meetingUrl} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="size-3" />
-                    </a>
-                  </Button>
-                </div>
+            {/* Shareable Link */}
+            <div className="space-y-2">
+              <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Meeting Link</div>
+              <div className="flex items-center gap-2 bg-muted/40 border rounded-lg px-3 py-2">
+                <span className="text-xs font-mono truncate flex-1">{meetingUrl}</span>
+                <Button size="icon" variant="ghost" className="size-7 shrink-0" onClick={handleCopyLink} title="Copy Link">
+                  <Copy className="size-3.5" />
+                </Button>
               </div>
-            )}
+              <Button variant="outline" size="sm" className="w-full text-xs" onClick={handleCopyWhatsApp}>
+                <MessageSquare className="size-3.5 mr-1.5" /> Copy WhatsApp Invitation
+              </Button>
+            </div>
 
             <Separator />
 
             {/* Participants */}
-            <div className="space-y-2">
-              <div className="text-sm font-medium">Participants ({meeting.participants.length})</div>
-              {meeting.participants.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No participants yet</p>
-              ) : (
-                <div className="space-y-2">
-                  {meeting.participants.map((p: any) => (
-                    <div key={p.id} className="flex items-center gap-2.5">
-                      <Avatar className="size-7">
-                        <AvatarImage src={p.user?.avatar || undefined} />
-                        <AvatarFallback className="text-[10px]">
-                          {(p.user?.firstname || p.guest_name || '?')[0]}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium truncate">
-                          {p.user ? `${p.user.firstname} ${p.user.lastname}` : p.guest_name || 'Guest'}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold">Participants ({participants.length})</span>
+              </div>
+              <div className="space-y-2">
+                {participants.map((p: any) => {
+                  const name = p.user
+                    ? `${p.user.firstname || ''} ${p.user.lastname || ''}`.trim()
+                    : p.guest_name || p.guest_email || 'Guest'
+                  return (
+                    <div key={p.id} className="flex items-center justify-between gap-2 py-1">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Avatar className="size-7 shrink-0">
+                          <AvatarImage src={p.user?.avatar || undefined} />
+                          <AvatarFallback className="text-[10px]">{name[0] || '?'}</AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium truncate flex items-center gap-1.5">
+                            {name}
+                            {getStatusIcon(p.status)}
+                          </div>
+                          <div className="flex items-center gap-1 mt-0.5">
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${getRoleColor(p.role)}`}>
+                              {p.role}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground">{p.status}</span>
+                          </div>
                         </div>
-                        {p.guest_email && <div className="text-xs text-muted-foreground truncate">{p.guest_email}</div>}
                       </div>
-                      <div className="flex items-center gap-1">
-                        {getStatusIcon(p.status)}
-                        <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${getRoleColor(p.role)}`}>
-                          {p.role}
-                        </span>
-                      </div>
-                      
                       {isHost && p.status === 'WAITING' && (
-                        <div className="flex items-center gap-1 ml-2">
-                          <button 
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            className="size-7 text-emerald-600"
                             onClick={() => admitParticipant(p.id)}
-                            className="p-1 rounded bg-green-500/10 text-green-600 hover:bg-green-500/20 transition-colors"
                             title="Admit"
                           >
-                            <Check className="size-3" />
-                          </button>
-                          <button 
+                            <Check className="size-3.5" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="outline"
+                            className="size-7 text-destructive"
                             onClick={() => rejectParticipant(p.id)}
-                            className="p-1 rounded bg-destructive/10 text-destructive hover:bg-destructive/20 transition-colors"
                             title="Reject"
                           >
-                            <XIcon className="size-3" />
-                          </button>
+                            <X className="size-3.5" />
+                          </Button>
                         </div>
                       )}
+                    </div>
+                  )
+                })}
+              </div>
+
+              {invitations.length > 0 && (
+                <div className="pt-2 space-y-1.5">
+                  <div className="text-xs font-medium text-muted-foreground">
+                    External Email Invitations ({invitations.length})
+                  </div>
+                  {invitations.map((inv: any) => (
+                    <div key={inv.id} className="flex items-center justify-between text-xs bg-muted/30 rounded px-2.5 py-1.5">
+                      <span className="truncate">{inv.name ? `${inv.name} (${inv.email})` : inv.email}</span>
+                      <Badge variant="outline" className="text-[10px]">
+                        {inv.status}
+                      </Badge>
                     </div>
                   ))}
                 </div>
               )}
             </div>
-
-            {/* Danger Zone */}
-            {!isEnded && (
-              <>
-                <Separator />
-                <div className="space-y-2">
-                  {!showConfirmCancel && !showConfirmDelete ? (
-                    <div className="flex gap-2">
-                      <Button size="sm" variant="outline" className="flex-1 h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/10"
-                        onClick={() => setShowConfirmCancel(true)}>
-                        <Ban className="size-3 mr-1" /> Cancel Meeting
-                      </Button>
-                      <Button size="sm" variant="outline" className="flex-1 h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/10"
-                        onClick={() => setShowConfirmDelete(true)}>
-                        <Trash2 className="size-3 mr-1" /> Delete
-                      </Button>
-                    </div>
-                  ) : showConfirmCancel ? (
-                    <div className="bg-destructive/10 rounded-lg p-3 space-y-2">
-                      <p className="text-sm font-medium text-destructive">Cancel this meeting?</p>
-                      <p className="text-xs text-muted-foreground">Participants will no longer be able to join.</p>
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="destructive" className="flex-1 h-7 text-xs" onClick={handleCancel} disabled={isCancelling}>
-                          {isCancelling ? 'Cancelling...' : 'Confirm'}
-                        </Button>
-                        <Button size="sm" variant="outline" className="flex-1 h-7 text-xs" onClick={() => setShowConfirmCancel(false)}>Back</Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="bg-destructive/10 rounded-lg p-3 space-y-2">
-                      <p className="text-sm font-medium text-destructive">Delete this meeting?</p>
-                      <p className="text-xs text-muted-foreground">This action cannot be undone.</p>
-                      <div className="flex gap-2">
-                        <Button size="sm" variant="destructive" className="flex-1 h-7 text-xs" onClick={handleDelete} disabled={isDeleting}>
-                          {isDeleting ? 'Deleting...' : 'Delete'}
-                        </Button>
-                        <Button size="sm" variant="outline" className="flex-1 h-7 text-xs" onClick={() => setShowConfirmDelete(false)}>Back</Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
           </div>
         </div>
 
-        {/* Footer */}
-        {!isEnded && (
-          <div className="border-t px-5 py-4">
-            <Button className="w-full" onClick={onJoin}>
+        {/* Footer Actions */}
+        <div className="p-4 border-t bg-muted/20 space-y-2">
+          {!isEnded && (
+            <Button className="w-full" variant={isLive ? 'destructive' : 'default'} onClick={onJoin}>
               <Play className="size-4 mr-2" />
-              {isLive ? 'Join Live Meeting' : 'Start Meeting'}
+              {isLive ? 'Join Live Meeting' : 'Start / Join Meeting'}
             </Button>
-          </div>
-        )}
+          )}
+
+          {isHost && (
+            <div className="grid grid-cols-2 gap-2">
+              {!isEnded && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowConfirmCancel(true)}
+                  disabled={isCancelling}
+                >
+                  <Ban className="size-3.5 mr-1.5" /> Cancel
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-destructive hover:text-destructive"
+                onClick={() => setShowConfirmDelete(true)}
+                disabled={isDeleting}
+              >
+                <Trash2 className="size-3.5 mr-1.5" /> Delete
+              </Button>
+            </div>
+          )}
+
+          {showConfirmCancel && (
+            <div className="p-3 rounded-lg border border-destructive/30 bg-destructive/5 space-y-2 text-xs">
+              <p className="font-medium">Cancel this meeting? Participants will be notified.</p>
+              <div className="flex gap-2 justify-end">
+                <Button size="sm" variant="ghost" onClick={() => setShowConfirmCancel(false)}>
+                  Keep
+                </Button>
+                <Button size="sm" variant="destructive" onClick={handleCancel} disabled={isCancelling}>
+                  Confirm Cancel
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {showConfirmDelete && (
+            <div className="p-3 rounded-lg border border-destructive/30 bg-destructive/5 space-y-2 text-xs">
+              <p className="font-medium">Permanently delete this meeting?</p>
+              <div className="flex gap-2 justify-end">
+                <Button size="sm" variant="ghost" onClick={() => setShowConfirmDelete(false)}>
+                  Keep
+                </Button>
+                <Button size="sm" variant="destructive" onClick={handleDelete} disabled={isDeleting}>
+                  Confirm Delete
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )

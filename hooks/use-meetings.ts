@@ -1,8 +1,17 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  getMeetings, getMeetingByCode, createMeeting, updateMeeting,
-  cancelMeeting, deleteMeeting, updateMeetingStatus, getMeetingFormData,
-  admitParticipant, rejectParticipant
+  getMeetings,
+  getMeetingByCode,
+  createMeeting,
+  startInstantMeeting,
+  updateMeeting,
+  cancelMeeting,
+  deleteMeeting,
+  updateMeetingStatus,
+  getMeetingFormData,
+  admitParticipant,
+  rejectParticipant,
+  type CreateMeetingInput,
 } from '@/app/actions/meetings'
 import { toast } from 'sonner'
 
@@ -12,8 +21,8 @@ export function useMeetings() {
     queryFn: async () => {
       const res = await getMeetings()
       if (!res.success) throw new Error(res.error)
-      return res.data
-    }
+      return res.data || []
+    },
   })
 }
 
@@ -37,14 +46,14 @@ export function useMeetingFormData() {
       const res = await getMeetingFormData()
       if (!res.success) throw new Error(res.error)
       return res.data
-    }
+    },
   })
 }
 
 export function useCreateMeeting() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (data: any) => {
+    mutationFn: async (data: CreateMeetingInput) => {
       const res = await createMeeting(data)
       if (!res.success) throw new Error(res.error)
       return res.data
@@ -54,15 +63,33 @@ export function useCreateMeeting() {
       toast.success('Meeting scheduled successfully')
     },
     onError: (error: any) => {
-      toast.error('Failed to schedule meeting: ' + error.message)
-    }
+      toast.error('Failed to schedule meeting: ' + (error?.message || 'Unknown error'))
+    },
+  })
+}
+
+export function useStartInstantMeeting() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (title?: string) => {
+      const res = await startInstantMeeting(title)
+      if (!res.success) throw new Error(res.error)
+      return res.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['meetings'] })
+      toast.success('Instant meeting started')
+    },
+    onError: (error: any) => {
+      toast.error('Failed to start instant meeting: ' + (error?.message || 'Unknown error'))
+    },
   })
 }
 
 export function useUpdateMeeting() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, data }: { id: number, data: any }) => {
+    mutationFn: async ({ id, data }: { id: number; data: any }) => {
       const res = await updateMeeting(id, data)
       if (!res.success) throw new Error(res.error)
       return res.data
@@ -72,8 +99,8 @@ export function useUpdateMeeting() {
       toast.success('Meeting updated successfully')
     },
     onError: (error: any) => {
-      toast.error('Failed to update meeting: ' + error.message)
-    }
+      toast.error('Failed to update meeting: ' + (error?.message || 'Unknown error'))
+    },
   })
 }
 
@@ -90,8 +117,8 @@ export function useCancelMeeting() {
       toast.success('Meeting cancelled')
     },
     onError: (error: any) => {
-      toast.error('Failed to cancel meeting: ' + error.message)
-    }
+      toast.error('Failed to cancel meeting: ' + (error?.message || 'Unknown error'))
+    },
   })
 }
 
@@ -108,15 +135,21 @@ export function useDeleteMeeting() {
       toast.success('Meeting deleted')
     },
     onError: (error: any) => {
-      toast.error('Failed to delete meeting: ' + error.message)
-    }
+      toast.error('Failed to delete meeting: ' + (error?.message || 'Unknown error'))
+    },
   })
 }
 
 export function useUpdateMeetingStatus() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, status }: { id: number, status: string }) => {
+    mutationFn: async ({
+      id,
+      status,
+    }: {
+      id: number
+      status: 'SCHEDULED' | 'LIVE' | 'ENDED' | 'CANCELLED'
+    }) => {
       const res = await updateMeetingStatus(id, status)
       if (!res.success) throw new Error(res.error)
       return res.data
@@ -125,12 +158,12 @@ export function useUpdateMeetingStatus() {
       queryClient.invalidateQueries({ queryKey: ['meetings'] })
     },
     onError: (error: any) => {
-      toast.error('Failed to update meeting status: ' + error.message)
-    }
+      toast.error('Failed to update meeting status: ' + (error?.message || 'Unknown error'))
+    },
   })
 }
 
-export function useMeetingParticipants(meetingCode: string | null, isHost: boolean) {
+export function useMeetingParticipants(meetingCode: string | null, enabled: boolean) {
   return useQuery({
     queryKey: ['meeting-participants', meetingCode],
     queryFn: async () => {
@@ -140,8 +173,8 @@ export function useMeetingParticipants(meetingCode: string | null, isHost: boole
       const data = await res.json()
       return data.participants || []
     },
-    enabled: !!meetingCode && isHost,
-    refetchInterval: 3000, // Poll every 3s for waiting room
+    enabled: !!meetingCode && enabled,
+    refetchInterval: 4000,
   })
 }
 
@@ -158,8 +191,8 @@ export function useAdmitParticipant(meetingCode: string) {
       toast.success('Participant admitted')
     },
     onError: (error: any) => {
-      toast.error('Failed to admit participant: ' + error.message)
-    }
+      toast.error('Failed to admit participant: ' + (error?.message || 'Unknown error'))
+    },
   })
 }
 
@@ -176,7 +209,7 @@ export function useRejectParticipant(meetingCode: string) {
       toast.success('Participant removed')
     },
     onError: (error: any) => {
-      toast.error('Failed to reject participant: ' + error.message)
-    }
+      toast.error('Failed to reject participant: ' + (error?.message || 'Unknown error'))
+    },
   })
 }
