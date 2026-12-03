@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import {
   LiveKitRoom,
   RoomAudioRenderer,
@@ -365,7 +366,7 @@ function ActiveRoomContent({
             : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-4'
 
   return (
-    <div className="fixed inset-0 z-[100] bg-[#0a0a0c] text-zinc-100 flex flex-col h-[100dvh] select-none">
+    <div className="fixed inset-0 z-[9999] bg-[#0a0a0c] text-zinc-100 flex flex-col h-[100dvh] w-screen select-none">
       {/* Top Bar */}
       <header className="h-14 border-b border-zinc-800/80 bg-[#111114]/95 px-4 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3 min-w-0">
@@ -470,6 +471,7 @@ function ActiveRoomContent({
         {sidebar === 'participants' && (
           <MeetingParticipantsPanel
             meetingCode={meeting.meeting_code}
+            meetingTitle={meeting.title}
             participantsData={participantsData}
             isModerator={isModerator}
             isHost={isHost}
@@ -644,6 +646,11 @@ export function MeetingRoom({ meeting, joinParams, onLeave }: MeetingRoomProps) 
   })
   const [isAdmitted, setIsAdmitted] = useState(false)
   const [isJoining, setIsJoining] = useState(true)
+  const [mountedPortal, setMountedPortal] = useState(false)
+
+  useEffect(() => {
+    setMountedPortal(true)
+  }, [])
 
   useEffect(() => {
     let mounted = true
@@ -759,9 +766,14 @@ export function MeetingRoom({ meeting, joinParams, onLeave }: MeetingRoomProps) 
     onLeave()
   }, [meeting.meeting_code, onLeave])
 
+  const renderOverlay = (content: React.ReactNode) => {
+    if (!mountedPortal || typeof document === 'undefined') return content
+    return createPortal(content, document.body)
+  }
+
   if (error) {
-    return (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 backdrop-blur-sm p-4 text-zinc-100">
+    return renderOverlay(
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/95 backdrop-blur-sm p-4 text-zinc-100">
         <div className="bg-[#141418] border border-zinc-800 p-6 rounded-2xl max-w-sm w-full text-center space-y-4 shadow-2xl">
           <div className="size-12 rounded-full bg-red-500/10 text-red-400 flex items-center justify-center mx-auto border border-red-500/20">
             <PhoneOff className="size-6" />
@@ -779,8 +791,8 @@ export function MeetingRoom({ meeting, joinParams, onLeave }: MeetingRoomProps) 
   }
 
   if (isJoining) {
-    return (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0a0a0c] text-zinc-100">
+    return renderOverlay(
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#0a0a0c] text-zinc-100">
         <div className="flex flex-col items-center gap-4">
           <Loader2 className="size-8 animate-spin text-orange-500" />
           <p className="font-medium text-sm text-zinc-300">Connecting to HAI Motion Meeting...</p>
@@ -790,8 +802,8 @@ export function MeetingRoom({ meeting, joinParams, onLeave }: MeetingRoomProps) 
   }
 
   if (requiresWaitingRoom && !isAdmitted) {
-    return (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0a0a0c] p-4 text-zinc-100">
+    return renderOverlay(
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#0a0a0c] p-4 text-zinc-100">
         <div className="bg-[#141418] border border-zinc-800 p-7 rounded-2xl max-w-sm w-full text-center space-y-4 shadow-2xl">
           <div className="size-14 rounded-full bg-orange-500/10 text-orange-400 flex items-center justify-center mx-auto border border-orange-500/20">
             <ShieldCheck className="size-7" />
@@ -819,7 +831,7 @@ export function MeetingRoom({ meeting, joinParams, onLeave }: MeetingRoomProps) 
   const audioEnabled = (joinParams?.audioEnabled ?? true) && permissions.allowMicrophone
   const videoEnabled = (joinParams?.videoEnabled ?? true) && permissions.allowCamera
 
-  return (
+  return renderOverlay(
     <LiveKitRoom
       video={videoEnabled}
       audio={audioEnabled}

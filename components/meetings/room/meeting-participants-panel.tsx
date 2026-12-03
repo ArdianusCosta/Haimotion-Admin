@@ -17,10 +17,15 @@ import {
   UserMinus,
   Shield,
   Users,
+  Copy,
+  Share2,
+  Link2,
 } from 'lucide-react'
+import { toast } from 'sonner'
 
 interface MeetingParticipantsPanelProps {
   meetingCode: string
+  meetingTitle?: string
   participantsData: any[]
   isModerator: boolean
   isHost: boolean
@@ -31,6 +36,7 @@ interface MeetingParticipantsPanelProps {
 
 export function MeetingParticipantsPanel({
   meetingCode,
+  meetingTitle,
   participantsData,
   isModerator,
   isHost,
@@ -39,6 +45,30 @@ export function MeetingParticipantsPanel({
   onClose,
 }: MeetingParticipantsPanelProps) {
   const livekitParticipants = useParticipants()
+
+  const meetingUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/meet/${meetingCode}`
+      : `/meet/${meetingCode}`
+
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(meetingUrl)
+    toast.success('Meeting link copied to clipboard!')
+  }
+
+  const handleShareInvite = () => {
+    const text = [
+      `*HAI Motion Meetings Invitation*`,
+      ``,
+      meetingTitle ? `*Topic:* ${meetingTitle}` : '',
+      `*Meeting ID:* ${meetingCode}`,
+      `*Join Meeting:* ${meetingUrl}`,
+    ]
+      .filter(Boolean)
+      .join('\n')
+    navigator.clipboard.writeText(text)
+    toast.success('Invitation copied! Ready to paste in WhatsApp.')
+  }
 
   const waitingList = participantsData.filter((p) => p.status === 'WAITING')
   const activeList = participantsData.filter((p) => p.status === 'JOINED' || p.status === 'ADMITTED')
@@ -78,6 +108,34 @@ export function MeetingParticipantsPanel({
         <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-zinc-800 text-zinc-400">
           <X className="size-4" />
         </button>
+      </div>
+
+      {/* Share / Invite Link Box */}
+      <div className="p-3 border-b border-zinc-800 bg-zinc-900/50 space-y-2 shrink-0">
+        <div className="flex items-center justify-between text-[11px] text-zinc-400">
+          <span className="flex items-center gap-1.5 font-medium text-zinc-300">
+            <Link2 className="size-3.5 text-orange-400" />
+            Invite Others
+          </span>
+          <span className="font-mono text-zinc-400">{meetingCode}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            className="flex-1 h-8 text-xs border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-200"
+            onClick={handleCopyLink}
+          >
+            <Copy className="size-3.5 mr-1.5" /> Copy Link
+          </Button>
+          <Button
+            size="sm"
+            className="flex-1 h-8 text-xs bg-orange-500 hover:bg-orange-600 text-white"
+            onClick={handleShareInvite}
+          >
+            <Share2 className="size-3.5 mr-1.5" /> Share Invite
+          </Button>
+        </div>
       </div>
 
       {isModerator && (
