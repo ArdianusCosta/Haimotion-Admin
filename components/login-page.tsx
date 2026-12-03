@@ -42,7 +42,7 @@ export function LoginPage({ onLogin, initialError }: LoginPageProps) {
   
   const [isGoogleLoading, setIsGoogleLoading] = useState(false)
 
-  const [workspaceLogo, setWorkspaceLogo] = useState('/logohm.jpeg')
+  const [workspaceLogo, setWorkspaceLogo] = useState('/haisys-logo.png')
   const [workspaceName, setWorkspaceName] = useState('Welcome back')
 
   useEffect(() => {
@@ -51,7 +51,9 @@ export function LoginPage({ onLogin, initialError }: LoginPageProps) {
       if (stored) {
         try {
           const parsed = JSON.parse(stored)
-          if (parsed.logo) setWorkspaceLogo(parsed.logo)
+          if (parsed.logo && parsed.logo !== '/logohm.jpeg' && parsed.logo !== '/logohm-transparent.png') {
+            setWorkspaceLogo(parsed.logo)
+          }
           if (parsed.name) setWorkspaceName(`Welcome to ${parsed.name}`)
         } catch (e) {}
       }
@@ -208,8 +210,8 @@ export function LoginPage({ onLogin, initialError }: LoginPageProps) {
 
       <div className="w-full max-w-md p-6 sm:p-10 z-10 relative animate-in fade-in zoom-in-95 duration-500">
         <div className="flex flex-col items-center text-center mb-8">
-          <div className="flex size-16 items-center justify-center rounded-2xl mb-4 shadow-lg shadow-primary/25 overflow-hidden bg-background">
-            <img src={workspaceLogo} alt="Logo" className="w-full h-full object-contain p-1" />
+          <div className="flex h-20 w-64 items-center justify-center mb-3 overflow-hidden">
+            <img src={workspaceLogo} alt="HAISYS Logo" className="w-full h-auto object-contain" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight">{workspaceName}</h1>
           <p className="text-sm text-muted-foreground mt-2">Enter your credentials to access your workspace</p>
