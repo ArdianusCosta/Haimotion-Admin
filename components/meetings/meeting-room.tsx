@@ -12,7 +12,7 @@ import {
   useConnectionState,
   isTrackReference,
 } from '@livekit/components-react'
-import { Track, ConnectionState } from 'livekit-client'
+import { Track, ConnectionState, VideoPresets } from 'livekit-client'
 import '@livekit/components-styles'
 import {
   Loader2,
@@ -111,7 +111,7 @@ function ParticipantTile({
       {hasVideo ? (
         <VideoTrack
           trackRef={cameraTrack}
-          className="w-full h-full object-cover"
+          className={`w-full h-full object-cover ${participant.isLocal ? '-scale-x-100' : ''}`}
         />
       ) : (
         <div className="flex flex-col items-center justify-center gap-2">
@@ -837,6 +837,19 @@ export function MeetingRoom({ meeting, joinParams, onLeave }: MeetingRoomProps) 
       audio={audioEnabled}
       token={token}
       serverUrl={serverUrl}
+      options={{
+        adaptiveStream: true,
+        dynacast: true,
+        videoCaptureDefaults: {
+          resolution: VideoPresets.h720.resolution,
+        },
+        publishDefaults: {
+          simulcast: true,
+          videoEncoding: VideoPresets.h720.encoding,
+          videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360, VideoPresets.h720],
+          screenShareEncoding: VideoPresets.h1080.encoding,
+        },
+      }}
       onDisconnected={handleLeaveRoom}
       onError={(err) => {
         console.error('[LiveKitRoom error]', err)
