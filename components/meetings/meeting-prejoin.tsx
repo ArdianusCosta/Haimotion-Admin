@@ -186,7 +186,7 @@ export function MeetingPrejoin({ meeting, inviteToken, onJoin }: MeetingPrejoinP
                 autoPlay
                 playsInline
                 muted
-                className="w-full h-full object-cover -scale-x-100"
+                className="w-full h-full object-cover"
               />
             ) : (
               <div className="flex flex-col items-center gap-3 text-zinc-400 px-6 text-center">

@@ -3,14 +3,19 @@
 import { useMediaDeviceSelect } from '@livekit/components-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
-import { Mic, Video, Volume2 } from 'lucide-react'
+import { Switch } from '@/components/ui/switch'
+import { Mic, Video, Volume2, FlipHorizontal2 } from 'lucide-react'
 
 export function MeetingSettingsDialog({
   open,
   onOpenChange,
+  mirrorLocalVideo = false,
+  onMirrorLocalVideoChange,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  mirrorLocalVideo?: boolean
+  onMirrorLocalVideoChange?: (val: boolean) => void
 }) {
   const micSelect = useMediaDeviceSelect({ kind: 'audioinput' })
   const camSelect = useMediaDeviceSelect({ kind: 'videoinput' })
@@ -73,6 +78,15 @@ export function MeetingSettingsDialog({
               ))}
             </select>
           </div>
+
+          {onMirrorLocalVideoChange && (
+            <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
+              <Label className="flex items-center gap-2 text-xs text-zinc-300">
+                <FlipHorizontal2 className="size-3.5 text-orange-400" /> Mirror My Camera
+              </Label>
+              <Switch checked={mirrorLocalVideo} onCheckedChange={onMirrorLocalVideoChange} />
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

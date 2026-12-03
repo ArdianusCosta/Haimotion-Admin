@@ -73,11 +73,13 @@ function ParticipantTile({
   cameraTrack,
   isRaisedHand,
   compact = false,
+  mirrorLocalVideo = false,
 }: {
   participant: any
   cameraTrack?: any
   isRaisedHand?: boolean
   compact?: boolean
+  mirrorLocalVideo?: boolean
 }) {
   const hasVideo = cameraTrack && isTrackReference(cameraTrack) && !cameraTrack.publication?.isMuted
   const isSpeaking = participant.isSpeaking
@@ -111,7 +113,12 @@ function ParticipantTile({
       {hasVideo ? (
         <VideoTrack
           trackRef={cameraTrack}
-          className={`w-full h-full object-cover ${participant.isLocal ? '-scale-x-100' : ''}`}
+          className="w-full h-full object-cover"
+          style={
+            participant.isLocal
+              ? { transform: mirrorLocalVideo ? 'scaleX(-1)' : 'none' }
+              : undefined
+          }
         />
       ) : (
         <div className="flex flex-col items-center justify-center gap-2">
@@ -204,6 +211,7 @@ function ActiveRoomContent({
 
   const [sidebar, setSidebar] = useState<'none' | 'participants' | 'chat'>('none')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [mirrorLocalVideo, setMirrorLocalVideo] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isHandRaised, setIsHandRaised] = useState(false)
   const [elapsedSec, setElapsedSec] = useState(0)
@@ -450,6 +458,7 @@ function ActiveRoomContent({
                     cameraTrack={cameraTrackByIdentity.get(p.identity)}
                     isRaisedHand={raisedHandByIdentity.has(p.identity)}
                     compact
+                    mirrorLocalVideo={mirrorLocalVideo}
                   />
                 ))}
               </div>
@@ -462,6 +471,7 @@ function ActiveRoomContent({
                   participant={p}
                   cameraTrack={cameraTrackByIdentity.get(p.identity)}
                   isRaisedHand={raisedHandByIdentity.has(p.identity)}
+                  mirrorLocalVideo={mirrorLocalVideo}
                 />
               ))}
             </div>
@@ -624,7 +634,12 @@ function ActiveRoomContent({
         <div className="hidden md:block min-w-[140px]" />
       </footer>
 
-      <MeetingSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <MeetingSettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        mirrorLocalVideo={mirrorLocalVideo}
+        onMirrorLocalVideoChange={setMirrorLocalVideo}
+      />
       <RoomAudioRenderer />
     </div>
   )
