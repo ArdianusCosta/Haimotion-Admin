@@ -709,10 +709,10 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
       )}
         <aside className={asideClasses}>
           <SidebarAmbientRibbons />
-          <div className={`relative z-10 flex items-center justify-center px-2 ${sidebarStyle === 'floating' ? 'h-14' : 'h-16'}`}>
+          <div className={`relative z-10 flex items-center justify-center px-2 overflow-hidden ${sidebarStyle === 'floating' ? 'h-16' : 'h-20'}`}>
             {effectiveCollapsed
-              ? <img src={workspaceLogo === '/haisys-logo.png' ? '/haisys-favicon.jpg' : workspaceLogo} alt="Logo" className="h-8 w-auto object-contain max-h-10 rounded-lg" />
-              : <img src={workspaceLogo} alt="Workspace Logo" className="h-12 w-auto object-contain max-h-14 px-2" />
+              ? <img src={workspaceLogo === '/haisys-logo.png' ? '/haisys-favicon.png' : workspaceLogo} alt="Logo" className="h-9 w-9 object-contain rounded-lg" />
+              : <img src={workspaceLogo} alt="Workspace Logo" className="w-48 h-auto object-contain" />
             }
           </div>
           <div className="hm-gradient-divider relative z-10" />
