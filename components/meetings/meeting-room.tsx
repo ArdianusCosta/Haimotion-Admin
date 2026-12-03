@@ -73,7 +73,7 @@ function ParticipantTile({
   cameraTrack,
   isRaisedHand,
   compact = false,
-  mirrorLocalVideo = false,
+  mirrorLocalVideo = true,
 }: {
   participant: any
   cameraTrack?: any
@@ -211,7 +211,7 @@ function ActiveRoomContent({
 
   const [sidebar, setSidebar] = useState<'none' | 'participants' | 'chat'>('none')
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [mirrorLocalVideo, setMirrorLocalVideo] = useState(false)
+  const [mirrorLocalVideo, setMirrorLocalVideo] = useState(true)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [isHandRaised, setIsHandRaised] = useState(false)
   const [elapsedSec, setElapsedSec] = useState(0)
