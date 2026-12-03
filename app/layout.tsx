@@ -23,9 +23,9 @@ export const metadata: Metadata = {
     title: 'HaiMotion',
   },
   icons: {
-    icon: 'https://haisys.haimotion.com/logohm-transparent.png',
-    shortcut: 'https://haisys.haimotion.com/logohm-transparent.png',
-    apple: 'https://haisys.haimotion.com/logohm-transparent.png',
+    icon: '/haisys-favicon.jpg',
+    shortcut: '/haisys-favicon.jpg',
+    apple: '/haisys-favicon.jpg',
   },
 }
 

@@ -12,15 +12,15 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: 'portrait-primary',
     icons: [
       {
-        src: 'https://haisys.haimotion.com/logohm-transparent.png',
+        src: '/haisys-favicon.jpg',
         sizes: '192x192',
-        type: 'image/png',
+        type: 'image/jpeg',
         purpose: 'any',
       },
       {
-        src: 'https://haisys.haimotion.com/logohm-transparent.png',
+        src: '/haisys-favicon.jpg',
         sizes: '512x512',
-        type: 'image/png',
+        type: 'image/jpeg',
         purpose: 'any',
       },
     ],

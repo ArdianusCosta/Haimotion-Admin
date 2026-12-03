@@ -219,7 +219,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
   const [openFinanceGroups, setOpenFinanceGroups] = useState<Record<string, boolean>>({ 'Overview': true })
 
   // Workspace Profile Logo State
-  const [workspaceLogo, setWorkspaceLogo] = useState('/logohm-transparent.png')
+  const [workspaceLogo, setWorkspaceLogo] = useState('/haisys-logo.png')
 
   useEffect(() => {
     const loadWorkspaceLogo = () => {
@@ -227,7 +227,9 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
       if (stored) {
         try {
           const parsed = JSON.parse(stored)
-          if (parsed.logo) setWorkspaceLogo(parsed.logo)
+          if (parsed.logo && parsed.logo !== '/logohm-transparent.png') {
+            setWorkspaceLogo(parsed.logo)
+          }
         } catch (e) {}
       }
     }
@@ -709,8 +711,8 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
           <SidebarAmbientRibbons />
           <div className={`relative z-10 flex items-center justify-center px-2 ${sidebarStyle === 'floating' ? 'h-14' : 'h-16'}`}>
             {effectiveCollapsed
-              ? <img src={workspaceLogo} alt="Logo" className="h-8 w-auto object-contain max-h-10" />
-              : <img src={workspaceLogo} alt="Workspace Logo" className="h-14 w-auto object-contain max-h-14" />
+              ? <img src={workspaceLogo === '/haisys-logo.png' ? '/haisys-favicon.jpg' : workspaceLogo} alt="Logo" className="h-8 w-auto object-contain max-h-10 rounded-lg" />
+              : <img src={workspaceLogo} alt="Workspace Logo" className="h-12 w-auto object-contain max-h-14 px-2" />
             }
           </div>
           <div className="hm-gradient-divider relative z-10" />

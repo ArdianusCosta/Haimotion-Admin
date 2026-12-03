@@ -17,16 +17,49 @@ export async function GET(request: Request) {
       orderBy: { created_at: 'desc' },
       take: 1000 // Limit to recent logs
     });
+
+    const roleNameLower = (user.role?.name || '').toLowerCase();
+    const canViewPayrollActivities = Boolean(
+      user.role_id === 1 ||
+      roleNameLower.includes('admin') ||
+      roleNameLower.includes('finance') ||
+      roleNameLower.includes('keuangan')
+    );
+
+    const visibleLogs = canViewPayrollActivities
+      ? logs
+      : logs.filter((log) => {
+          const typeLower = (log.activity_type || '').toLowerCase();
+          const descLower = (log.description || '').toLowerCase();
+          const isPayrollOrExpense =
+            typeLower.includes('payroll') ||
+            typeLower.includes('payslip') ||
+            typeLower.includes('gaji') ||
+            typeLower.includes('salary') ||
+            typeLower.includes('expense') ||
+            descLower.includes('payroll') ||
+            descLower.includes('payslip') ||
+            descLower.includes('slip gaji') ||
+            descLower.includes('slip') ||
+            descLower.includes('penggajian') ||
+            descLower.includes('gaji') ||
+            descLower.includes('salary') ||
+            descLower.includes('expense') ||
+            descLower.includes('tunjangan') ||
+            descLower.includes('kasbon') ||
+            descLower.includes('reimburse');
+          return !isPayrollOrExpense;
+        });
     
     // Manual join to User table since schema might not have relations defined for activity_log
-    const userIds = Array.from(new Set(logs.map(log => Number(log.user_id)).filter(id => !isNaN(id) && id > 0)));
+    const userIds = Array.from(new Set(visibleLogs.map(log => Number(log.user_id)).filter(id => !isNaN(id) && id > 0)));
     const users = await prisma.user.findMany({
       where: { id: { in: userIds }, status: { not: 'resign' } },
       select: { id: true, firstname: true, lastname: true, name: true, email: true, avatar: true }
     });
     const userMap = new Map(users.map(u => [Number(u.id), u]));
 
-    const enrichedLogs = logs.map(log => ({
+    const enrichedLogs = visibleLogs.map(log => ({
       ...log,
       user: userMap.get(Number(log.user_id)) || null
     }));

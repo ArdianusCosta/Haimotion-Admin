@@ -193,11 +193,11 @@ export async function getDashboardData(dateRangeStr: string, projectFilter?: str
             notIn: ['login', 'logout', 'Login', 'Logout']
           }
         },
-        take: 35,
+        take: 150,
         orderBy: { created_at: 'desc' }
       }),
       prisma.task_comments.findMany({
-        take: 15,
+        take: 50,
         orderBy: { created_at: 'desc' }
       }),
       prisma.user_productivity.aggregate({
@@ -662,11 +662,7 @@ export async function getDashboardData(dateRangeStr: string, projectFilter?: str
       user.role_id === 1 ||
       roleNameLower.includes('admin') ||
       roleNameLower.includes('finance') ||
-      user.role?.permissions?.some((p: any) =>
-        p.permission === 'hr.payroll.view' ||
-        p.permission === 'finance.view' ||
-        p.permission === 'finance.expenses.view'
-      )
+      roleNameLower.includes('keuangan')
     );
 
     // Combine logs and task comments for rich activities
@@ -684,7 +680,7 @@ export async function getDashboardData(dateRangeStr: string, projectFilter?: str
         return;
       }
 
-      // Hide payroll / slip gaji / expense activities from non-admin & non-finance roles
+      // Hide payroll / slip gaji / finance activities from non-admin & non-finance roles
       const isPayrollOrExpenseActivity =
         typeLower.includes('payroll') ||
         typeLower.includes('payslip') ||
@@ -694,10 +690,14 @@ export async function getDashboardData(dateRangeStr: string, projectFilter?: str
         descLower.includes('payroll') ||
         descLower.includes('payslip') ||
         descLower.includes('slip gaji') ||
+        descLower.includes('slip') ||
         descLower.includes('penggajian') ||
         descLower.includes('gaji') ||
         descLower.includes('salary') ||
-        descLower.includes('expense');
+        descLower.includes('expense') ||
+        descLower.includes('tunjangan') ||
+        descLower.includes('kasbon') ||
+        descLower.includes('reimburse');
 
       if (!canViewPayrollActivities && isPayrollOrExpenseActivity) {
         return;
@@ -731,7 +731,7 @@ export async function getDashboardData(dateRangeStr: string, projectFilter?: str
 
     combinedActs.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-    formattedActivity = combinedActs.slice(0, 10).map(act => {
+    formattedActivity = combinedActs.slice(0, 100).map(act => {
       const rawId = act.userId;
       const u = rawId ? (comprehensiveUserMap.get(rawId) || comprehensiveUserMap.get(Number(rawId)) || comprehensiveUserMap.get(String(rawId))) : null;
 
