@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   LiveKitRoom,
   VideoTrack,
@@ -8,14 +9,28 @@ import {
   useTracks,
   useParticipants,
   useLocalParticipant,
-  TrackToggle,
-  DisconnectButton,
   useConnectionState,
+  isTrackReference,
 } from '@livekit/components-react'
-import { Track, ConnectionState } from 'livekit-client'
-import { Phone, Video, Mic, MicOff, VideoOff, Camera, PhoneOff, Loader2 } from 'lucide-react'
+import { Track, ConnectionState, VideoPresets } from 'livekit-client'
+import {
+  Video,
+  VideoOff,
+  Mic,
+  MicOff,
+  MonitorUp,
+  MonitorOff,
+  Settings,
+  PhoneOff,
+  Loader2,
+  Wifi,
+  WifiOff,
+  Clock,
+  Users,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import '@livekit/components-styles'
+import { MeetingSettingsDialog } from '@/components/meetings/room/meeting-settings-dialog'
 
 interface LiveKitCallUIProps {
   roomName: string
@@ -29,8 +44,12 @@ export function LiveKitCallUI({ roomName, displayName, email, isAudioOnly, onClo
   const [token, setToken] = useState<string | null>(null)
   const [serverUrl, setServerUrl] = useState<string | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
-  // Guard against double-trigger: onClose should only fire once
+  const [mountedPortal, setMountedPortal] = useState(false)
   const hasEndedRef = useRef(false)
+
+  useEffect(() => {
+    setMountedPortal(true)
+  }, [])
 
   const handleClose = () => {
     if (hasEndedRef.current) return
@@ -40,7 +59,7 @@ export function LiveKitCallUI({ roomName, displayName, email, isAudioOnly, onClo
 
   useEffect(() => {
     let mounted = true
-    
+
     async function getToken() {
       try {
         const res = await fetch('/api/livekit/token', {
@@ -58,23 +77,33 @@ export function LiveKitCallUI({ roomName, displayName, email, isAudioOnly, onClo
         if (mounted) setError(err.message)
       }
     }
-    
+
     getToken()
-    return () => { mounted = false }
+    return () => {
+      mounted = false
+    }
   }, [roomName])
 
+  const renderOverlay = (content: React.ReactNode) => {
+    if (!mountedPortal || typeof document === 'undefined') return content
+    return createPortal(content, document.body)
+  }
+
   if (error) {
-    return (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm">
-        <div className="bg-card p-6 rounded-xl border border-border shadow-2xl flex flex-col items-center gap-4 text-center">
-          <div className="size-12 rounded-full bg-destructive/10 flex items-center justify-center text-destructive">
+    return renderOverlay(
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/95 backdrop-blur-sm p-4 text-zinc-100">
+        <div className="bg-[#141418] p-6 rounded-2xl border border-zinc-800 shadow-2xl flex flex-col items-center gap-4 text-center max-w-sm w-full">
+          <div className="size-12 rounded-full bg-red-500/10 flex items-center justify-center text-red-400 border border-red-500/20">
             <PhoneOff className="size-6" />
           </div>
           <div>
             <h3 className="font-semibold text-lg">Unable to connect</h3>
-            <p className="text-sm text-muted-foreground">{error}</p>
+            <p className="text-sm text-zinc-400 mt-1">{error}</p>
           </div>
-          <button onClick={handleClose} className="px-4 py-2 bg-muted hover:bg-muted/80 rounded-lg font-medium text-sm transition-colors">
+          <button
+            onClick={handleClose}
+            className="w-full px-4 py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-medium text-sm transition-colors"
+          >
             Close
           </button>
         </div>
@@ -83,25 +112,38 @@ export function LiveKitCallUI({ roomName, displayName, email, isAudioOnly, onClo
   }
 
   if (!token) {
-    return (
-      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm">
-        <div className="flex flex-col items-center gap-4 text-white">
-          <Loader2 className="size-8 animate-spin" />
-          <p className="text-sm font-medium">Connecting to secure call...</p>
+    return renderOverlay(
+      <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-[#0a0a0c] text-zinc-100">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="size-8 animate-spin text-orange-500" />
+          <p className="text-sm font-medium text-zinc-300">Connecting to secure call...</p>
         </div>
       </div>
     )
   }
 
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm">
+  return renderOverlay(
+    <div className="fixed inset-0 z-[9999] bg-[#0a0a0c] text-zinc-100 flex flex-col h-[100dvh] w-screen">
       <LiveKitRoom
         video={!isAudioOnly}
         audio={true}
         token={token}
         serverUrl={serverUrl || process.env.NEXT_PUBLIC_LIVEKIT_URL}
+        options={{
+          adaptiveStream: true,
+          dynacast: true,
+          videoCaptureDefaults: {
+            resolution: VideoPresets.h720.resolution,
+          },
+          publishDefaults: {
+            simulcast: true,
+            videoEncoding: VideoPresets.h720.encoding,
+            videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360, VideoPresets.h720],
+            screenShareEncoding: VideoPresets.h1080.encoding,
+          },
+        }}
         data-lk-theme="default"
-        style={{ height: '100vh', width: '100vw', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' }}
+        style={{ height: '100%', width: '100%' }}
         onDisconnected={handleClose}
       >
         <CallContent
@@ -117,12 +159,10 @@ export function LiveKitCallUI({ roomName, displayName, email, isAudioOnly, onClo
   )
 }
 
-
 function CallContent({
   roomName,
   isAudioOnly,
   displayName,
-  email,
   onEndCall,
 }: {
   roomName: string
@@ -142,6 +182,8 @@ function CallContent({
   const { localParticipant } = useLocalParticipant()
   const connectionState = useConnectionState()
   const [duration, setDuration] = useState(0)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [mirrorLocalVideo, setMirrorLocalVideo] = useState(true)
   const hadRemoteRef = useRef(false)
   const onEndCallRef = useRef(onEndCall)
   onEndCallRef.current = onEndCall
@@ -154,13 +196,11 @@ function CallContent({
     if (remoteParticipants.length > 0) {
       hadRemoteRef.current = true
     } else if (!isGroupCall && hadRemoteRef.current && connectionState === ConnectionState.Connected) {
-      // In 1-on-1 call, if the other person leaves/hangs up, end the call for this user too
       onEndCallRef.current()
     }
   }, [remoteParticipants.length, isGroupCall, connectionState])
 
   useEffect(() => {
-    // Auto-end call if nobody else joins within 20 seconds
     if (connectionState !== ConnectionState.Connected) return
     if (hadRemoteRef.current || remoteParticipants.length > 0) return
 
@@ -177,159 +217,266 @@ function CallContent({
   useEffect(() => {
     let interval: NodeJS.Timeout
     if (connectionState === ConnectionState.Connected) {
-      interval = setInterval(() => setDuration(d => d + 1), 1000)
+      interval = setInterval(() => setDuration((d) => d + 1), 1000)
     }
     return () => clearInterval(interval)
   }, [connectionState])
 
   const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60).toString().padStart(2, '0')
+    const h = Math.floor(seconds / 3600)
+    const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0')
     const s = (seconds % 60).toString().padStart(2, '0')
-    return `${m}:${s}`
+    return h > 0 ? `${String(h).padStart(2, '0')}:${m}:${s}` : `${m}:${s}`
   }
 
   const getInitials = (name?: string) => {
     if (!name) return '?'
-    const parts = name.split(' ')
+    const parts = name.trim().split(/\s+/)
     if (parts.length > 1) return (parts[0][0] + parts[1][0]).toUpperCase()
-    return name[0].toUpperCase()
+    return (name[0] || '?').toUpperCase()
   }
 
-  // Voice Call UI
-  if (isAudioOnly) {
-    return (
-      <div className="relative w-full max-w-lg bg-card rounded-2xl overflow-hidden shadow-2xl flex flex-col items-center p-8 gap-6 border border-border">
-        {remoteParticipants.length <= 1 ? (
-          <div className="relative">
-            <div className="size-24 rounded-full bg-primary/20 flex items-center justify-center text-3xl font-bold text-primary">
-              {remoteParticipant ? getInitials(remoteParticipant.name) : getInitials(displayName)}
-            </div>
-            {connectionState === ConnectionState.Connected && (
-              <div className="absolute inset-0 rounded-full border-2 border-primary/50 animate-ping opacity-75" />
-            )}
-          </div>
-        ) : (
-          <div className="w-full grid grid-cols-2 sm:grid-cols-3 gap-4 max-h-[320px] overflow-y-auto p-1">
-            {participants.map((p) => (
-              <div key={p.identity} className="flex flex-col items-center gap-2 p-3 rounded-xl bg-muted/40 border border-border/60">
-                <div className="relative">
-                  <div className="size-14 rounded-full bg-primary/20 flex items-center justify-center text-lg font-bold text-primary">
-                    {getInitials(p.name)}
-                  </div>
-                  {!p.isMicrophoneEnabled && (
-                    <span className="absolute -bottom-1 -right-1 size-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center">
-                      <MicOff className="size-3" />
-                    </span>
-                  )}
-                </div>
-                <span className="text-xs font-medium truncate max-w-full">
-                  {p.identity === localParticipant.identity ? `${p.name || displayName} (You)` : (p.name || 'User')}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-        
-        <div className="text-center">
-          <h2 className="text-xl font-bold">
-            {remoteParticipants.length > 1
-              ? `Group Call (${participants.length} participants)`
-              : remoteParticipant
-                ? remoteParticipant.name
-                : 'Waiting for others...'}
-          </h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            {connectionState === ConnectionState.Connecting ? 'Connecting...' : 
-             connectionState === ConnectionState.Connected ? formatTime(duration) : 
-             connectionState === ConnectionState.Disconnected ? 'Call Ended' : connectionState}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-4 mt-4">
-          <TrackToggle source={Track.Source.Microphone} className="!bg-muted hover:!bg-muted/80 !text-foreground !rounded-full !size-12 !flex !items-center !justify-center" />
-          <DisconnectButton className="!bg-destructive hover:!bg-destructive/90 !text-destructive-foreground !rounded-full !size-12 !flex !items-center !justify-center">
-            <PhoneOff className="size-5" />
-          </DisconnectButton>
-        </div>
-      </div>
-    )
+  const toggleMic = async () => {
+    try {
+      await localParticipant.setMicrophoneEnabled(!localParticipant.isMicrophoneEnabled)
+    } catch {
+      toast.error('Tidak dapat mengubah mikrofon')
+    }
   }
 
-  // Video Call UI
-  const localVideoTrack = tracks.find(t => t.participant.identity === localParticipant.identity && t.source === Track.Source.Camera)
+  const toggleCam = async () => {
+    try {
+      await localParticipant.setCameraEnabled(!localParticipant.isCameraEnabled)
+    } catch {
+      toast.error('Tidak dapat mengubah kamera')
+    }
+  }
+
+  const toggleScreenShare = async () => {
+    try {
+      await localParticipant.setScreenShareEnabled(!localParticipant.isScreenShareEnabled)
+    } catch {
+      toast.error('Berbagi layar dibatalkan atau tidak tersedia')
+    }
+  }
+
+  const screenShareTrack = tracks.find(
+    (t) => t.source === Track.Source.ScreenShare && isTrackReference(t)
+  )
+
   const gridColsClass =
-    remoteParticipants.length <= 1
-      ? 'grid-cols-1'
-      : remoteParticipants.length <= 4
-        ? 'grid-cols-1 sm:grid-cols-2'
-        : 'grid-cols-2 md:grid-cols-3'
+    participants.length <= 1
+      ? 'grid-cols-1 max-w-4xl mx-auto'
+      : participants.length === 2
+        ? 'grid-cols-1 md:grid-cols-2'
+        : participants.length <= 4
+          ? 'grid-cols-2'
+          : 'grid-cols-2 md:grid-cols-3'
 
   return (
-    <div className="relative w-full h-full max-w-6xl max-h-[90vh] bg-black rounded-xl overflow-hidden shadow-2xl flex flex-col border border-white/10">
-      <div className="flex-1 relative w-full h-full bg-zinc-950 p-2 overflow-hidden">
-        {remoteParticipants.length > 0 ? (
-          <div className={`w-full h-full grid ${gridColsClass} gap-2 auto-rows-fr`}>
-            {remoteParticipants.map((participant) => {
+    <div className="flex flex-col h-[100dvh] w-full bg-[#0a0a0c] text-zinc-100 select-none">
+      {/* Top Bar (Meeting-style) */}
+      <header className="h-14 border-b border-zinc-800/80 bg-[#111114]/95 px-4 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="size-7 rounded-lg bg-orange-500 flex items-center justify-center font-bold text-xs text-white shrink-0">
+            H
+          </div>
+          <span className="font-semibold text-sm truncate">
+            {isGroupCall
+              ? 'Group Call'
+              : remoteParticipant?.name || (isAudioOnly ? 'Voice Call' : 'Video Call')}
+          </span>
+          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-xs text-zinc-300">
+            <Clock className="size-3 text-orange-400" />
+            <span className="font-mono">{formatTime(duration)}</span>
+          </div>
+          <div className="hidden sm:flex items-center gap-1.5 text-xs">
+            {connectionState === ConnectionState.Connected ? (
+              <span className="flex items-center gap-1 text-emerald-400">
+                <Wifi className="size-3.5" /> Live
+              </span>
+            ) : (
+              <span className="flex items-center gap-1 text-amber-400">
+                <WifiOff className="size-3.5" /> Connecting...
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 text-xs text-zinc-400 bg-zinc-900 px-2.5 py-1 rounded-full border border-zinc-800">
+          <Users className="size-3.5" />
+          <span>{participants.length}</span>
+        </div>
+      </header>
+
+      {/* Main Stage */}
+      <div className="flex-1 min-h-0 p-3 sm:p-4 flex flex-col gap-3 overflow-hidden">
+        {isAudioOnly ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-6">
+            {remoteParticipants.length <= 1 ? (
+              <div className="relative">
+                <div className="size-28 rounded-full bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-3xl font-bold text-orange-400">
+                  {remoteParticipant ? getInitials(remoteParticipant.name) : getInitials(displayName)}
+                </div>
+                {connectionState === ConnectionState.Connected && (
+                  <div className="absolute inset-0 rounded-full border-2 border-orange-500/40 animate-ping opacity-75" />
+                )}
+              </div>
+            ) : (
+              <div className="w-full max-w-2xl grid grid-cols-2 sm:grid-cols-3 gap-4">
+                {participants.map((p) => (
+                  <div
+                    key={p.identity}
+                    className={`flex flex-col items-center gap-2 p-4 rounded-2xl bg-[#16161b] border ${
+                      p.isSpeaking ? 'border-orange-500 ring-2 ring-orange-500/30' : 'border-zinc-800'
+                    }`}
+                  >
+                    <div className="size-16 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-lg font-bold text-zinc-200">
+                      {getInitials(p.name)}
+                    </div>
+                    <span className="text-xs font-medium truncate max-w-full">
+                      {p.isLocal ? `${p.name || displayName} (You)` : p.name || 'User'}
+                    </span>
+                    {!p.isMicrophoneEnabled && <MicOff className="size-3.5 text-red-400" />}
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="text-center">
+              <h2 className="text-xl font-semibold">
+                {remoteParticipants.length > 1
+                  ? `Group Call (${participants.length} participants)`
+                  : remoteParticipant
+                    ? remoteParticipant.name
+                    : 'Calling...'}
+              </h2>
+              <p className="text-sm text-zinc-400 mt-1">{formatTime(duration)}</p>
+            </div>
+          </div>
+        ) : screenShareTrack && isTrackReference(screenShareTrack) ? (
+          <div className="flex-1 min-h-0 rounded-2xl overflow-hidden bg-black border border-zinc-800 relative flex items-center justify-center">
+            <VideoTrack trackRef={screenShareTrack} className="w-full h-full object-contain" />
+            <div className="absolute top-3 left-3 bg-black/70 backdrop-blur-md px-3 py-1 rounded-full text-xs text-orange-400 border border-orange-500/30 font-medium">
+              {screenShareTrack.participant.name || screenShareTrack.participant.identity} is presenting
+            </div>
+          </div>
+        ) : (
+          <div className={`grid gap-3 w-full h-full auto-rows-fr ${gridColsClass}`}>
+            {participants.map((participant) => {
               const videoTrack = tracks.find(
-                t => t.participant.identity === participant.identity && t.source === Track.Source.Camera
+                (t) => t.participant.identity === participant.identity && t.source === Track.Source.Camera
               )
-              const hasVideo = videoTrack && videoTrack.publication && !videoTrack.publication.isMuted
+              const hasVideo = videoTrack && isTrackReference(videoTrack) && !videoTrack.publication?.isMuted
+              const isLocal = participant.isLocal
+              const name = participant.name || (isLocal ? displayName : 'User')
               return (
-                <div key={participant.identity} className="relative w-full h-full min-h-[180px] bg-zinc-900 rounded-lg overflow-hidden flex items-center justify-center border border-white/10">
+                <div
+                  key={participant.identity}
+                  className={`relative rounded-2xl overflow-hidden bg-[#16161b] border flex items-center justify-center min-h-[180px] ${
+                    participant.isSpeaking ? 'border-orange-500 ring-2 ring-orange-500/40' : 'border-zinc-800/90'
+                  }`}
+                >
                   {hasVideo ? (
-                    <VideoTrack trackRef={videoTrack} className="w-full h-full object-cover" />
+                    <VideoTrack
+                      trackRef={videoTrack}
+                      className="w-full h-full object-cover"
+                      style={isLocal ? { transform: mirrorLocalVideo ? 'scaleX(-1)' : 'none' } : undefined}
+                    />
                   ) : (
-                    <div className="flex flex-col items-center gap-3">
-                      <div className="size-20 rounded-full bg-primary/20 flex items-center justify-center text-2xl font-bold text-primary">
-                        {getInitials(participant.name)}
-                      </div>
-                      <p className="text-white/70 text-sm">{participant.name || 'User'}</p>
+                    <div className="size-16 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-xl font-semibold text-zinc-200">
+                      {getInitials(name)}
                     </div>
                   )}
-                  <div className="absolute bottom-3 left-3 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-lg text-white text-xs font-medium flex items-center gap-2">
-                    <span>{participant.name || 'User'}</span>
-                    {!participant.isMicrophoneEnabled && <MicOff className="size-3 text-red-400" />}
+                  <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2 pointer-events-none">
+                    <div className="bg-black/65 backdrop-blur-md px-2.5 py-1 rounded-lg text-xs font-medium text-white truncate border border-white/10">
+                      {name}
+                      {isLocal ? ' (You)' : ''}
+                    </div>
+                    <div
+                      className={`size-6 rounded-full flex items-center justify-center ${
+                        participant.isMicrophoneEnabled ? 'bg-black/60 text-zinc-200' : 'bg-red-500/90 text-white'
+                      }`}
+                    >
+                      {participant.isMicrophoneEnabled ? <Mic className="size-3" /> : <MicOff className="size-3" />}
+                    </div>
                   </div>
                 </div>
               )
             })}
           </div>
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-white/50 text-center">
-            <div>
-              <Loader2 className="size-8 animate-spin mx-auto mb-4" />
-              <p>Waiting for others to join...</p>
-            </div>
-          </div>
+        )}
+      </div>
+
+      {/* Bottom Toolbar (Meeting-style) */}
+      <footer className="h-20 border-t border-zinc-800/80 bg-[#111114]/95 px-4 flex items-center justify-center gap-3 shrink-0">
+        <button
+          onClick={toggleMic}
+          className={`size-11 rounded-full flex items-center justify-center transition-colors ${
+            localParticipant.isMicrophoneEnabled
+              ? 'bg-zinc-800 hover:bg-zinc-700 text-white'
+              : 'bg-red-500 hover:bg-red-600 text-white'
+          }`}
+          title={localParticipant.isMicrophoneEnabled ? 'Mute' : 'Unmute'}
+        >
+          {localParticipant.isMicrophoneEnabled ? <Mic className="size-5" /> : <MicOff className="size-5" />}
+        </button>
+
+        {!isAudioOnly && (
+          <>
+            <button
+              onClick={toggleCam}
+              className={`size-11 rounded-full flex items-center justify-center transition-colors ${
+                localParticipant.isCameraEnabled
+                  ? 'bg-zinc-800 hover:bg-zinc-700 text-white'
+                  : 'bg-red-500 hover:bg-red-600 text-white'
+              }`}
+              title={localParticipant.isCameraEnabled ? 'Turn Off Camera' : 'Turn On Camera'}
+            >
+              {localParticipant.isCameraEnabled ? <Video className="size-5" /> : <VideoOff className="size-5" />}
+            </button>
+
+            <button
+              onClick={toggleScreenShare}
+              className={`size-11 rounded-full flex items-center justify-center transition-colors ${
+                localParticipant.isScreenShareEnabled
+                  ? 'bg-orange-500 hover:bg-orange-600 text-white'
+                  : 'bg-zinc-800 hover:bg-zinc-700 text-white'
+              }`}
+              title={localParticipant.isScreenShareEnabled ? 'Stop Sharing' : 'Share Screen'}
+            >
+              {localParticipant.isScreenShareEnabled ? (
+                <MonitorOff className="size-5" />
+              ) : (
+                <MonitorUp className="size-5" />
+              )}
+            </button>
+          </>
         )}
 
-        {/* Local PIP */}
-        <div className="absolute top-4 right-4 w-44 sm:w-48 aspect-video bg-zinc-800 rounded-lg overflow-hidden border border-white/20 shadow-xl z-10">
-          {localVideoTrack?.publication?.isMuted || !localVideoTrack?.publication ? (
-            <div className="w-full h-full flex items-center justify-center bg-zinc-900">
-               <div className="size-10 rounded-full bg-primary/20 flex items-center justify-center text-sm font-bold text-primary">
-                {getInitials(displayName)}
-              </div>
-            </div>
-          ) : (
-            <VideoTrack trackRef={localVideoTrack} className="w-full h-full object-cover scale-x-[-1]" />
-          )}
-        </div>
-      </div>
+        <button
+          onClick={() => setSettingsOpen(true)}
+          className="size-11 rounded-full bg-zinc-800 hover:bg-zinc-700 text-white flex items-center justify-center transition-colors"
+          title="Audio & Video Settings"
+        >
+          <Settings className="size-5" />
+        </button>
 
-      {/* Control Bar */}
-      <div className="h-20 bg-zinc-950 border-t border-white/10 flex items-center justify-center gap-4 px-6 relative">
-        <div className="absolute left-6 text-white/70 text-sm font-medium flex items-center gap-3">
-          <span>{connectionState === ConnectionState.Connected && formatTime(duration)}</span>
-          <span className="text-xs text-white/50 hidden sm:inline">• {participants.length} in call</span>
-        </div>
-        
-        <TrackToggle source={Track.Source.Microphone} className="!bg-white/10 hover:!bg-white/20 !text-white !rounded-full !size-12 !flex !items-center !justify-center transition-colors" />
-        <TrackToggle source={Track.Source.Camera} className="!bg-white/10 hover:!bg-white/20 !text-white !rounded-full !size-12 !flex !items-center !justify-center transition-colors" />
-        <DisconnectButton className="!bg-red-500 hover:!bg-red-600 !text-white !rounded-full !w-16 !h-12 !flex !items-center !justify-center transition-colors ml-4 shadow-lg shadow-red-500/20">
-          <PhoneOff className="size-5" />
-        </DisconnectButton>
-      </div>
+        <button
+          onClick={onEndCall}
+          className="h-11 px-5 rounded-full bg-red-600 hover:bg-red-700 text-white font-medium flex items-center gap-2 transition-colors shadow-lg shadow-red-600/20"
+          title="End Call"
+        >
+          <PhoneOff className="size-4" />
+          <span className="hidden sm:inline">End Call</span>
+        </button>
+      </footer>
+
+      <MeetingSettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        mirrorLocalVideo={mirrorLocalVideo}
+        onMirrorLocalVideoChange={setMirrorLocalVideo}
+      />
     </div>
   )
 }

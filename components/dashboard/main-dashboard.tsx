@@ -16,7 +16,6 @@ import { ProjectProgressDetails } from './components/project-progress-details'
 import { ProjectDetailInspector } from './components/project-detail-inspector'
 import { ParetoChart } from './components/pareto-chart'
 import { ProductionMonitoring } from './components/production-monitoring'
-import { ProjectOverview } from './components/project-overview'
 
 export function MainDashboard({ user }: { user: any }) {
   const { range, setRange, projectFilter, setProjectFilter, loading, isFetching, data } = useDashboard()
@@ -245,9 +244,6 @@ export function MainDashboard({ user }: { user: any }) {
           <ProductionMonitoring data={data} />
         </div>
       </div>
-
-      {/* 8. PROJECT OVERVIEW STAGES */}
-      <ProjectOverview data={data} />
     </div>
   )
 }

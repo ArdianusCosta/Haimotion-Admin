@@ -62,14 +62,49 @@ export async function getTasksData() {
   try {
     const user = await requireAuth();
     requirePermission(user, "tasks.view");
-    const projects = await prisma.project_list.findMany({
-      orderBy: { date_created: 'desc' },
-      include: { members: true }
-    })
-    
+    const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+    const roleNameLower = (user.role?.name || '').toLowerCase();
+    const isAdmin = Boolean(user.role_id === 1 || roleNameLower.includes('admin'));
+
+    // For non-admin users, first determine which projects they manage or belong to
+    let managedProjectIds: number[] = [];
+    if (!isAdmin) {
+      const managedProjects = await prisma.project_list.findMany({
+        where: { manager_id: uid },
+        select: { id: true },
+      });
+      managedProjectIds = managedProjects.map((p) => p.id);
+    }
+
     const tasks = await prisma.task_list.findMany({
+      where: isAdmin
+        ? undefined
+        : {
+            OR: [
+              { user_id: uid },
+              { created_by: uid },
+              { assignees: { some: { user_id: uid } } },
+              ...(managedProjectIds.length > 0 ? [{ project_id: { in: managedProjectIds } }] : []),
+            ],
+          },
       orderBy: { date_created: 'desc' },
       include: { assignees: true }
+    })
+
+    const taskProjectIds = Array.from(new Set(tasks.map((t) => t.project_id)));
+
+    const projects = await prisma.project_list.findMany({
+      where: isAdmin
+        ? undefined
+        : {
+            OR: [
+              { manager_id: uid },
+              { members: { some: { user_id: uid } } },
+              ...(taskProjectIds.length > 0 ? [{ id: { in: taskProjectIds } }] : []),
+            ],
+          },
+      orderBy: { date_created: 'desc' },
+      include: { members: true }
     })
     
     const users = await prisma.user.findMany({

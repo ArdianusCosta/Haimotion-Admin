@@ -1,6 +1,7 @@
 'use client'
 
-import React, { createContext, useContext, useState, useMemo, useRef } from 'react'
+import React, { createContext, useContext, useState, useMemo, useRef, useEffect } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getTasksData, createTask, updateTask, deleteTask } from '@/app/actions/tasks'
 import { toast } from 'sonner'
@@ -102,6 +103,45 @@ export function TasksProvider({ children, mode = 'all' }: { children: React.Reac
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   const [selectedProject, setSelectedProject] = useState<Project | null>(null)
   const [taskToDelete, setTaskToDelete] = useState<number | null>(null)
+  const searchParams = useSearchParams()
+  const deepLinkAppliedRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (loading || allTasks.length === 0) return
+    const qTaskId = searchParams.get('taskId')
+    const qProjectId = searchParams.get('projectId')
+    const qSearch = searchParams.get('search')
+    const key = `${qTaskId || ''}|${qProjectId || ''}|${qSearch || ''}`
+    if (!qTaskId && !qProjectId && !qSearch) return
+    if (deepLinkAppliedRef.current === key) return
+    deepLinkAppliedRef.current = key
+
+    if (qTaskId) {
+      const target = allTasks.find((t) => t.dbId === Number(qTaskId))
+      if (target) {
+        setSelectedProjectId(target.projectId)
+        setSelectedTask(target)
+        setTaskDetailsOpen(true)
+        return
+      }
+    }
+
+    if (qProjectId) {
+      setSelectedProjectId(Number(qProjectId))
+    }
+
+    if (qSearch) {
+      setSearchQuery(qSearch)
+      const qLower = qSearch.toLowerCase()
+      const exactMatch = allTasks.find((t) => t.title.toLowerCase() === qLower) ||
+        allTasks.find((t) => t.title.toLowerCase().includes(qLower))
+      if (exactMatch) {
+        setSelectedProjectId(exactMatch.projectId)
+        setSelectedTask(exactMatch)
+        setTaskDetailsOpen(true)
+      }
+    }
+  }, [loading, allTasks, searchParams])
 
   const todayStr = new Date().toISOString().split('T')[0]
   

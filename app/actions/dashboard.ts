@@ -766,14 +766,19 @@ export async function getDashboardData(dateRangeStr: string, projectFilter?: str
       const typeLower = (act.type || '').toLowerCase();
       const descLower = (act.description || '').toLowerCase();
 
-      if (act.projectId) {
+      if (act.taskId) {
+        targetUrl = `/tasks?taskId=${act.taskId}${act.projectId ? `&projectId=${act.projectId}` : ''}`;
+      } else if (act.projectId) {
         targetUrl = `/project/${act.projectId}`;
       } else if (typeLower.includes('role') || descLower.includes('role') || descLower.includes('permission')) {
         targetUrl = '/roles-permissions';
       } else if (typeLower.includes('user') || descLower.includes('user ') || descLower.includes('pengguna')) {
         targetUrl = '/user-management';
-      } else if (act.taskId || typeLower.includes('task') || descLower.includes('task') || descLower.includes('tugas')) {
-        targetUrl = '/tasks';
+      } else if (typeLower.includes('task') || descLower.includes('task') || descLower.includes('tugas')) {
+        const taskTitleMatch = act.description?.match(/(?:Created|Updated|Deleted)\s+task:\s*(.+)$/i);
+        targetUrl = taskTitleMatch?.[1]
+          ? `/tasks?search=${encodeURIComponent(taskTitleMatch[1].trim())}`
+          : '/tasks';
       } else if (typeLower.includes('kanban')) {
         targetUrl = '/kanban';
       } else if (typeLower.includes('project') || descLower.includes('project') || descLower.includes('proyek')) {

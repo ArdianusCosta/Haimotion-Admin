@@ -88,7 +88,6 @@ const workMenu: MenuItem[] = [
 ]
 const apps: MenuItem[] = [
   { label: 'Meetings', icon: Video },
-  { label: 'Slip Gaji', icon: Receipt },
 ]
 
 const financeMenu = [

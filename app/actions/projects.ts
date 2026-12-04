@@ -8,7 +8,35 @@ export async function getProjects() {
   try {
     const user = await requireAuth();
     requirePermission(user, "projects.view");
+    const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+    const roleNameLower = (user.role?.name || '').toLowerCase();
+    const isAdmin = Boolean(user.role_id === 1 || roleNameLower.includes('admin'));
+
+    let projectWhere: any = undefined;
+    if (!isAdmin) {
+      const assignedTaskProjects = await prisma.task_list.findMany({
+        where: {
+          OR: [
+            { user_id: uid },
+            { assignees: { some: { user_id: uid } } },
+          ],
+        },
+        select: { project_id: true },
+        distinct: ['project_id'],
+      });
+      const assignedProjectIds = assignedTaskProjects.map((t) => t.project_id);
+
+      projectWhere = {
+        OR: [
+          { manager_id: uid },
+          { members: { some: { user_id: uid } } },
+          ...(assignedProjectIds.length > 0 ? [{ id: { in: assignedProjectIds } }] : []),
+        ],
+      };
+    }
+
     const projects = await prisma.project_list.findMany({
+      where: projectWhere,
       orderBy: { date_created: 'desc' },
       include: {
         members: {
