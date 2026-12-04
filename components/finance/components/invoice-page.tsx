@@ -63,7 +63,7 @@ const today = () => new Date().toISOString().slice(0, 10)
 const plusDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
 const formatDate = (value?: string | Date | null) =>
   value ? new Date(value).toISOString().slice(0, 10) : '-'
-const formatRupiah = (value?: number | null) => `Rp ${Number(value || 0).toLocaleString('id-ID')}`
+import { formatRupiah } from '@/lib/currency'
 
 const emptyForm = (): InvoiceForm => ({
   id: null,

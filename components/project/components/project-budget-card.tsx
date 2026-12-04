@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner'
 import { Plus, Wallet, TrendingUp } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
+import { formatRupiah } from '@/lib/currency'
 
 export function ProjectBudgetCard({ projectId }: { projectId: number }) {
   const queryClient = useQueryClient()
@@ -96,13 +97,13 @@ export function ProjectBudgetCard({ projectId }: { projectId: number }) {
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Total Budget</span>
                 <span className="font-semibold text-foreground">
-                  {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(totalBudget)}
+                  {formatRupiah(totalBudget)}
                 </span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Total Spent</span>
                 <span className="font-semibold text-emerald-500">
-                  {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(totalSpent)}
+                  {formatRupiah(totalSpent)}
                 </span>
               </div>
               
@@ -122,8 +123,8 @@ export function ProjectBudgetCard({ projectId }: { projectId: number }) {
                     {b.category && <p className="text-[10px] uppercase tracking-wider text-muted-foreground mt-0.5">{b.category.name}</p>}
                   </div>
                   <div className="text-right">
-                    <p className="font-semibold">{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(b.amount)}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(b.spent)} spent</p>
+                    <p className="font-semibold">{formatRupiah(b.amount)}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{formatRupiah(b.spent)} spent</p>
                   </div>
                 </div>
               ))}

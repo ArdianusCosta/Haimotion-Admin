@@ -1,6 +1,9 @@
-export function formatCurrency(amount: number) {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD'
-  }).format(amount)
-}
+export {
+  formatCurrency,
+  formatRupiah,
+  parseRupiah,
+  formatRupiahInput,
+  toNumericAmount,
+  DEFAULT_CURRENCY,
+  DEFAULT_LOCALE,
+} from '@/lib/currency'

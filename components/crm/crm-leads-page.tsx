@@ -16,6 +16,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Plus, Search, MoreHorizontal, Trash, Mail, Phone, Target, GitPullRequest, UserCheck, Sparkles, Filter, Edit, Eye, MessageSquare, Building, FileText, Send, X, DollarSign, ExternalLink, User } from 'lucide-react'
+import { formatRupiah } from '@/lib/currency'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
@@ -381,7 +382,7 @@ export function CrmLeadsPage() {
                   <TableCell>
                     <span className="text-sm font-semibold text-emerald-600">
                       {lead.estimated_value
-                        ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(lead.estimated_value)
+                        ? formatRupiah(lead.estimated_value)
                         : <span className="text-muted-foreground font-normal">—</span>}
                     </span>
                   </TableCell>

@@ -15,6 +15,7 @@ import {
 } from '@/app/actions/crm'
 import { Button } from '@/components/ui/button'
 import { Plus, MoreHorizontal, DollarSign, TrendingUp, Layers, Edit, Trash, Eye, Calendar, User, Briefcase, Target } from 'lucide-react'
+import { formatRupiah } from '@/lib/currency'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
@@ -294,7 +295,7 @@ export function CrmPipelinePage() {
           <div className="hidden md:flex items-center gap-2 bg-emerald-500/10 text-emerald-600 rounded-xl px-4 py-2 border border-emerald-500/20">
             <TrendingUp className="h-4 w-4" />
             <span className="text-sm font-semibold">
-              {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(totalDealsValue)}
+              {formatRupiah(totalDealsValue)}
             </span>
             <span className="text-xs opacity-70">pipeline value</span>
           </div>
@@ -340,7 +341,7 @@ export function CrmPipelinePage() {
                   <div className="flex items-center gap-1.5">
                     <DollarSign className="h-3 w-3 text-muted-foreground" />
                     <span className="text-xs text-muted-foreground font-medium">
-                      {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(stageTotal)}
+                      {formatRupiah(stageTotal)}
                     </span>
                   </div>
                 </div>
@@ -407,7 +408,7 @@ export function CrmPipelinePage() {
                         <div className="flex items-center justify-between pt-2.5 border-t border-border/50">
                           <span className={`text-sm font-bold ${STAGE_BADGE_COLORS[colorIdx]?.split(' ')[0]}`}>
                             {deal.value
-                              ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(deal.value)
+                              ? formatRupiah(deal.value)
                               : '—'}
                           </span>
                           {deal.assigned_user && (
@@ -629,7 +630,7 @@ export function CrmPipelinePage() {
                 <span className="text-muted-foreground">Deal Value:</span>
                 <span className="font-bold text-sm text-emerald-600">
                   {selectedDealForView.value
-                    ? new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(selectedDealForView.value)
+                    ? formatRupiah(selectedDealForView.value)
                     : '—'}
                 </span>
               </div>
