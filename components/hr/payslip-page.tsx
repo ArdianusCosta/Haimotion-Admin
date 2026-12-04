@@ -1,13 +1,11 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Printer, FileText, CheckCircle2, Clock, ExternalLink, Receipt, CalendarDays, Trash2, Loader2 } from 'lucide-react'
-import { getMyPayslips, deleteMyPayslip } from '@/app/actions/hr'
+import { useQuery } from '@tanstack/react-query'
+import { Printer, FileText, CheckCircle2, Clock, ExternalLink, Receipt, CalendarDays } from 'lucide-react'
+import { getMyPayslips } from '@/app/actions/hr'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { toast } from 'sonner'
 
 function cleanEmployeeName(firstname?: string | null, lastname?: string | null) {
   const raw = `${firstname || ''} ${lastname || ''}`.trim()
@@ -54,8 +52,6 @@ export function PayslipPage({ user }: { user?: any }) {
     return idParam ? Number(idParam) : undefined
   })
   const [periodFilter, setPeriodFilter] = useState<string>('ALL')
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false)
-  const queryClient = useQueryClient()
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -68,20 +64,6 @@ export function PayslipPage({ user }: { user?: any }) {
   const { data, isLoading } = useQuery({
     queryKey: ['my-payslips', selectedId],
     queryFn: () => getMyPayslips(selectedId),
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: (id: number) => deleteMyPayslip(id),
-    onSuccess: () => {
-      setConfirmDeleteOpen(false)
-      setSelectedId(undefined)
-      queryClient.invalidateQueries({ queryKey: ['my-payslips'] })
-      queryClient.invalidateQueries({ queryKey: ['hr-payrolls'] })
-      toast.success('Slip gaji berhasil dihapus.')
-    },
-    onError: (err: any) => {
-      toast.error(err?.message || 'Gagal menghapus slip gaji.')
-    },
   })
 
   const payslips: any[] = data?.payslips || []
@@ -173,16 +155,6 @@ export function PayslipPage({ user }: { user?: any }) {
           )}
           <Button
             size="sm"
-            variant="outline"
-            onClick={() => setConfirmDeleteOpen(true)}
-            disabled={deleteMutation.isPending}
-            className="gap-2 h-9 px-3.5 text-rose-500 border-rose-500/30 hover:bg-rose-500/10 hover:text-rose-400 cursor-pointer"
-          >
-            <Trash2 className="size-4" />
-            Hapus Slip
-          </Button>
-          <Button
-            size="sm"
             onClick={() => window.print()}
             className="gap-2 h-9 px-4 cursor-pointer"
           >
@@ -191,37 +163,6 @@ export function PayslipPage({ user }: { user?: any }) {
           </Button>
         </div>
       </div>
-
-      <Dialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Hapus Slip Gaji?</DialogTitle>
-            <DialogDescription>
-              Slip gaji periode <strong>{formatPeriodLabel(slip?.period)}</strong> (#{slip?.id}) akan dihapus secara permanen.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setConfirmDeleteOpen(false)}
-              disabled={deleteMutation.isPending}
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={deleteMutation.isPending || !slip?.id}
-              onClick={() => slip?.id && deleteMutation.mutate(slip.id)}
-              className="gap-2"
-            >
-              {deleteMutation.isPending && <Loader2 className="size-4 animate-spin" />}
-              Hapus Slip
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       <div className="grid grid-cols-1 lg:grid-cols-[290px_1fr] gap-6 items-start">
         {/* Left Sidebar: Monthly Payslip Tracker (hidden when printing) */}
