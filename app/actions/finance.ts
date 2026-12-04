@@ -1811,6 +1811,186 @@ export async function createFinanceBudget(data: { name: string; amount: number; 
   }
 }
 
+export async function deleteFinanceBudget(id: number) {
+  const user = await requireAuth()
+  requirePermission(user, 'finance.delete')
+  try {
+    await prisma.financeBudget.delete({ where: { id } })
+    await logActivity({
+      userId: Number(user.id),
+      activityType: 'delete',
+      description: `Deleted budget #${id}`,
+    })
+    return { success: true }
+  } catch (error: any) {
+    return { success: false, error: error.message }
+  }
+}
+
+// -----------------------------------------------------------------------------
+// MANUAL JOURNALS (Jurnal Umum & Penyesuaian)
+// -----------------------------------------------------------------------------
+export async function getManualJournals() {
+  const user = await requireAuth()
+  requirePermission(user, 'finance.view')
+  try {
+    const journals = await prisma.journalEntry.findMany({
+      orderBy: [{ entry_date: 'desc' }, { id: 'desc' }],
+      take: 200,
+      include: {
+        lines: {
+          include: {
+            account: { select: { id: true, account_code: true, account_name: true, classification: true } },
+            project: { select: { id: true, name: true } },
+          },
+          orderBy: { id: 'asc' },
+        },
+      },
+    })
+
+    const serialized = journals.map((j) => ({
+      ...j,
+      entry_date: j.entry_date.toISOString(),
+      posted_at: j.posted_at.toISOString(),
+      created_at: j.created_at.toISOString(),
+      updated_at: j.updated_at.toISOString(),
+      exchange_rate: Number(j.exchange_rate),
+      total_debit: Number(j.total_debit),
+      total_credit: Number(j.total_credit),
+      lines: j.lines.map((l) => ({
+        ...l,
+        debit: Number(l.debit),
+        credit: Number(l.credit),
+      })),
+    }))
+
+    return { success: true, data: serialized }
+  } catch (error: any) {
+    return { success: false, error: error.message }
+  }
+}
+
+export async function createManualJournal(data: {
+  entry_date: string
+  reference_no?: string
+  description: string
+  lines: Array<{ coa_id: number; project_id?: number | null; debit: number; credit: number; line_memo?: string }>
+}) {
+  const user = await requireAuth()
+  requirePermission(user, 'finance.create')
+  const uid = Number(user.id)
+
+  try {
+    const cleanLines = (data.lines || [])
+      .map((l) => ({
+        coa_id: Number(l.coa_id),
+        project_id: l.project_id ? Number(l.project_id) : null,
+        debit: round2(Number(l.debit || 0)),
+        credit: round2(Number(l.credit || 0)),
+        line_memo: l.line_memo?.trim() || null,
+      }))
+      .filter((l) => l.coa_id > 0 && (l.debit > 0 || l.credit > 0))
+
+    if (cleanLines.length < 2) {
+      return { success: false, error: 'Jurnal minimal harus memiliki 2 baris akun (Debit & Kredit).' }
+    }
+
+    const totalDebit = round2(cleanLines.reduce((s, l) => s + l.debit, 0))
+    const totalCredit = round2(cleanLines.reduce((s, l) => s + l.credit, 0))
+
+    if (totalDebit <= 0 || Math.abs(totalDebit - totalCredit) > EPSILON) {
+      return { success: false, error: `Total Debit (${totalDebit}) harus sama dengan Total Kredit (${totalCredit}) dan lebih dari 0.` }
+    }
+
+    const entryDate = new Date(data.entry_date)
+    if (Number.isNaN(entryDate.getTime())) {
+      return { success: false, error: 'Tanggal jurnal tidak valid.' }
+    }
+
+    const dateStamp = entryDate.toISOString().slice(0, 10).replace(/-/g, '')
+    const randSuffix = Math.random().toString(36).slice(2, 6).toUpperCase()
+    const entryNumber = `JRN-${dateStamp}-${randSuffix}`
+    const idempotencyKey = `manual-${Date.now()}-${randSuffix}`
+
+    const created = await prisma.journalEntry.create({
+      data: {
+        entry_number: entryNumber,
+        entry_date: entryDate,
+        source_type: 'MANUAL_JOURNAL',
+        posting_type: 'ORIGINAL',
+        idempotency_key: idempotencyKey,
+        reference_no: data.reference_no?.trim() || null,
+        description: data.description.trim(),
+        currency: 'IDR',
+        exchange_rate: 1,
+        total_debit: totalDebit,
+        total_credit: totalCredit,
+        status: 'POSTED',
+        created_by: uid,
+        lines: {
+          create: cleanLines,
+        },
+      },
+      include: {
+        lines: {
+          include: {
+            account: { select: { id: true, account_code: true, account_name: true, classification: true } },
+            project: { select: { id: true, name: true } },
+          },
+        },
+      },
+    })
+
+    await logActivity({
+      userId: uid,
+      activityType: 'create',
+      description: `Created manual journal ${entryNumber}: ${data.description}`,
+    })
+
+    return {
+      success: true,
+      data: {
+        ...created,
+        entry_date: created.entry_date.toISOString(),
+        posted_at: created.posted_at.toISOString(),
+        created_at: created.created_at.toISOString(),
+        updated_at: created.updated_at.toISOString(),
+        exchange_rate: Number(created.exchange_rate),
+        total_debit: Number(created.total_debit),
+        total_credit: Number(created.total_credit),
+        lines: created.lines.map((l) => ({
+          ...l,
+          debit: Number(l.debit),
+          credit: Number(l.credit),
+        })),
+      },
+    }
+  } catch (error: any) {
+    return { success: false, error: error.message }
+  }
+}
+
+export async function deleteManualJournal(id: number) {
+  const user = await requireAuth()
+  requirePermission(user, 'finance.delete')
+  try {
+    const existing = await prisma.journalEntry.findUnique({ where: { id } })
+    if (!existing) return { success: false, error: 'Jurnal tidak ditemukan.' }
+    if (existing.source_type !== 'MANUAL_JOURNAL') {
+      return { success: false, error: 'Hanya jurnal manual yang dapat dihapus dari menu ini.' }
+    }
+    await prisma.journalEntry.delete({ where: { id } })
+    await logActivity({
+      userId: Number(user.id),
+      activityType: 'delete',
+      description: `Deleted manual journal ${existing.entry_number}`,
+    })
+    return { success: true }
+  } catch (error: any) {
+    return { success: false, error: error.message }
+  }
+}
+
 // -----------------------------------------------------------------------------
 // REPORTS
 // -----------------------------------------------------------------------------
@@ -2191,9 +2371,9 @@ export async function getFinanceReport(params: {
     }
   }
 
-  // outstanding
+  // outstanding (Piutang Sales & Utang Purchase)
   const invoices = await prisma.financeInvoice.findMany({
-    where: { type: 'SALES', status: { notIn: ['Paid', 'Cancelled'] } },
+    where: { status: { notIn: ['Paid', 'Cancelled'] } },
     orderBy: { due_date: 'asc' },
     include: { payments: { select: { amount: true } } }
   })
@@ -2202,8 +2382,9 @@ export async function getFinanceReport(params: {
     .map(inv => {
       const paid = (inv.payments || []).reduce((s, p) => s + p.amount, 0)
       return {
+        tipe: inv.type === 'PURCHASE' ? 'Utang (Pembelian)' : 'Piutang (Penjualan)',
         referensi: inv.reference,
-        pelanggan: inv.customer_name,
+        pelanggan_pemasok: inv.customer_name,
         tanggal: inv.date.toISOString().slice(0, 10),
         jatuh_tempo: inv.due_date.toISOString().slice(0, 10),
         total: round2(inv.amount),
@@ -2214,14 +2395,18 @@ export async function getFinanceReport(params: {
     })
     .filter(row => row.sisa > 0)
 
+  const totalPiutang = round2(rows.filter(r => r.tipe.startsWith('Piutang')).reduce((s, r) => s + r.sisa, 0))
+  const totalUtang = round2(rows.filter(r => r.tipe.startsWith('Utang')).reduce((s, r) => s + r.sisa, 0))
+
   return {
     ...empty,
     summary: [
       { label: 'Jumlah faktur belum lunas', value: rows.length },
-      { label: 'Total sisa tagihan', value: round2(rows.reduce((s, r) => s + r.sisa, 0)) },
+      { label: 'Total Piutang (Sales)', value: totalPiutang },
+      { label: 'Total Utang (Purchase)', value: totalUtang },
       { label: 'Sudah jatuh tempo', value: rows.filter(r => r.status === 'Overdue').length }
     ],
-    columns: ['Referensi', 'Pelanggan', 'Tanggal', 'Jatuh Tempo', 'Total', 'Dibayar', 'Sisa', 'Status'],
+    columns: ['Tipe', 'Referensi', 'Pelanggan / Pemasok', 'Tanggal', 'Jatuh Tempo', 'Total', 'Dibayar', 'Sisa', 'Status'],
     rows
   }
 }

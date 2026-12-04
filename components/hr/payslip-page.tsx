@@ -182,19 +182,18 @@ export function PayslipPage({ user }: { user?: any }) {
                   key={p.id}
                   type="button"
                   onClick={() => setSelectedId(p.id)}
-                  className={`w-full text-left rounded-lg border p-3 transition-all cursor-pointer ${
-                    active
+                  className={`w-full text-left rounded-lg border p-3 transition-all cursor-pointer ${active
                       ? 'border-primary bg-primary/10 shadow-xs'
                       : 'border-border/60 bg-background/50 hover:bg-muted/60'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-foreground">
                       {formatPeriodLabel(p.period)}
                     </span>
-                    <span className="text-[10px] font-mono text-muted-foreground">
+                    {/* <span className="text-[10px] font-mono text-muted-foreground">
                       #{p.id}
-                    </span>
+                    </span> */}
                   </div>
                   <div className="text-sm font-extrabold text-emerald-500 mt-1 tabular-nums">
                     Rp {formatRupiahNumber(p.net_pay)}

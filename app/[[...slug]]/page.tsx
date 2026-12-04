@@ -97,6 +97,12 @@ export default async function Page({ params }: { params: Promise<{ slug?: string
         'buku-besar': 'Laporan',
         'ledger': 'Laporan',
 
+        // Anggaran & Jurnal Umum
+        'anggaran': 'Anggaran',
+        'budget': 'Anggaran',
+        'jurnal': 'Jurnal Umum',
+        'journal': 'Jurnal Umum',
+
         // Karyawan finance lama diarahkan ke modul HR
         'employees': 'Employees',
         'karyawan': 'Employees'

@@ -22,6 +22,8 @@ import { MeetingsPage } from '@/components/meetings-page'
 import { MainDashboard } from '@/components/dashboard/main-dashboard'
 import { FinanceOverviewPage } from '@/components/finance/finance-overview/finance-overview-page'
 import { AkunPerkiraanPage } from '@/components/finance/akun-perkiraan/akun-perkiraan-page'
+import { AnggaranPage } from '@/components/finance/anggaran/anggaran-page'
+import { JurnalPage } from '@/components/finance/jurnal/jurnal-page'
 
 import { FakturPenjualanPage } from '@/components/finance/penjualan/faktur-penjualan-page'
 import { PelangganPage } from '@/components/finance/penjualan/pelanggan-page'
@@ -107,6 +109,10 @@ const financeMenu = [
     ]
   },
   { label: 'Kas & Bank', icon: Wallet },
+  { label: 'Barang & Jasa', icon: Package },
+  { label: 'Akun Perkiraan', icon: List },
+  { label: 'Jurnal Umum', icon: BookOpen },
+  { label: 'Anggaran', icon: Target },
   { label: 'Laporan', icon: BarChart3 },
 ]
 const hrMenu = [
@@ -161,6 +167,8 @@ const sectionPermissionMap: Record<string, string> = {
   'Pengeluaran': 'finance.view',
   'Pengeluaran Operasional': 'finance.view',
   'Barang & Jasa': 'finance.view',
+  'Anggaran': 'finance.view',
+  'Jurnal Umum': 'finance.view',
   'Laporan': 'finance.view',
   // HR
   'HR Overview': 'hr.view',
@@ -430,7 +438,11 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
       'Operational Expenses': 'finance/expenses',
       'Expenses': 'finance/expenses',
       'Laporan': 'finance/reports',
-      'Reports': 'finance/reports'
+      'Reports': 'finance/reports',
+      'Anggaran': 'finance/anggaran',
+      'Budget': 'finance/anggaran',
+      'Jurnal Umum': 'finance/jurnal',
+      'Journal': 'finance/jurnal'
     }
 
     // Custom routing for HR module
@@ -593,6 +605,21 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
     }
     try { updatePreference.mutate({ [key]: value }) } catch (_) {}
   }
+
+  useEffect(() => {
+    const onExternalPrefUpdate = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail || {}
+      if (detail.theme_mode) setThemeMode(detail.theme_mode)
+      if (detail.theme_color) setActiveColor(detail.theme_color)
+      if (detail.theme_radius) setActiveRadius(detail.theme_radius)
+      if (detail.sidebar_style) setSidebarStyle(detail.sidebar_style)
+      if (detail.header_style) setHeaderStyle(detail.header_style)
+      if (detail.content_width) setContentWidth(detail.content_width)
+      if (detail.font_family) setActiveFont(detail.font_family)
+    }
+    window.addEventListener('user-preferences-updated', onExternalPrefUpdate)
+    return () => window.removeEventListener('user-preferences-updated', onExternalPrefUpdate)
+  }, [])
 
   // -------------------------
 
@@ -977,6 +1004,10 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
               case 'Expenses': return clientCanAccess(user, 'Beranda') ? <ExpensesPage /> : <AccessDenied section="Expenses" />
               case 'Laporan': return clientCanAccess(user, 'Beranda') ? <ReportsPage /> : <AccessDenied section="Laporan" />
               case 'Reports': return clientCanAccess(user, 'Beranda') ? <ReportsPage /> : <AccessDenied section="Reports" />
+              case 'Anggaran': return clientCanAccess(user, 'Beranda') ? <AnggaranPage /> : <AccessDenied section="Anggaran" />
+              case 'Budget': return clientCanAccess(user, 'Beranda') ? <AnggaranPage /> : <AccessDenied section="Budget" />
+              case 'Jurnal Umum': return clientCanAccess(user, 'Beranda') ? <JurnalPage /> : <AccessDenied section="Jurnal Umum" />
+              case 'Journal': return clientCanAccess(user, 'Beranda') ? <JurnalPage /> : <AccessDenied section="Journal" />
               case 'HR Overview': return clientCanAccess(user, 'HR Overview') ? <HROverviewPage /> : <AccessDenied section="HR Overview" />
               case 'Employees': return clientCanAccess(user, 'HR Overview') ? <EmployeesPage /> : <AccessDenied section="Employees" />
               case 'Attendance & Leave': return clientCanAccess(user, 'HR Overview') ? <AttendancePage /> : <AccessDenied section="Attendance & Leave" />
