@@ -709,12 +709,17 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
       )}
         <aside className={asideClasses}>
           <SidebarAmbientRibbons />
-          <div className={`relative z-10 flex items-center justify-center px-2 overflow-hidden ${sidebarStyle === 'floating' ? 'h-16' : 'h-20'}`}>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            title="Refresh halaman"
+            className={`relative z-10 flex w-full items-center justify-center px-2 overflow-hidden cursor-pointer hover:opacity-90 transition-opacity ${sidebarStyle === 'floating' ? 'h-16' : 'h-20'}`}
+          >
             {effectiveCollapsed
               ? <img src={workspaceLogo === '/haisys-logo.png' ? '/haisys-favicon.png' : workspaceLogo} alt="Logo" className="h-9 w-9 object-contain rounded-lg" />
               : <img src={workspaceLogo} alt="Workspace Logo" className="w-48 h-auto object-contain" />
             }
-          </div>
+          </button>
           <div className="hm-gradient-divider relative z-10" />
           <div ref={sidebarRef} onScroll={handleSidebarScroll} className="relative z-10 flex flex-1 flex-col gap-7 px-3 py-6 overflow-y-auto">
             <div className="flex flex-col gap-1"><p className={`px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground ${effectiveCollapsed ? 'sr-only' : ''}`}>{t('Workspace')}</p>
