@@ -6,7 +6,7 @@ import {
   getManualJournals,
   createManualJournal,
   deleteManualJournal,
-  getChartOfAccounts,
+  getAccountingChartOfAccounts,
 } from '@/app/actions/finance'
 import { formatRupiah } from '@/lib/currency'
 import { Button } from '@/components/ui/button'
@@ -41,12 +41,13 @@ export function JurnalPage() {
     queryFn: () => getManualJournals(),
   })
 
-  const { data: coaList = [] } = useQuery({
-    queryKey: ['finance-coa-list'],
-    queryFn: () => getChartOfAccounts(),
+  const { data: coaRes } = useQuery({
+    queryKey: ['finance-coa-accounting-list'],
+    queryFn: () => getAccountingChartOfAccounts(),
   })
 
-  const journals: any[] = journalsRes?.data || []
+  const journals: any[] = Array.isArray(journalsRes?.data) ? journalsRes.data : []
+  const coaList: any[] = Array.isArray(coaRes?.data) ? coaRes.data : []
 
   const { totalDebit, totalCredit, isBalanced } = useMemo(() => {
     const d = lines.reduce((s, l) => s + Number(l.debit || 0), 0)
@@ -289,7 +290,7 @@ export function JurnalPage() {
                       required
                     >
                       <option value="">-- Pilih Akun COA --</option>
-                      {(coaList as any[]).map((c) => (
+                      {coaList.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.account_code} - {c.account_name}
                         </option>

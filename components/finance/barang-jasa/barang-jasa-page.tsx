@@ -117,8 +117,8 @@ export function BarangJasaPage() {
               <span>{t('Add')}</span>
             </DialogTrigger>
             
-            <DialogContent className="!w-[92vw] !max-w-[560px] p-0 overflow-hidden border border-border bg-card shadow-2xl rounded-2xl">
-              <div className="bg-primary px-6 py-4">
+            <DialogContent className="!w-[92vw] !max-w-[560px] max-h-[90vh] flex flex-col p-0 overflow-hidden border border-border bg-card shadow-2xl rounded-2xl">
+              <div className="bg-primary px-6 py-4 shrink-0">
                 <DialogTitle className="text-lg font-bold text-white flex items-center gap-2">
                   <Package className="w-5 h-5" />
                   {editingId ? 'Edit Barang / Jasa' : 'Tambah Barang / Jasa Baru'}
@@ -128,7 +128,7 @@ export function BarangJasaPage() {
                 </p>
               </div>
               
-              <div className="p-6 space-y-4">
+              <div className="p-6 space-y-4 overflow-y-auto flex-1">
                 <div className="space-y-1.5 w-full">
                   <Label className="text-sm font-semibold">{t('Name')} <span className="text-red-500">*</span></Label>
                   <Input 

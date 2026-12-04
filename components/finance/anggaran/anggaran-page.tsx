@@ -38,7 +38,7 @@ export function AnggaranPage() {
     queryFn: () => getFinanceBudgets(),
   })
 
-  const { data: categories = [] } = useQuery({
+  const { data: categoriesRes } = useQuery({
     queryKey: ['finance-categories'],
     queryFn: () => getFinanceCategories(),
   })
@@ -48,8 +48,9 @@ export function AnggaranPage() {
     queryFn: () => getProjects(),
   })
 
-  const budgets: any[] = budgetsRes?.data || []
-  const projects: any[] = projectsRes?.data || []
+  const budgets: any[] = Array.isArray(budgetsRes?.data) ? budgetsRes.data : []
+  const categories: any[] = Array.isArray(categoriesRes?.data) ? categoriesRes.data : []
+  const projects: any[] = Array.isArray(projectsRes?.data) ? projectsRes.data : []
 
   const totals = useMemo(() => {
     const totalBudget = budgets.reduce((s, b) => s + Number(b.amount || 0), 0)
@@ -257,7 +258,7 @@ export function AnggaranPage() {
                   onChange={(e) => setCategoryId(e.target.value)}
                 >
                   <option value="">-- Semua --</option>
-                  {(categories as any[]).map((c) => (
+                  {categories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>

@@ -24,6 +24,7 @@ import { FinanceOverviewPage } from '@/components/finance/finance-overview/finan
 import { AkunPerkiraanPage } from '@/components/finance/akun-perkiraan/akun-perkiraan-page'
 import { AnggaranPage } from '@/components/finance/anggaran/anggaran-page'
 import { JurnalPage } from '@/components/finance/jurnal/jurnal-page'
+import { FinanceWorkflowPage } from '@/components/finance/workflow/finance-workflow-page'
 
 import { FakturPenjualanPage } from '@/components/finance/penjualan/faktur-penjualan-page'
 import { PelangganPage } from '@/components/finance/penjualan/pelanggan-page'
@@ -114,6 +115,7 @@ const financeMenu = [
   { label: 'Jurnal Umum', icon: BookOpen },
   { label: 'Anggaran', icon: Target },
   { label: 'Laporan', icon: BarChart3 },
+  { label: 'Alur Kerja', icon: GitPullRequest },
 ]
 const hrMenu = [
   { label: 'HR Overview', icon: LayoutDashboard },
@@ -170,6 +172,7 @@ const sectionPermissionMap: Record<string, string> = {
   'Anggaran': 'finance.view',
   'Jurnal Umum': 'finance.view',
   'Laporan': 'finance.view',
+  'Alur Kerja': 'finance.view',
   // HR
   'HR Overview': 'hr.view',
   'Employees': 'hr.view',
@@ -442,7 +445,8 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
       'Anggaran': 'finance/anggaran',
       'Budget': 'finance/anggaran',
       'Jurnal Umum': 'finance/jurnal',
-      'Journal': 'finance/jurnal'
+      'Journal': 'finance/jurnal',
+      'Alur Kerja': 'finance/workflow'
     }
 
     // Custom routing for HR module
@@ -1008,6 +1012,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
               case 'Budget': return clientCanAccess(user, 'Beranda') ? <AnggaranPage /> : <AccessDenied section="Budget" />
               case 'Jurnal Umum': return clientCanAccess(user, 'Beranda') ? <JurnalPage /> : <AccessDenied section="Jurnal Umum" />
               case 'Journal': return clientCanAccess(user, 'Beranda') ? <JurnalPage /> : <AccessDenied section="Journal" />
+              case 'Alur Kerja': return clientCanAccess(user, 'Beranda') ? <FinanceWorkflowPage /> : <AccessDenied section="Alur Kerja" />
               case 'HR Overview': return clientCanAccess(user, 'HR Overview') ? <HROverviewPage /> : <AccessDenied section="HR Overview" />
               case 'Employees': return clientCanAccess(user, 'HR Overview') ? <EmployeesPage /> : <AccessDenied section="Employees" />
               case 'Attendance & Leave': return clientCanAccess(user, 'HR Overview') ? <AttendancePage /> : <AccessDenied section="Attendance & Leave" />

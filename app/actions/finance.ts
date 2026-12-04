@@ -1830,6 +1830,20 @@ export async function deleteFinanceBudget(id: number) {
 // -----------------------------------------------------------------------------
 // MANUAL JOURNALS (Jurnal Umum & Penyesuaian)
 // -----------------------------------------------------------------------------
+export async function getAccountingChartOfAccounts() {
+  const user = await requireAuth()
+  requirePermission(user, 'finance.view')
+  try {
+    const accounts = await prisma.chartOfAccount.findMany({
+      where: { is_active: true },
+      orderBy: { account_code: 'asc' },
+    })
+    return { success: true, data: accounts }
+  } catch (error: any) {
+    return { success: false, error: error.message }
+  }
+}
+
 export async function getManualJournals() {
   const user = await requireAuth()
   requirePermission(user, 'finance.view')
