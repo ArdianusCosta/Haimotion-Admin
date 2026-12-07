@@ -15,8 +15,98 @@ import {
 } from '@/app/actions/crm'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Plus, Search, MoreHorizontal, Trash, Mail, Phone, Target, GitPullRequest, UserCheck, Sparkles, Filter, Edit, Eye, MessageSquare, Building, FileText, Send, X, DollarSign, ExternalLink, User } from 'lucide-react'
+import { Plus, Search, MoreHorizontal, Trash, Mail, Phone, Target, GitPullRequest, UserCheck, Sparkles, Filter, Edit, Eye, MessageSquare, Building, FileText, Send, X, DollarSign, ExternalLink, User, Check } from 'lucide-react'
 import { formatRupiah } from '@/lib/currency'
+
+function getLeadAssignedUsers(lead: any): any[] {
+  const fromPivot = (lead?.assignees || []).map((a: any) => a.user).filter(Boolean)
+  if (fromPivot.length > 0) return fromPivot
+  return lead?.assigned_user ? [lead.assigned_user] : []
+}
+
+function LeadAssigneePicker({
+  users,
+  selectedIds,
+  onChange,
+}: {
+  users: any[]
+  selectedIds: string[]
+  onChange: (ids: string[]) => void
+}) {
+  const [query, setQuery] = useState('')
+  const filtered = (users || []).filter((u: any) => {
+    if (!query.trim()) return true
+    const text = `${u.firstname || ''} ${u.lastname || ''} ${u.email || ''}`.toLowerCase()
+    return text.includes(query.toLowerCase())
+  })
+  const selectedUsers = (users || []).filter((u: any) => selectedIds.includes(String(u.id)))
+
+  const toggle = (id: string) => {
+    onChange(
+      selectedIds.includes(id)
+        ? selectedIds.filter((x) => x !== id)
+        : [...selectedIds, id]
+    )
+  }
+
+  return (
+    <div className="space-y-2">
+      {selectedUsers.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {selectedUsers.map((u: any) => (
+            <Badge key={u.id} variant="secondary" className="gap-1 pr-1 py-0.5 text-xs">
+              <span>{u.firstname} {u.lastname}</span>
+              <button
+                type="button"
+                onClick={() => toggle(String(u.id))}
+                className="rounded-full hover:bg-muted p-0.5"
+              >
+                <X className="size-3" />
+              </button>
+            </Badge>
+          ))}
+        </div>
+      )}
+      <Input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Cari anggota tim..."
+        className="h-8 text-xs"
+      />
+      <div className="max-h-36 overflow-y-auto rounded-lg border border-border divide-y divide-border/50 bg-background">
+        {filtered.length === 0 ? (
+          <div className="p-3 text-center text-xs text-muted-foreground">Tidak ada user ditemukan</div>
+        ) : (
+          filtered.map((u: any) => {
+            const idStr = String(u.id)
+            const isSelected = selectedIds.includes(idStr)
+            return (
+              <button
+                key={u.id}
+                type="button"
+                onClick={() => toggle(idStr)}
+                className={`w-full flex items-center justify-between px-3 py-2 text-left text-xs hover:bg-muted/50 transition-colors ${
+                  isSelected ? 'bg-primary/5' : ''
+                }`}
+              >
+                <span className="truncate">
+                  {u.firstname} {u.lastname} <span className="text-muted-foreground">({u.email})</span>
+                </span>
+                {isSelected ? (
+                  <span className="size-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+                    <Check className="size-2.5" />
+                  </span>
+                ) : (
+                  <span className="size-4 rounded-full border border-input shrink-0" />
+                )}
+              </button>
+            )
+          })
+        )}
+      </div>
+    </div>
+  )
+}
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
@@ -59,7 +149,7 @@ export function CrmLeadsPage() {
     status: 'New',
     pipeline_stage: 'New Lead',
     estimated_value: '',
-    assigned_user_id: ''
+    assigned_user_ids: [] as string[]
   })
 
   // Edit Dialog
@@ -77,7 +167,7 @@ export function CrmLeadsPage() {
     status: 'New',
     pipeline_stage: 'New Lead',
     estimated_value: '',
-    assigned_user_id: ''
+    assigned_user_ids: [] as string[]
   })
 
   // View Details Drawer
@@ -127,7 +217,7 @@ export function CrmLeadsPage() {
       if (res.success) {
         toast.success('Lead created successfully')
         setIsCreateOpen(false)
-        setFormData({ name: '', company: '', email: '', phone: '', whatsapp: '', source: 'Website', industry: '', status: 'New', pipeline_stage: 'New Lead', estimated_value: '', assigned_user_id: '' })
+        setFormData({ name: '', company: '', email: '', phone: '', whatsapp: '', source: 'Website', industry: '', status: 'New', pipeline_stage: 'New Lead', estimated_value: '', assigned_user_ids: [] })
         queryClient.invalidateQueries({ queryKey: ['crmLeads'] })
         queryClient.invalidateQueries({ queryKey: ['crmStats'] })
       } else {
@@ -229,6 +319,7 @@ export function CrmLeadsPage() {
 
   const handleOpenEdit = (lead: any) => {
     setLeadToEdit(lead)
+    const existingIds = getLeadAssignedUsers(lead).map((u: any) => String(u.id))
     setEditFormData({
       id: lead.id,
       name: lead.name || '',
@@ -241,7 +332,7 @@ export function CrmLeadsPage() {
       status: lead.status || 'New',
       pipeline_stage: lead.pipeline_stage || 'New Lead',
       estimated_value: lead.estimated_value ? String(lead.estimated_value) : '',
-      assigned_user_id: lead.assigned_user_id ? String(lead.assigned_user_id) : ''
+      assigned_user_ids: existingIds
     })
     setIsEditOpen(true)
   }
@@ -387,17 +478,39 @@ export function CrmLeadsPage() {
                     </span>
                   </TableCell>
                   <TableCell>
-                    {lead.assigned_user ? (
-                      <div className="flex items-center gap-2">
-                        <Avatar className="h-7 w-7 ring-2 ring-offset-1 ring-primary/20">
-                          <AvatarImage src={lead.assigned_user.avatar || undefined} />
-                          <AvatarFallback className="text-[10px] font-bold bg-primary/10">{lead.assigned_user.firstname?.[0]}</AvatarFallback>
-                        </Avatar>
-                        <span className="text-sm font-medium">{lead.assigned_user.firstname}</span>
-                      </div>
-                    ) : (
-                      <span className="text-xs text-muted-foreground italic">Unassigned</span>
-                    )}
+                    {(() => {
+                      const assignedList = getLeadAssignedUsers(lead)
+                      if (assignedList.length === 0) {
+                        return <span className="text-xs text-muted-foreground italic">Unassigned</span>
+                      }
+                      if (assignedList.length === 1) {
+                        const u = assignedList[0]
+                        return (
+                          <div className="flex items-center gap-2">
+                            <Avatar className="h-7 w-7 ring-2 ring-offset-1 ring-primary/20">
+                              <AvatarImage src={u.avatar || undefined} />
+                              <AvatarFallback className="text-[10px] font-bold bg-primary/10">{u.firstname?.[0]}</AvatarFallback>
+                            </Avatar>
+                            <span className="text-sm font-medium">{u.firstname} {u.lastname}</span>
+                          </div>
+                        )
+                      }
+                      return (
+                        <div className="flex items-center gap-2">
+                          <div className="flex -space-x-2">
+                            {assignedList.slice(0, 3).map((u: any) => (
+                              <Avatar key={u.id} className="h-7 w-7 ring-2 ring-background">
+                                <AvatarImage src={u.avatar || undefined} />
+                                <AvatarFallback className="text-[10px] font-bold bg-primary/10">{u.firstname?.[0]}</AvatarFallback>
+                              </Avatar>
+                            ))}
+                          </div>
+                          <span className="text-xs font-medium text-foreground">
+                            {assignedList[0].firstname} +{assignedList.length - 1}
+                          </span>
+                        </div>
+                      )
+                    })()}
                   </TableCell>
                   <TableCell className="pr-6">
                     <LeadActionMenu
@@ -467,16 +580,11 @@ export function CrmLeadsPage() {
               </div>
               <div className="space-y-1.5 col-span-2">
                 <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Assigned Sales / PIC</Label>
-                <Select value={formData.assigned_user_id || ''} onValueChange={v => setFormData({ ...formData, assigned_user_id: v || '' })}>
-                  <SelectTrigger><SelectValue placeholder="Select team member" /></SelectTrigger>
-                  <SelectContent>
-                    {users?.map((u: any) => (
-                      <SelectItem key={u.id} value={String(u.id)}>
-                        {u.firstname} {u.lastname} ({u.email})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <LeadAssigneePicker
+                  users={users || []}
+                  selectedIds={formData.assigned_user_ids}
+                  onChange={(ids) => setFormData({ ...formData, assigned_user_ids: ids })}
+                />
               </div>
             </div>
             <DialogFooter className="gap-2 pt-2">
@@ -539,16 +647,11 @@ export function CrmLeadsPage() {
               </div>
               <div className="space-y-1.5 col-span-2">
                 <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Assigned Sales / PIC</Label>
-                <Select value={editFormData.assigned_user_id || ''} onValueChange={v => setEditFormData({ ...editFormData, assigned_user_id: v || '' })}>
-                  <SelectTrigger><SelectValue placeholder="Select team member" /></SelectTrigger>
-                  <SelectContent>
-                    {users?.map((u: any) => (
-                      <SelectItem key={u.id} value={String(u.id)}>
-                        {u.firstname} {u.lastname} ({u.email})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <LeadAssigneePicker
+                  users={users || []}
+                  selectedIds={editFormData.assigned_user_ids}
+                  onChange={(ids) => setEditFormData({ ...editFormData, assigned_user_ids: ids })}
+                />
               </div>
             </div>
             <DialogFooter className="gap-2 pt-2">
@@ -697,28 +800,36 @@ export function CrmLeadsPage() {
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs py-1">
-                      <span className="text-muted-foreground flex items-center gap-2">
+                    <div className="flex items-start justify-between gap-3 text-xs py-1">
+                      <span className="text-muted-foreground flex items-center gap-2 shrink-0">
                         <div className="h-7 w-7 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center">
                           <User className="h-3.5 w-3.5" />
                         </div>
                         Assigned To
                       </span>
-                      {leadDetails.assigned_user ? (
-                        <div className="flex items-center gap-2 bg-muted/40 px-2.5 py-1 rounded-full border border-border/50">
-                          <Avatar className="h-5 w-5">
-                            <AvatarImage src={leadDetails.assigned_user.avatar || ''} />
-                            <AvatarFallback className="text-[10px] bg-primary/20 text-primary">
-                              {leadDetails.assigned_user.firstname[0]}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span className="font-medium text-foreground text-xs">
-                            {leadDetails.assigned_user.firstname} {leadDetails.assigned_user.lastname}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-muted-foreground italic">Unassigned</span>
-                      )}
+                      {(() => {
+                        const assignedList = getLeadAssignedUsers(leadDetails)
+                        if (assignedList.length === 0) {
+                          return <span className="text-muted-foreground italic">Unassigned</span>
+                        }
+                        return (
+                          <div className="flex flex-wrap justify-end gap-1.5">
+                            {assignedList.map((u: any) => (
+                              <div key={u.id} className="flex items-center gap-1.5 bg-muted/40 px-2.5 py-1 rounded-full border border-border/50">
+                                <Avatar className="h-5 w-5">
+                                  <AvatarImage src={u.avatar || ''} />
+                                  <AvatarFallback className="text-[10px] bg-primary/20 text-primary">
+                                    {u.firstname?.[0]}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <span className="font-medium text-foreground text-xs">
+                                  {u.firstname} {u.lastname}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )
+                      })()}
                     </div>
                   </CardContent>
                 </Card>

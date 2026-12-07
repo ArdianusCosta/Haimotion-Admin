@@ -288,6 +288,13 @@ export async function getCrmLeads() {
         assigned_user: {
           select: { id: true, firstname: true, lastname: true, avatar: true }
         },
+        assignees: {
+          include: {
+            user: {
+              select: { id: true, firstname: true, lastname: true, avatar: true, email: true }
+            }
+          }
+        },
         deals: {
           select: { id: true, title: true, stage: true, value: true }
         }
@@ -311,6 +318,13 @@ export async function getCrmLeadById(id: number) {
       include: {
         assigned_user: {
           select: { id: true, firstname: true, lastname: true, avatar: true, email: true }
+        },
+        assignees: {
+          include: {
+            user: {
+              select: { id: true, firstname: true, lastname: true, avatar: true, email: true }
+            }
+          }
         },
         deals: {
           include: { pipeline_stage: true }
@@ -338,6 +352,11 @@ export async function createCrmLead(data: any) {
       return { success: false, error: 'Lead name is required.' }
     }
 
+    const rawAssigneeIds: number[] = Array.isArray(data.assigned_user_ids)
+      ? data.assigned_user_ids.map(Number).filter((n: number) => !isNaN(n) && n > 0)
+      : (data.assigned_user_id ? [Number(data.assigned_user_id)].filter((n: number) => !isNaN(n) && n > 0) : [])
+    const uniqueAssigneeIds = Array.from(new Set(rawAssigneeIds))
+
     const lead = await prisma.crmLead.create({
       data: {
         name: data.name.trim(),
@@ -352,7 +371,10 @@ export async function createCrmLead(data: any) {
         estimated_value: data.estimated_value && !isNaN(parseFloat(data.estimated_value))
           ? parseFloat(data.estimated_value)
           : null,
-        assigned_user_id: data.assigned_user_id ? Number(data.assigned_user_id) : null,
+        assigned_user_id: uniqueAssigneeIds[0] ?? null,
+        assignees: uniqueAssigneeIds.length > 0
+          ? { create: uniqueAssigneeIds.map(uid => ({ user_id: uid })) }
+          : undefined,
       }
     })
 
@@ -379,6 +401,11 @@ export async function updateCrmLead(id: number, data: any) {
       return { success: false, error: 'Lead name is required.' }
     }
 
+    const rawAssigneeIds: number[] = Array.isArray(data.assigned_user_ids)
+      ? data.assigned_user_ids.map(Number).filter((n: number) => !isNaN(n) && n > 0)
+      : (data.assigned_user_id ? [Number(data.assigned_user_id)].filter((n: number) => !isNaN(n) && n > 0) : [])
+    const uniqueAssigneeIds = Array.from(new Set(rawAssigneeIds))
+
     const lead = await prisma.crmLead.update({
       where: { id: leadId },
       data: {
@@ -394,7 +421,13 @@ export async function updateCrmLead(id: number, data: any) {
         estimated_value: data.estimated_value !== undefined && data.estimated_value !== '' && !isNaN(parseFloat(data.estimated_value))
           ? parseFloat(data.estimated_value)
           : (data.estimated_value === '' ? null : existing.estimated_value),
-        assigned_user_id: data.assigned_user_id ? Number(data.assigned_user_id) : null,
+        assigned_user_id: uniqueAssigneeIds[0] ?? null,
+        assignees: {
+          deleteMany: {},
+          ...(uniqueAssigneeIds.length > 0
+            ? { create: uniqueAssigneeIds.map(uid => ({ user_id: uid })) }
+            : {}),
+        },
       }
     })
 

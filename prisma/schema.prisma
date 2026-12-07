@@ -59,9 +59,10 @@ model User {
   notifications           Notification[]
 
   // CRM Relations
-  crm_clients_assigned CrmClient[]   @relation("AssignedClients")
-  crm_leads_assigned   CrmLead[]     @relation("AssignedLeads")
-  crm_deals_assigned   CrmDeal[]     @relation("AssignedDeals")
+  crm_clients_assigned CrmClient[]       @relation("AssignedClients")
+  crm_leads_assigned   CrmLead[]         @relation("AssignedLeads")
+  crm_lead_assignments CrmLeadAssignee[] @relation("CrmLeadAssignees")
+  crm_deals_assigned   CrmDeal[]         @relation("AssignedDeals")
   crm_notes            CrmNote[]
 
   @@index([role_id], map: "users_role_id_fkey")
@@ -1009,9 +1010,23 @@ model CrmLead {
   deals      CrmDeal[]
   notes      CrmNote[]
   tags       CrmLeadTag[]
+  assignees  CrmLeadAssignee[]
 
   @@index([assigned_user_id])
   @@map("crm_leads")
+}
+
+model CrmLeadAssignee {
+  lead_id Int
+  user_id Int
+
+  lead CrmLead @relation(fields: [lead_id], references: [id], onDelete: Cascade)
+  user User    @relation("CrmLeadAssignees", fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([lead_id, user_id])
+  @@index([lead_id])
+  @@index([user_id])
+  @@map("crm_lead_assignees")
 }
 
 model CrmDeal {
