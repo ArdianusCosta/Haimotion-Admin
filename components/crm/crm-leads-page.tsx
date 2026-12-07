@@ -181,14 +181,20 @@ export function CrmLeadsPage() {
   const [leadToDelete, setLeadToDelete] = useState<{ id: number; name: string } | null>(null)
 
   // Fetch Leads
-  const { data: leads, isLoading } = useQuery({
+  const { data: leadsResult, isLoading } = useQuery({
     queryKey: ['crmLeads'],
     queryFn: async () => {
       const res = await getCrmLeads()
       if (!res.success) throw new Error(res.error)
-      return res.data || []
+      return {
+        leads: res.data || [],
+        clientDealValue: res.clientDealValue || 0,
+      }
     }
   })
+
+  const leads = leadsResult?.leads || []
+  const clientDealValue = leadsResult?.clientDealValue || 0
 
   // Fetch Users for Assigned Selector
   const { data: users } = useQuery({
@@ -374,7 +380,7 @@ export function CrmLeadsPage() {
         {[
           { label: 'Total Leads', value: leads?.length || 0, color: 'text-sky-500', bg: 'bg-sky-500/10' },
           { label: 'Active', value: leads?.filter((l: any) => l.status === 'In Progress' || l.status === 'New').length || 0, color: 'text-violet-500', bg: 'bg-violet-500/10' },
-          { label: 'Converted', value: leads?.filter((l: any) => l.status === 'Converted').length || 0, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
+          { label: 'Client Deal', value: formatRupiah(clientDealValue), color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
           { label: 'Total Value', value: `Rp ${(totalValue / 1000000).toFixed(1)}M`, color: 'text-amber-500', bg: 'bg-amber-500/10' },
         ].map((item) => (
           <Card key={item.label} className="border-0 shadow-sm hover:shadow-md transition-shadow">

@@ -283,26 +283,36 @@ export async function getCrmLeads() {
   requireCrmPermission(user, 'view')
 
   try {
-    const leads = await prisma.crmLead.findMany({
-      where: { status: { not: 'Converted' } },
-      include: {
-        assigned_user: {
-          select: { id: true, firstname: true, lastname: true, avatar: true }
-        },
-        assignees: {
-          include: {
-            user: {
-              select: { id: true, firstname: true, lastname: true, avatar: true, email: true }
+    const [leads, dealAgg] = await Promise.all([
+      prisma.crmLead.findMany({
+        where: { status: { not: 'Converted' } },
+        include: {
+          assigned_user: {
+            select: { id: true, firstname: true, lastname: true, avatar: true }
+          },
+          assignees: {
+            include: {
+              user: {
+                select: { id: true, firstname: true, lastname: true, avatar: true, email: true }
+              }
             }
+          },
+          deals: {
+            select: { id: true, title: true, stage: true, value: true }
           }
         },
-        deals: {
-          select: { id: true, title: true, stage: true, value: true }
-        }
-      },
-      orderBy: { created_at: 'desc' }
-    })
-    return { success: true, data: leads }
+        orderBy: { created_at: 'desc' }
+      }),
+      prisma.crmDeal.aggregate({
+        _sum: { value: true },
+        where: { stage: { not: 'Lost' } }
+      })
+    ])
+    return {
+      success: true,
+      data: leads,
+      clientDealValue: Number(dealAgg._sum.value || 0)
+    }
   } catch (error: any) {
     console.error('Failed to get CRM leads:', error)
     return { success: false, error: error.message }
