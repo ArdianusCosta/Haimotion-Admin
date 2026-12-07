@@ -380,7 +380,7 @@ export function CrmLeadsPage() {
           { label: 'Total Leads', value: leads?.length || 0, color: 'text-sky-500', bg: 'bg-sky-500/10' },
           { label: 'Active', value: leads?.filter((l: any) => l.status === 'In Progress' || l.status === 'New').length || 0, color: 'text-violet-500', bg: 'bg-violet-500/10' },
           { label: 'Total Value (Deal)', value: formatRupiah(clientDealValue), color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
-          { label: 'Total Value (Upcoming)', value: `Rp ${(totalValue / 1000000).toFixed(1)}M`, color: 'text-amber-500', bg: 'bg-amber-500/10' },
+          { label: 'Total Value (Upcoming)', value: formatRupiah(totalValue), color: 'text-amber-500', bg: 'bg-amber-500/10' },
         ].map((item) => (
           <Card key={item.label} className="border-0 shadow-sm hover:shadow-md transition-shadow">
             <CardContent className="p-4">
