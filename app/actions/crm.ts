@@ -284,6 +284,7 @@ export async function getCrmLeads() {
 
   try {
     const leads = await prisma.crmLead.findMany({
+      where: { status: { not: 'Converted' } },
       include: {
         assigned_user: {
           select: { id: true, firstname: true, lastname: true, avatar: true }

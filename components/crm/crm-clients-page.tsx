@@ -53,22 +53,6 @@ export function CrmClientsPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
 
-  // Create Modal
-  const [isCreateOpen, setIsCreateOpen] = useState(false)
-  const [formData, setFormData] = useState({
-    company_name: '',
-    industry: '',
-    website: '',
-    address: '',
-    city: '',
-    contact_name: '',
-    contact_email: '',
-    contact_phone: '',
-    status: 'Active',
-    source: 'Website',
-    assigned_user_id: ''
-  })
-
   // Edit Modal
   const [isEditOpen, setIsEditOpen] = useState(false)
   const [editFormData, setEditFormData] = useState({
@@ -127,22 +111,6 @@ export function CrmClientsPage() {
   })
 
   // Mutations
-  const createMutation = useMutation({
-    mutationFn: createCrmClient,
-    onSuccess: (res) => {
-      if (res.success) {
-        toast.success('Client created successfully')
-        setIsCreateOpen(false)
-        setFormData({ company_name: '', industry: '', website: '', address: '', city: '', contact_name: '', contact_email: '', contact_phone: '', status: 'Active', source: 'Website', assigned_user_id: '' })
-        queryClient.invalidateQueries({ queryKey: ['crmClients'] })
-        queryClient.invalidateQueries({ queryKey: ['crmStats'] })
-      } else {
-        toast.error(res.error || 'Failed to create client')
-      }
-    },
-    onError: (error: any) => toast.error(error.message)
-  })
-
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: any }) => updateCrmClient(id, data),
     onSuccess: (res) => {
@@ -198,12 +166,6 @@ export function CrmClientsPage() {
     return matchesSearch && matchesStatus
   })
 
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!formData.company_name.trim()) return toast.error('Company Name is required')
-    createMutation.mutate(formData)
-  }
-
   const handleOpenEdit = (client: any) => {
     const primaryContact = client.contacts?.find((c: any) => c.is_primary) || client.contacts?.[0]
     setEditFormData({
@@ -230,7 +192,6 @@ export function CrmClientsPage() {
   }
 
   const activeCount = clients?.filter((c: any) => c.status === 'Active').length || 0
-  const prospectCount = clients?.filter((c: any) => c.status === 'Prospect').length || 0
 
   return (
     <div className="flex-1 space-y-6 p-4 md:p-8 pt-6">
@@ -238,19 +199,15 @@ export function CrmClientsPage() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Clients</h1>
-          <p className="text-muted-foreground text-sm mt-1">Manage your customer accounts, contacts, and linked projects.</p>
+          <p className="text-muted-foreground text-sm mt-1">Manage your converted customer accounts, contacts, and linked projects.</p>
         </div>
-        <Button onClick={() => setIsCreateOpen(true)} className="gap-2 shadow-md hover:shadow-lg transition-shadow">
-          <Plus className="h-4 w-4" /> Add Client
-        </Button>
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {[
           { label: 'Total Clients', value: clients?.length || 0, color: 'text-violet-500', bg: 'bg-violet-500/10', icon: Users },
           { label: 'Active', value: activeCount, color: 'text-emerald-500', bg: 'bg-emerald-500/10', icon: Building },
-          { label: 'Prospects', value: prospectCount, color: 'text-amber-500', bg: 'bg-amber-500/10', icon: Briefcase },
           { label: 'Total Deals', value: clients?.reduce((s: number, c: any) => s + (c.deals?.length || 0), 0) || 0, color: 'text-sky-500', bg: 'bg-sky-500/10', icon: Globe },
         ].map((item) => {
           const Icon = item.icon
@@ -284,7 +241,7 @@ export function CrmClientsPage() {
 
         {/* Status Filters */}
         <div className="flex items-center gap-1.5 bg-card border border-border/50 p-1 rounded-xl shadow-sm">
-          {['All', 'Active', 'Prospect', 'Inactive'].map((st) => (
+          {['All', 'Active', 'Inactive'].map((st) => (
             <button
               key={st}
               onClick={() => setStatusFilter(st)}
@@ -419,86 +376,6 @@ export function CrmClientsPage() {
         </Table>
       </Card>
 
-      {/* Create Dialog */}
-      <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent className="sm:max-w-[580px]">
-          <DialogHeader>
-            <div className="flex items-center gap-3 mb-1">
-              <div className="h-10 w-10 rounded-xl bg-violet-500/10 flex items-center justify-center">
-                <Building className="h-5 w-5 text-violet-500" />
-              </div>
-              <div>
-                <DialogTitle className="text-lg">Add New Client</DialogTitle>
-                <DialogDescription className="text-xs mt-0.5">Fill in the client organization and primary contact details.</DialogDescription>
-              </div>
-            </div>
-          </DialogHeader>
-          <form onSubmit={handleCreate} className="space-y-4">
-            <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2.5 flex items-center gap-1.5">
-                <Building className="h-3.5 w-3.5" /> Company Information
-              </p>
-              <div className="grid grid-cols-2 gap-3.5">
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Company / Client Name *</Label>
-                  <Input value={formData.company_name} onChange={e => setFormData({ ...formData, company_name: e.target.value })} placeholder="e.g. Acme Corp" required />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Industry</Label>
-                  <Input value={formData.industry} onChange={e => setFormData({ ...formData, industry: e.target.value })} placeholder="e.g. Creative, FinTech" />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Website</Label>
-                  <Input value={formData.website} onChange={e => setFormData({ ...formData, website: e.target.value })} placeholder="https://acme.com" />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Status</Label>
-                  <Select value={formData.status || ''} onValueChange={v => setFormData({ ...formData, status: v || '' })}>
-                    <SelectTrigger><SelectValue placeholder="Select status" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Active">Active</SelectItem>
-                      <SelectItem value="Prospect">Prospect</SelectItem>
-                      <SelectItem value="Inactive">Inactive</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1 col-span-2">
-                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">City / Location</Label>
-                  <Input value={formData.city} onChange={e => setFormData({ ...formData, city: e.target.value })} placeholder="e.g. Jakarta Selatan" />
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-2.5 flex items-center gap-1.5">
-                <Users className="h-3.5 w-3.5" /> Primary Contact (PIC)
-              </p>
-              <div className="grid grid-cols-2 gap-3.5">
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Contact Name</Label>
-                  <Input value={formData.contact_name} onChange={e => setFormData({ ...formData, contact_name: e.target.value })} placeholder="John Doe" />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Email</Label>
-                  <Input type="email" value={formData.contact_email} onChange={e => setFormData({ ...formData, contact_email: e.target.value })} placeholder="pic@example.com" />
-                </div>
-                <div className="space-y-1 col-span-2">
-                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Phone / WhatsApp</Label>
-                  <Input value={formData.contact_phone} onChange={e => setFormData({ ...formData, contact_phone: e.target.value })} placeholder="+62812..." />
-                </div>
-              </div>
-            </div>
-
-            <DialogFooter className="gap-2 pt-2">
-              <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={createMutation.isPending} className="gap-2">
-                {createMutation.isPending ? 'Saving...' : (<><Plus className="h-4 w-4" /> Save Client</>)}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
       {/* Edit Dialog */}
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
         <DialogContent className="sm:max-w-[580px]">
@@ -533,7 +410,6 @@ export function CrmClientsPage() {
                   <SelectTrigger><SelectValue placeholder="Select status" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="Active">Active</SelectItem>
-                    <SelectItem value="Prospect">Prospect</SelectItem>
                     <SelectItem value="Inactive">Inactive</SelectItem>
                   </SelectContent>
                 </Select>

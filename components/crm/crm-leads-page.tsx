@@ -138,6 +138,8 @@ export function CrmLeadsPage() {
 
   // Create Dialog
   const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [customSource, setCustomSource] = useState('')
+  const [editCustomSource, setEditCustomSource] = useState('')
   const [formData, setFormData] = useState({
     name: '',
     company: '',
@@ -217,6 +219,7 @@ export function CrmLeadsPage() {
       if (res.success) {
         toast.success('Lead created successfully')
         setIsCreateOpen(false)
+        setCustomSource('')
         setFormData({ name: '', company: '', email: '', phone: '', whatsapp: '', source: 'Website', industry: '', status: 'New', pipeline_stage: 'New Lead', estimated_value: '', assigned_user_ids: [] })
         queryClient.invalidateQueries({ queryKey: ['crmLeads'] })
         queryClient.invalidateQueries({ queryKey: ['crmStats'] })
@@ -314,12 +317,17 @@ export function CrmLeadsPage() {
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault()
     if (!formData.name.trim()) return toast.error('Lead name is required')
-    createMutation.mutate(formData)
+    const resolvedSource = formData.source === 'Other' ? (customSource.trim() || 'Other') : formData.source
+    createMutation.mutate({ ...formData, source: resolvedSource })
   }
 
   const handleOpenEdit = (lead: any) => {
     setLeadToEdit(lead)
     const existingIds = getLeadAssignedUsers(lead).map((u: any) => String(u.id))
+    const presetSources = SOURCES.filter((s) => s !== 'Other')
+    const rawSource = lead.source || 'Website'
+    const isPreset = presetSources.includes(rawSource)
+    setEditCustomSource(isPreset ? '' : rawSource)
     setEditFormData({
       id: lead.id,
       name: lead.name || '',
@@ -327,7 +335,7 @@ export function CrmLeadsPage() {
       email: lead.email || '',
       phone: lead.phone || '',
       whatsapp: lead.whatsapp || '',
-      source: lead.source || 'Website',
+      source: isPreset ? rawSource : 'Other',
       industry: lead.industry || '',
       status: lead.status || 'New',
       pipeline_stage: lead.pipeline_stage || 'New Lead',
@@ -340,10 +348,13 @@ export function CrmLeadsPage() {
   const handleEditSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!editFormData.name.trim()) return toast.error('Lead name is required')
-    updateMutation.mutate({ id: editFormData.id, data: editFormData })
+    const resolvedSource = editFormData.source === 'Other' ? (editCustomSource.trim() || 'Other') : editFormData.source
+    updateMutation.mutate({ id: editFormData.id, data: { ...editFormData, source: resolvedSource } })
   }
 
-  const totalValue = leads?.reduce((sum: number, l: any) => sum + (l.estimated_value || 0), 0) || 0
+  const totalValue = leads
+    ?.filter((l: any) => l.status !== 'Converted')
+    .reduce((sum: number, l: any) => sum + (l.estimated_value || 0), 0) || 0
 
   return (
     <div className="flex-1 space-y-6 p-4 md:p-8 pt-6">
@@ -389,7 +400,7 @@ export function CrmLeadsPage() {
 
         {/* Status Filter */}
         <div className="flex items-center gap-1.5 bg-card border border-border/50 p-1 rounded-xl shadow-sm">
-          {['All', 'New', 'In Progress', 'Converted', 'Lost'].map((st) => (
+          {['All', 'New', 'In Progress', 'Lost'].map((st) => (
             <button
               key={st}
               onClick={() => setStatusFilter(st)}
@@ -573,6 +584,15 @@ export function CrmLeadsPage() {
                     {SOURCES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                   </SelectContent>
                 </Select>
+                {formData.source === 'Other' && (
+                  <Input
+                    value={customSource}
+                    onChange={e => setCustomSource(e.target.value)}
+                    placeholder="Ketik sumber lead lainnya..."
+                    className="mt-1.5"
+                    required
+                  />
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Estimated Value (IDR)</Label>
@@ -642,6 +662,24 @@ export function CrmLeadsPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Source</Label>
+                <Select value={editFormData.source || ''} onValueChange={v => setEditFormData({ ...editFormData, source: v || '' })}>
+                  <SelectTrigger><SelectValue placeholder="Select source" /></SelectTrigger>
+                  <SelectContent>
+                    {SOURCES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                {editFormData.source === 'Other' && (
+                  <Input
+                    value={editCustomSource}
+                    onChange={e => setEditCustomSource(e.target.value)}
+                    placeholder="Ketik sumber lead lainnya..."
+                    className="mt-1.5"
+                    required
+                  />
+                )}
+              </div>
+              <div className="space-y-1.5 col-span-2">
                 <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Estimated Value (IDR)</Label>
                 <Input type="number" value={editFormData.estimated_value} onChange={e => setEditFormData({ ...editFormData, estimated_value: e.target.value })} />
               </div>
