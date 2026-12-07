@@ -553,7 +553,7 @@ export async function convertCrmLead(id: number) {
               create: [
                 { name: 'Proposal', order: 1, probability: 50 },
                 { name: 'Negotiation', order: 2, probability: 80 },
-                { name: 'Won', order: 3, probability: 100 },
+                { name: 'Deal', order: 3, probability: 100 },
                 { name: 'Lost', order: 4, probability: 0 }
               ]
             }
@@ -754,6 +754,16 @@ export async function getCrmPipelines() {
   requireCrmPermission(user, 'view')
 
   try {
+    // Normalize legacy 'Won' stage name to 'Deal'
+    await prisma.crmPipelineStage.updateMany({
+      where: { name: 'Won' },
+      data: { name: 'Deal' }
+    })
+    await prisma.crmDeal.updateMany({
+      where: { stage: 'Won' },
+      data: { stage: 'Deal' }
+    })
+
     let pipelines = await prisma.crmPipeline.findMany({
       include: {
         stages: {
@@ -771,7 +781,7 @@ export async function getCrmPipelines() {
             create: [
               { name: 'Proposal', order: 1, probability: 50 },
               { name: 'Negotiation', order: 2, probability: 80 },
-              { name: 'Won', order: 3, probability: 100 },
+              { name: 'Deal', order: 3, probability: 100 },
               { name: 'Lost', order: 4, probability: 0 }
             ]
           }
@@ -889,20 +899,20 @@ export async function getCrmOverviewStats() {
       where: { status: { notIn: ['Lost', 'Converted'] } }
     })
     const openDeals = await prisma.crmDeal.count({
-      where: { stage: { notIn: ['Lost', 'Won'] } }
+      where: { stage: { notIn: ['Lost', 'Won', 'Deal'] } }
     })
 
     const dealsAgg = await prisma.crmDeal.aggregate({
       _sum: { value: true },
-      where: { stage: { notIn: ['Lost', 'Won'] } }
+      where: { stage: { notIn: ['Lost', 'Won', 'Deal'] } }
     })
 
     const wonDeals = await prisma.crmDeal.count({
-      where: { stage: 'Won' }
+      where: { stage: { in: ['Deal', 'Won'] } }
     })
 
     const totalClosedDeals = await prisma.crmDeal.count({
-      where: { stage: { in: ['Won', 'Lost'] } }
+      where: { stage: { in: ['Deal', 'Won', 'Lost'] } }
     })
 
     const performanceScore = totalClosedDeals > 0
@@ -947,6 +957,92 @@ export async function getCrmOverviewStats() {
     }
   } catch (error: any) {
     console.error('Failed to get CRM stats:', error)
+    return { success: false, error: error.message }
+  }
+}
+
+export async function getUnlinkedProjects() {
+  const user = await requireAuth()
+  requireCrmPermission(user, 'view')
+
+  try {
+    const projects = await prisma.project_list.findMany({
+      where: { client_id: null },
+      select: {
+        id: true,
+        name: true,
+        status: true,
+        client_name: true,
+      },
+      orderBy: { date_created: 'desc' },
+    })
+    return { success: true, data: projects }
+  } catch (error: any) {
+    console.error('Failed to get unlinked projects:', error)
+    return { success: false, error: error.message }
+  }
+}
+
+export async function linkProjectToClient(projectId: number, clientId: number) {
+  const user = await requireAuth()
+  requireCrmPermission(user, 'update')
+
+  try {
+    const pid = Number(projectId)
+    const cid = Number(clientId)
+    const [project, client] = await Promise.all([
+      prisma.project_list.findUnique({ where: { id: pid }, select: { id: true, name: true } }),
+      prisma.crmClient.findUnique({ where: { id: cid }, select: { id: true, company_name: true } }),
+    ])
+
+    if (!project) return { success: false, error: 'Project tidak ditemukan' }
+    if (!client) return { success: false, error: 'Client tidak ditemukan' }
+
+    await prisma.project_list.update({
+      where: { id: pid },
+      data: {
+        client_id: cid,
+        client_name: client.company_name,
+      },
+    })
+
+    await recordCrmActivity(user.id, 'Project Linked', `Linked project "${project.name}" to ${client.company_name}`, { client_id: cid })
+    triggerCrmRevalidation()
+    revalidatePath('/project')
+
+    return { success: true }
+  } catch (error: any) {
+    console.error('Failed to link project to client:', error)
+    return { success: false, error: error.message }
+  }
+}
+
+export async function unlinkProjectFromClient(projectId: number) {
+  const user = await requireAuth()
+  requireCrmPermission(user, 'update')
+
+  try {
+    const pid = Number(projectId)
+    const project = await prisma.project_list.findUnique({
+      where: { id: pid },
+      select: { id: true, name: true, client_id: true },
+    })
+    if (!project) return { success: false, error: 'Project tidak ditemukan' }
+
+    await prisma.project_list.update({
+      where: { id: pid },
+      data: { client_id: null },
+    })
+
+    if (project.client_id) {
+      await recordCrmActivity(user.id, 'Project Unlinked', `Unlinked project "${project.name}"`, { client_id: project.client_id })
+    }
+    triggerCrmRevalidation()
+    revalidatePath('/project')
+
+    return { success: true }
+  } catch (error: any) {
+    console.error('Failed to unlink project from client:', error)
     return { success: false, error: error.message }
   }
 }

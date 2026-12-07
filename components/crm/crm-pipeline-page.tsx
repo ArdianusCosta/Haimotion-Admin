@@ -98,41 +98,45 @@ export function CrmPipelinePage() {
     }
   })
 
-  const activePipeline = pipelines?.[0]
-  const allStages = activePipeline?.stages || []
+  const activePipeline = Array.isArray(pipelines) ? pipelines[0] : undefined
+  const allStages = Array.isArray(activePipeline?.stages) ? activePipeline.stages : []
 
   const { data: deals, isLoading } = useQuery({
     queryKey: ['crmDeals'],
     queryFn: async () => {
       const res = await getCrmDeals()
       if (!res.success) throw new Error(res.error)
-      return res.data || []
+      return Array.isArray(res.data) ? res.data : []
     }
   })
+
+  const safeDeals = Array.isArray(deals) ? deals : []
 
   // Hide legacy New/Qualified columns unless existing deals are still in them
   const stages = allStages.filter((stage: any) => {
     if (stage.name !== 'New' && stage.name !== 'Qualified') return true
-    return (deals || []).some((d: any) => d.stage_id === stage.id || d.stage === stage.name)
+    return safeDeals.some((d: any) => d.stage_id === stage.id || d.stage === stage.name)
   })
 
-  const { data: clients } = useQuery({
+  const { data: clientsData } = useQuery({
     queryKey: ['crmClients'],
     queryFn: async () => {
       const res = await getCrmClients()
       if (!res.success) return []
-      return res.data || []
+      return Array.isArray(res.data) ? res.data : []
     }
   })
+  const clients = Array.isArray(clientsData) ? clientsData : []
 
-  const { data: users } = useQuery({
+  const { data: usersData } = useQuery({
     queryKey: ['crmUsers'],
     queryFn: async () => {
       const res = await getCrmUsers()
       if (!res.success) return []
-      return res.data || []
+      return Array.isArray(res.data) ? res.data : []
     }
   })
+  const users = Array.isArray(usersData) ? usersData : []
 
   // Mutations
   const updateStageMutation = useMutation({
@@ -273,23 +277,38 @@ export function CrmPipelinePage() {
     }
   }
 
-  const totalDealsValue = deals?.reduce((sum: number, d: any) => sum + (d.value || 0), 0) || 0
+  const activePipelineValue = (deals || [])
+    .filter((d: any) => d.stage !== 'Deal' && d.stage !== 'Won' && d.stage !== 'Lost')
+    .reduce((sum: number, d: any) => sum + (d.value || 0), 0)
+  const dealWonValue = (deals || [])
+    .filter((d: any) => d.stage === 'Deal' || d.stage === 'Won')
+    .reduce((sum: number, d: any) => sum + (d.value || 0), 0)
+  const lostDealsValue = (deals || [])
+    .filter((d: any) => d.stage === 'Lost')
+    .reduce((sum: number, d: any) => sum + (d.value || 0), 0)
 
   return (
     <div className="flex-1 space-y-6 p-4 md:p-8 pt-6 h-[calc(100vh-4rem)] flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Pipeline</h1>
           <p className="text-muted-foreground text-sm mt-1">Manage and drag deals through your sales stages.</p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="hidden md:flex items-center gap-2 bg-emerald-500/10 text-emerald-600 rounded-xl px-4 py-2 border border-emerald-500/20">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="hidden lg:flex items-center gap-2 bg-sky-500/10 text-sky-600 rounded-xl px-3.5 py-2 border border-sky-500/20">
             <TrendingUp className="h-4 w-4" />
-            <span className="text-sm font-semibold">
-              {formatRupiah(totalDealsValue)}
-            </span>
-            <span className="text-xs opacity-70">pipeline value</span>
+            <span className="text-sm font-semibold">{formatRupiah(activePipelineValue)}</span>
+            <span className="text-xs opacity-75">Active</span>
+          </div>
+          <div className="hidden lg:flex items-center gap-2 bg-emerald-500/10 text-emerald-600 rounded-xl px-3.5 py-2 border border-emerald-500/20">
+            <DollarSign className="h-4 w-4" />
+            <span className="text-sm font-semibold">{formatRupiah(dealWonValue)}</span>
+            <span className="text-xs opacity-75">Deal</span>
+          </div>
+          <div className="hidden lg:flex items-center gap-2 bg-rose-500/10 text-rose-600 rounded-xl px-3.5 py-2 border border-rose-500/20">
+            <span className="text-sm font-semibold">{formatRupiah(lostDealsValue)}</span>
+            <span className="text-xs opacity-75">Lost</span>
           </div>
           <Button onClick={() => { setFormData(prev => ({ ...prev, stage_id: stages[0]?.id ? String(stages[0].id) : '' })); setIsCreateOpen(true); }} className="gap-2 shadow-md hover:shadow-lg transition-shadow">
             <Plus className="h-4 w-4" /> Add Deal
@@ -426,7 +445,7 @@ export function CrmPipelinePage() {
                             </div>
                           )}
                         </div>
-                        {(stage.name === 'Won' || deal.stage === 'Won') && deal.client_id && (
+                        {(stage.name === 'Deal' || stage.name === 'Won' || deal.stage === 'Deal' || deal.stage === 'Won') && deal.client_id && (
                           <button
                             type="button"
                             onClick={(e) => {
@@ -652,7 +671,15 @@ export function CrmPipelinePage() {
               </div>
               <div className="flex justify-between py-1.5 border-b border-border/40">
                 <span className="text-muted-foreground">Expected Close:</span>
-                <span className="font-semibold">{selectedDealForView.expected_close ? new Date(selectedDealForView.expected_close).toLocaleDateString() : '—'}</span>
+                <span className="font-semibold">
+                  {selectedDealForView.expected_close
+                    ? new Date(selectedDealForView.expected_close).toLocaleDateString('en-GB', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                      })
+                    : '—'}
+                </span>
               </div>
             </div>
           )}

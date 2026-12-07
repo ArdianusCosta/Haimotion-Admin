@@ -293,7 +293,7 @@ export function CrmOverviewPage() {
                       <Badge
                         variant="secondary"
                         className={`text-[10px] font-medium ${
-                          deal.stage === 'Won'
+                          (deal.stage === 'Deal' || deal.stage === 'Won')
                             ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                             : deal.stage === 'Lost'
                             ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'

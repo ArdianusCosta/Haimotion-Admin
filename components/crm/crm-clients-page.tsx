@@ -10,11 +10,14 @@ import {
   deleteCrmClient,
   getCrmClientById,
   getCrmUsers,
-  createCrmNote
+  createCrmNote,
+  getUnlinkedProjects,
+  linkProjectToClient,
+  unlinkProjectFromClient
 } from '@/app/actions/crm'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Plus, Search, MoreHorizontal, Trash, Building, Briefcase, Globe, Filter, Users, Edit, Eye, Mail, Phone, Calendar, GitPullRequest, FileText, Send, MapPin, FolderPlus } from 'lucide-react'
+import { Plus, Search, MoreHorizontal, Trash, Building, Briefcase, Globe, Filter, Users, Edit, Eye, Mail, Phone, Calendar, GitPullRequest, FileText, Send, MapPin, FolderPlus, Link2, Unlink } from 'lucide-react'
 import { formatRupiah } from '@/lib/currency'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -79,6 +82,7 @@ export function CrmClientsPage() {
   // View Details Sheet
   const [selectedClientId, setSelectedClientId] = useState<number | null>(null)
   const [newNoteContent, setNewNoteContent] = useState('')
+  const [selectedProjectToLink, setSelectedProjectToLink] = useState<string>('')
 
   // Delete Dialog
   const [deleteModalOpen, setDeleteModalOpen] = useState(false)
@@ -112,6 +116,17 @@ export function CrmClientsPage() {
       const res = await getCrmClientById(selectedClientId)
       if (!res.success) throw new Error(res.error)
       return res.data
+    },
+    enabled: !!selectedClientId
+  })
+
+  // Fetch Unlinked Projects (when detail sheet is open)
+  const { data: unlinkedProjects = [] } = useQuery({
+    queryKey: ['crmUnlinkedProjects'],
+    queryFn: async () => {
+      const res = await getUnlinkedProjects()
+      if (!res.success) return []
+      return res.data || []
     },
     enabled: !!selectedClientId
   })
@@ -158,6 +173,40 @@ export function CrmClientsPage() {
         toast.error(res.error || 'Failed to add note')
       }
     }
+  })
+
+  const linkProjectMutation = useMutation({
+    mutationFn: ({ projectId, clientId }: { projectId: number; clientId: number }) =>
+      linkProjectToClient(projectId, clientId),
+    onSuccess: (res) => {
+      if (res.success) {
+        toast.success('Project berhasil dihubungkan ke Client')
+        setSelectedProjectToLink('')
+        queryClient.invalidateQueries({ queryKey: ['crmClients'] })
+        queryClient.invalidateQueries({ queryKey: ['crmClientDetails', selectedClientId] })
+        queryClient.invalidateQueries({ queryKey: ['crmUnlinkedProjects'] })
+        queryClient.invalidateQueries({ queryKey: ['projects'] })
+      } else {
+        toast.error(res.error || 'Gagal menghubungkan project')
+      }
+    },
+    onError: (err: any) => toast.error(err.message || 'Gagal menghubungkan project'),
+  })
+
+  const unlinkProjectMutation = useMutation({
+    mutationFn: (projectId: number) => unlinkProjectFromClient(projectId),
+    onSuccess: (res) => {
+      if (res.success) {
+        toast.success('Project dilepas dari Client')
+        queryClient.invalidateQueries({ queryKey: ['crmClients'] })
+        queryClient.invalidateQueries({ queryKey: ['crmClientDetails', selectedClientId] })
+        queryClient.invalidateQueries({ queryKey: ['crmUnlinkedProjects'] })
+        queryClient.invalidateQueries({ queryKey: ['projects'] })
+      } else {
+        toast.error(res.error || 'Gagal melepas project')
+      }
+    },
+    onError: (err: any) => toast.error(err.message || 'Gagal melepas project'),
   })
 
   // Filter
@@ -568,19 +617,65 @@ export function CrmClientsPage() {
                 ) : (
                   <div className="space-y-2">
                     {clientDetails.projects.map((p: any) => (
-                      <button
-                        type="button"
-                        key={p.id}
-                        onClick={() => {
-                          setSelectedClientId(null)
-                          router.push(`/project/${p.id}`)
-                        }}
-                        className="w-full text-left p-3 rounded-lg border border-border/50 bg-card hover:bg-muted/30 transition-colors text-xs flex justify-between items-center gap-2 cursor-pointer"
-                      >
-                        <span className="font-semibold truncate">{p.name}</span>
+                      <div key={p.id} className="p-2.5 rounded-lg border border-border/50 bg-card hover:bg-muted/30 transition-colors text-xs flex justify-between items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedClientId(null)
+                            router.push(`/project/${p.id}`)
+                          }}
+                          className="flex-1 text-left font-semibold truncate hover:underline cursor-pointer"
+                        >
+                          {p.name}
+                        </button>
                         <span className="text-[11px] bg-muted px-2.5 py-0.5 rounded-full font-medium shrink-0">Status: {p.status}</span>
-                      </button>
+                        <button
+                          type="button"
+                          title="Lepas project dari client ini"
+                          disabled={unlinkProjectMutation.isPending}
+                          onClick={() => unlinkProjectMutation.mutate(p.id)}
+                          className="p-1 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer shrink-0"
+                        >
+                          <Unlink className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     ))}
+                  </div>
+                )}
+
+                {/* Link Existing Work Project */}
+                {unlinkedProjects.length > 0 && (
+                  <div className="mt-3 flex items-center gap-2">
+                    <Select value={selectedProjectToLink} onValueChange={(v) => setSelectedProjectToLink(v || '')}>
+                      <SelectTrigger className="h-8 text-xs flex-1">
+                        <SelectValue placeholder="Pilih project lama dari Work → Project..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {unlinkedProjects.map((proj: any) => (
+                          <SelectItem key={proj.id} value={String(proj.id)} className="text-xs">
+                            {proj.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      className="h-8 px-3 text-xs gap-1 shrink-0"
+                      disabled={!selectedProjectToLink || linkProjectMutation.isPending}
+                      onClick={() => {
+                        if (selectedProjectToLink && clientDetails?.id) {
+                          linkProjectMutation.mutate({
+                            projectId: Number(selectedProjectToLink),
+                            clientId: Number(clientDetails.id),
+                          })
+                        }
+                      }}
+                    >
+                      <Link2 className="h-3 w-3" />
+                      {linkProjectMutation.isPending ? 'Linking...' : 'Link'}
+                    </Button>
                   </div>
                 )}
               </div>
