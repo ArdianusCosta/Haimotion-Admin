@@ -15,6 +15,7 @@ export interface Task {
   projectId: number;
   projectName?: string;
   createdBy?: number | null;
+  creator?: TaskAssignee | null;
   referenceLinks?: string | null;
   commentCount?: number;
   assignees: TaskAssignee[];

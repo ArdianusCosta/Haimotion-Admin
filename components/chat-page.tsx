@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { MessageCircle, MoreHorizontal, Paperclip, Phone, Search, Send, Smile, Video, UserPlus, Reply, Download, X, Check, CheckCheck, Clock, ChevronLeft, User, Mail, FileText, ExternalLink, Copy, Shield, UserCheck, UserX, PanelRight, Users, Plus, Settings } from 'lucide-react'
+import { MessageCircle, MoreHorizontal, Paperclip, Phone, Search, Send, Smile, Video, UserPlus, Reply, Download, X, Check, CheckCheck, Clock, ChevronLeft, User, Mail, FileText, ExternalLink, Copy, Shield, UserCheck, UserX, PanelRight, Users, Plus, Settings, Pencil, Trash2, Undo2, Ban, Archive, RotateCcw, Loader2 } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
@@ -19,9 +19,19 @@ import {
   getGroupMessages,
   sendGroupMessage,
   markGroupAsRead,
-  triggerGroupTyping
+  triggerGroupTyping,
+  editChatMessage,
+  unsendChatMessage,
+  deleteChatMessage,
+  endChatThread,
+  reopenChatThread
 } from '@/app/actions/chat'
 import { pusherClient } from '@/lib/pusher-client'
+import { useChatPresence, formatLastSeen } from '@/hooks/use-chat-presence'
+import { TwoFingerSwipeBubble } from '@/components/chat/two-finger-swipe-bubble'
+import { ConfirmDeleteDialog } from '@/components/ui/confirm-delete-dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
 import { LiveKitCallUI } from './livekit-call'
 import {
   DropdownMenu,
@@ -47,7 +57,7 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
   const [isDetailsPanelOpen, setIsDetailsPanelOpen] = useState(true)
   const queryClient = useQueryClient()
   const messagesEndRef = useRef<HTMLDivElement>(null)
-  const [onlineUsers, setOnlineUsers] = useState<Set<number>>(new Set())
+  const { onlineUsers, lastSeenMap } = useChatPresence(currentUser?.id, true)
   const [isTyping, setIsTyping] = useState(false)
   const [typingUserName, setTypingUserName] = useState('')
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
@@ -70,8 +80,12 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
   const [showEmojiPicker, setShowEmojiPicker] = useState(false)
   const emojis = ['👍', '❤️', '😂', '🔥', '✅', '👀', '✨', '🙌']
 
-  // Reply State
+  // Reply & Message Management State
   const [replyingToMessage, setReplyingToMessage] = useState<any | null>(null)
+  const [editingMessage, setEditingMessage] = useState<any | null>(null)
+  const [messageToDelete, setMessageToDelete] = useState<any | null>(null)
+  const [messageToUnsend, setMessageToUnsend] = useState<any | null>(null)
+  const [isEndChatDialogOpen, setIsEndChatDialogOpen] = useState(false)
 
   // Image Modal State
   const [selectedImage, setSelectedImage] = useState<string | null>(null)
@@ -287,6 +301,45 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
     }
     personalChannel.bind('chat:message', onPersonalChatMessage)
 
+    const onPersonalMessageUpdated = (data: any) => {
+      const key = `thread-${data.thread_id}`
+      queryClient.setQueryData(['messages', key], (oldData: any[] = []) =>
+        (oldData || []).map((m: any) =>
+          m.id === data.id ? { ...m, message_content: data.message_content, is_edited: true, edited_at: data.edited_at } : m
+        )
+      )
+    }
+    const onPersonalMessageUnsent = (data: any) => {
+      const key = `thread-${data.thread_id}`
+      queryClient.setQueryData(['messages', key], (oldData: any[] = []) =>
+        (oldData || []).map((m: any) =>
+          m.id === data.id ? { ...m, is_unsent: true, unsent_at: data.unsent_at, message_content: '', attachment: null } : m
+        )
+      )
+      queryClient.invalidateQueries({ queryKey: ['conversations', currentUser.id] })
+    }
+    const onPersonalMessageDeleted = (data: any) => {
+      const key = `thread-${data.thread_id}`
+      queryClient.setQueryData(['messages', key], (oldData: any[] = []) =>
+        (oldData || []).filter((m: any) => m.id !== data.id)
+      )
+      queryClient.invalidateQueries({ queryKey: ['conversations', currentUser.id] })
+    }
+    const onPersonalThreadStatus = (data: any) => {
+      queryClient.setQueryData(['conversations', currentUser.id], (old: any[] = []) =>
+        (old || []).map((c: any) =>
+          c.type === 'thread' && c.id === data.threadId
+            ? { ...c, threadStatus: data.status, endedBy: data.endedBy ?? null }
+            : c
+        )
+      )
+    }
+
+    personalChannel.bind('chat:message-updated', onPersonalMessageUpdated)
+    personalChannel.bind('chat:message-unsent', onPersonalMessageUnsent)
+    personalChannel.bind('chat:message-deleted', onPersonalMessageDeleted)
+    personalChannel.bind('chat:thread-status', onPersonalThreadStatus)
+
     let channel: any = null
     let channelName = ''
 
@@ -370,50 +423,61 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
           })
         })
 
+        channel.bind('thread:status', (data: any) => {
+          queryClient.setQueryData(['conversations', currentUser.id], (old: any[] = []) =>
+            (old || []).map((c: any) =>
+              c.type === 'thread' && c.id === data.threadId
+                ? { ...c, threadStatus: data.status, endedBy: data.endedBy ?? null }
+                : c
+            )
+          )
+        })
       }
+
+      channel.bind('message:updated', (data: any) => {
+        queryClient.setQueryData(['messages', activeConversation.key], (oldData: any[] = []) =>
+          (oldData || []).map((m: any) =>
+            m.id === data.id ? { ...m, message_content: data.message_content, is_edited: true, edited_at: data.edited_at } : m
+          )
+        )
+      })
+
+      channel.bind('message:unsent', (data: any) => {
+        queryClient.setQueryData(['messages', activeConversation.key], (oldData: any[] = []) =>
+          (oldData || []).map((m: any) =>
+            m.id === data.id ? { ...m, is_unsent: true, unsent_at: data.unsent_at, message_content: '', attachment: null } : m
+          )
+        )
+        queryClient.invalidateQueries({ queryKey: ['conversations', currentUser.id] })
+      })
+
+      channel.bind('message:deleted', (data: any) => {
+        queryClient.setQueryData(['messages', activeConversation.key], (oldData: any[] = []) =>
+          (oldData || []).filter((m: any) => m.id !== data.id)
+        )
+        queryClient.invalidateQueries({ queryKey: ['conversations', currentUser.id] })
+      })
     }
 
     return () => {
       personalChannel.unbind('chat:message', onPersonalChatMessage)
+      personalChannel.unbind('chat:message-updated', onPersonalMessageUpdated)
+      personalChannel.unbind('chat:message-unsent', onPersonalMessageUnsent)
+      personalChannel.unbind('chat:message-deleted', onPersonalMessageDeleted)
+      personalChannel.unbind('chat:thread-status', onPersonalThreadStatus)
       if (channel && channelName) {
         channel.unbind('message:created')
+        channel.unbind('message:updated')
+        channel.unbind('message:unsent')
+        channel.unbind('message:deleted')
         channel.unbind('call:incoming')
         channel.unbind('typing')
         channel.unbind('thread:read')
+        channel.unbind('thread:status')
         pusherClient.unsubscribe(channelName)
       }
     }
   }, [activeConversation?.key, currentUser, queryClient])
-
-  // Pusher Presence Subscription
-  useEffect(() => {
-    if (!currentUser) return
-
-    const presenceChannel = pusherClient.subscribe('presence-chat')
-
-    presenceChannel.bind('pusher:subscription_succeeded', (members: any) => {
-      const ids = new Set<number>()
-      members.each((member: any) => ids.add(Number(member.id)))
-      setOnlineUsers(ids)
-    })
-
-    presenceChannel.bind('pusher:member_added', (member: any) => {
-      setOnlineUsers(prev => new Set(prev).add(Number(member.id)))
-    })
-
-    presenceChannel.bind('pusher:member_removed', (member: any) => {
-      setOnlineUsers(prev => {
-        const next = new Set(prev)
-        next.delete(Number(member.id))
-        return next
-      })
-    })
-
-    return () => {
-      // Don't unsubscribe, we want presence to be maintained globally
-      presenceChannel.unbind_all()
-    }
-  }, [currentUser])
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -450,9 +514,125 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
     }
   })
 
+  const editMessageMutation = useMutation({
+    mutationFn: (data: { messageId: number; type: 'thread' | 'group'; content: string }) => editChatMessage(data),
+    onSuccess: (res) => {
+      if (res.success && res.data) {
+        queryClient.setQueryData(['messages', activeConversation?.key], (oldData: any[] = []) =>
+          (oldData || []).map((m: any) =>
+            m.id === res.data!.id
+              ? { ...m, message_content: res.data!.message_content, is_edited: true, edited_at: res.data!.edited_at }
+              : m
+          )
+        )
+        setEditingMessage(null)
+        setMessage('')
+        toast.success('Pesan berhasil diubah')
+      } else {
+        toast.error(res.error || 'Gagal mengedit pesan')
+      }
+    },
+    onError: (err: any) => toast.error(err.message || 'Gagal mengedit pesan'),
+  })
+
+  const unsendMessageMutation = useMutation({
+    mutationFn: (data: { messageId: number; type: 'thread' | 'group' }) => unsendChatMessage(data),
+    onSuccess: (res) => {
+      if (res.success && res.data) {
+        queryClient.setQueryData(['messages', activeConversation?.key], (oldData: any[] = []) =>
+          (oldData || []).map((m: any) =>
+            m.id === res.data!.id ? { ...m, is_unsent: true, unsent_at: res.data!.unsent_at, message_content: '', attachment: null } : m
+          )
+        )
+        queryClient.invalidateQueries({ queryKey: ['conversations', currentUser?.id] })
+        setMessageToUnsend(null)
+        toast.success('Pesan berhasil ditarik')
+      } else {
+        toast.error(res.error || 'Gagal menarik pesan')
+      }
+    },
+    onError: (err: any) => toast.error(err.message || 'Gagal menarik pesan'),
+  })
+
+  const deleteMessageMutation = useMutation({
+    mutationFn: (data: { messageId: number; type: 'thread' | 'group' }) => deleteChatMessage(data),
+    onSuccess: (res) => {
+      if (res.success && res.data) {
+        queryClient.setQueryData(['messages', activeConversation?.key], (oldData: any[] = []) =>
+          (oldData || []).filter((m: any) => m.id !== res.data!.id)
+        )
+        queryClient.invalidateQueries({ queryKey: ['conversations', currentUser?.id] })
+        setMessageToDelete(null)
+        toast.success('Pesan berhasil dihapus')
+      } else {
+        toast.error(res.error || 'Gagal menghapus pesan')
+      }
+    },
+    onError: (err: any) => toast.error(err.message || 'Gagal menghapus pesan'),
+  })
+
+  const endThreadMutation = useMutation({
+    mutationFn: (threadId: number) => endChatThread(threadId),
+    onSuccess: (res) => {
+      if (res.success) {
+        queryClient.setQueryData(['conversations', currentUser?.id], (old: any[] = []) =>
+          (old || []).map((c: any) =>
+            c.type === 'thread' && c.id === activeConversation?.id
+              ? { ...c, threadStatus: 'ended', endedBy: currentUser?.id }
+              : c
+          )
+        )
+        setIsEndChatDialogOpen(false)
+        toast.success('Percakapan diakhiri')
+      } else {
+        toast.error(res.error || 'Gagal mengakhiri percakapan')
+      }
+    },
+    onError: (err: any) => toast.error(err.message || 'Gagal mengakhiri percakapan'),
+  })
+
+  const reopenThreadMutation = useMutation({
+    mutationFn: (threadId: number) => reopenChatThread(threadId),
+    onSuccess: (res) => {
+      if (res.success) {
+        queryClient.setQueryData(['conversations', currentUser?.id], (old: any[] = []) =>
+          (old || []).map((c: any) =>
+            c.type === 'thread' && c.id === activeConversation?.id
+              ? { ...c, threadStatus: 'active', endedBy: null }
+              : c
+          )
+        )
+        toast.success('Percakapan dibuka kembali')
+      } else {
+        toast.error(res.error || 'Gagal membuka kembali percakapan')
+      }
+    },
+    onError: (err: any) => toast.error(err.message || 'Gagal membuka kembali percakapan'),
+  })
+
   async function handleSendMessage() {
+    if (sendMessageMutation.isPending || editMessageMutation.isPending || isUploading) return
     const value = message.trim()
-    if ((!value && !selectedFile) || !activeConversation || !currentUser || isUploading) return
+    if (!activeConversation || !currentUser) return
+    if (activeConversation.type === 'thread' && activeConversation.threadStatus === 'ended') {
+      toast.error('Percakapan telah diakhiri. Buka kembali percakapan untuk mengirim pesan.')
+      return
+    }
+
+    if (editingMessage) {
+      if (!value) {
+        toast.error('Pesan tidak boleh kosong')
+        return
+      }
+      editMessageMutation.mutate({
+        messageId: Number(editingMessage.id),
+        type: activeConversation.type,
+        content: value,
+      })
+      return
+    }
+
+    if (!value && !selectedFile) return
 
     let uploadedUrl: string | undefined = undefined
 
@@ -868,12 +1048,19 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                         {onlineUsers.has(activeConversation.otherUserId) && <span className="absolute bottom-0 right-0 size-2.5 rounded-full border-2 border-background bg-green-500" />}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold hover:underline truncate">{activeConversation.name}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold hover:underline truncate">{activeConversation.name}</p>
+                          {activeConversation.threadStatus === 'ended' && (
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-4 border-amber-500/30 text-amber-600 bg-amber-500/10">
+                              Ended
+                            </Badge>
+                          )}
+                        </div>
                         <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                           {onlineUsers.has(activeConversation.otherUserId) ? (
                             <><span className="size-1.5 rounded-full bg-green-500" />Online</>
                           ) : (
-                            <><span className="size-1.5 rounded-full bg-muted-foreground" />Offline</>
+                            <><span className="size-1.5 rounded-full bg-muted-foreground" />{formatLastSeen(lastSeenMap[activeConversation.otherUserId])}</>
                           )}
                         </p>
                       </div>
@@ -948,6 +1135,37 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                           <Search className="mr-2 size-4" />
                           <span>Search Messages</span>
                         </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={() => {
+                            setActiveChatKey(null)
+                            setActiveThreadId(null)
+                            setEditingMessage(null)
+                            setReplyingToMessage(null)
+                          }}
+                          className="cursor-pointer"
+                        >
+                          <X className="mr-2 size-4" />
+                          <span>Close Chat</span>
+                        </DropdownMenuItem>
+                        {activeConversation?.threadStatus === 'ended' ? (
+                          <DropdownMenuItem
+                            onClick={() => reopenThreadMutation.mutate(activeConversation.id)}
+                            disabled={reopenThreadMutation.isPending}
+                            className="cursor-pointer text-emerald-600 focus:text-emerald-600"
+                          >
+                            <RotateCcw className="mr-2 size-4" />
+                            <span>Reopen Conversation</span>
+                          </DropdownMenuItem>
+                        ) : (
+                          <DropdownMenuItem
+                            onClick={() => setIsEndChatDialogOpen(true)}
+                            className="cursor-pointer text-destructive focus:text-destructive"
+                          >
+                            <Archive className="mr-2 size-4" />
+                            <span>End Conversation</span>
+                          </DropdownMenuItem>
+                        )}
                       </>
                     )}
                   </DropdownMenuContent>
@@ -1024,60 +1242,80 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                         )}
                       </div>
                     )}
-                    <div className={`rounded-2xl px-4 py-3 text-sm leading-6 relative ${isOwn ? 'rounded-tr-sm bg-primary text-primary-foreground' : 'rounded-tl-sm bg-muted'}`}>
-                      {item.reply_to && (
-                        <div className={`mb-2 rounded-lg p-2 text-xs border-l-2 ${isOwn ? 'bg-black/10 border-white/50 text-white' : 'bg-background border-primary text-foreground'}`}>
-                          <p className="font-semibold">{item.reply_to.sender?.firstname} {item.reply_to.sender?.lastname}</p>
-                          <p className="line-clamp-2 truncate opacity-80">{item.reply_to.message_content}</p>
-                        </div>
-                      )}
-                      {item.message_content}
-                      {item.attachment && (
-                        <div className="mt-2 overflow-hidden rounded-xl bg-background/10">
-                          {/\.(png|jpg|jpeg|gif|webp|svg)$/i.test(item.attachment) ? (
-                            <img 
-                              src={item.attachment} 
-                              alt="Attachment" 
-                              className="max-w-[200px] h-auto rounded-xl border border-border/20 cursor-pointer hover:opacity-90"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedImage(item.attachment);
-                              }}
-                            />
-                          ) : (
-                            <a 
-                              href={item.attachment} 
-                              target="_blank" 
-                              rel="noopener noreferrer" 
-                              className="flex items-center gap-2 p-2 hover:bg-background/20 rounded-xl transition-colors cursor-pointer"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                
-                                // 1. Trigger Download
-                                const downloadLink = document.createElement('a');
-                                downloadLink.href = item.attachment;
-                                downloadLink.download = new URLSearchParams(item.attachment.split('?')[1]).get('name') || 'download';
-                                document.body.appendChild(downloadLink);
-                                downloadLink.click();
-                                document.body.removeChild(downloadLink);
-                                
-                                // 2. Open in New Tab for viewing
-                                window.open(`/api/chat/view?file=${encodeURIComponent(item.attachment.split('?')[0])}`, '_blank');
-                              }}
-                            >
-                              <Paperclip className="size-4 shrink-0" />
-                              <span className="truncate max-w-[150px] text-xs font-medium underline-offset-4 hover:underline">
-                                {new URLSearchParams(item.attachment.split('?')[1]).get('name') || 'Download File'}
-                              </span>
-                            </a>
-                          )}
-                        </div>
-                      )}
-                    </div>
+                    <TwoFingerSwipeBubble className="max-w-full">
+                      <div className={`rounded-2xl px-4 py-3 text-sm leading-6 relative ${
+                        item.is_unsent
+                          ? 'border border-dashed border-border bg-muted/40 text-muted-foreground italic'
+                          : isOwn
+                            ? 'rounded-tr-sm bg-primary text-primary-foreground'
+                            : 'rounded-tl-sm bg-muted'
+                      }`}>
+                        {item.is_unsent ? (
+                          <span className="flex items-center gap-1.5 text-xs">
+                            <Ban className="size-3.5 shrink-0 opacity-70" />
+                            This message was unsent
+                          </span>
+                        ) : (
+                          <>
+                            {item.reply_to && (
+                              <div className={`mb-2 rounded-lg p-2 text-xs border-l-2 ${isOwn ? 'bg-black/10 border-white/50 text-white' : 'bg-background border-primary text-foreground'}`}>
+                                <p className="font-semibold">{item.reply_to.sender?.firstname} {item.reply_to.sender?.lastname}</p>
+                                <p className="line-clamp-2 truncate opacity-80">{item.reply_to.message_content}</p>
+                              </div>
+                            )}
+                            {item.message_content}
+                            {item.attachment && (
+                              <div className="mt-2 overflow-hidden rounded-xl bg-background/10">
+                                {/\.(png|jpg|jpeg|gif|webp|svg)$/i.test(item.attachment) ? (
+                                  <img 
+                                    src={item.attachment} 
+                                    alt="Attachment" 
+                                    className="max-w-[200px] h-auto rounded-xl border border-border/20 cursor-pointer hover:opacity-90"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedImage(item.attachment);
+                                    }}
+                                  />
+                                ) : (
+                                  <a 
+                                    href={item.attachment} 
+                                    target="_blank" 
+                                    rel="noopener noreferrer" 
+                                    className="flex items-center gap-2 p-2 hover:bg-background/20 rounded-xl transition-colors cursor-pointer"
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      
+                                      // 1. Trigger Download
+                                      const downloadLink = document.createElement('a');
+                                      downloadLink.href = item.attachment;
+                                      downloadLink.download = new URLSearchParams(item.attachment.split('?')[1]).get('name') || 'download';
+                                      document.body.appendChild(downloadLink);
+                                      downloadLink.click();
+                                      document.body.removeChild(downloadLink);
+                                      
+                                      // 2. Open in New Tab for viewing
+                                      window.open(`/api/chat/view?file=${encodeURIComponent(item.attachment.split('?')[0])}`, '_blank');
+                                    }}
+                                  >
+                                    <Paperclip className="size-4 shrink-0" />
+                                    <span className="truncate max-w-[150px] text-xs font-medium underline-offset-4 hover:underline">
+                                      {new URLSearchParams(item.attachment.split('?')[1]).get('name') || 'Download File'}
+                                    </span>
+                                  </a>
+                                )}
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </TwoFingerSwipeBubble>
                     <div className={`flex items-center gap-1.5 px-1 mt-1 ${isOwn ? 'flex-row-reverse' : ''}`}>
                       <span className="text-[10px] text-muted-foreground">{time}</span>
-                      {isOwn && (
+                      {item.is_edited && !item.is_unsent && (
+                        <span className="text-[10px] text-muted-foreground/80 italic">· Edited</span>
+                      )}
+                      {isOwn && !item.is_unsent && (
                         <span className="flex items-center">
                           {item.is_pending ? (
                             <Clock className="size-3 text-muted-foreground/60 animate-pulse" />
@@ -1088,16 +1326,82 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                           )}
                         </span>
                       )}
-                      <button 
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setReplyingToMessage(item);
-                        }}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground mx-1"
-                        aria-label="Reply to message"
-                      >
-                        <Reply className="size-3" />
-                      </button>
+                      {!item.is_pending && !item.is_unsent && (
+                        <>
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingMessage(null);
+                              setReplyingToMessage(item);
+                            }}
+                            className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground mx-0.5 cursor-pointer"
+                            aria-label="Reply to message"
+                            title="Reply"
+                          >
+                            <Reply className="size-3" />
+                          </button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              onClick={(e) => e.stopPropagation()}
+                              className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-0.5 rounded hover:bg-muted cursor-pointer"
+                              aria-label="Message actions"
+                            >
+                              <MoreHorizontal className="size-3.5" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align={isOwn ? 'end' : 'start'} className="w-40 text-xs">
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  setEditingMessage(null);
+                                  setReplyingToMessage(item);
+                                }}
+                                className="cursor-pointer"
+                              >
+                                <Reply className="mr-2 size-3.5" /> Reply
+                              </DropdownMenuItem>
+                              {item.message_content && (
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(item.message_content);
+                                    toast.success('Pesan disalin');
+                                  }}
+                                  className="cursor-pointer"
+                                >
+                                  <Copy className="mr-2 size-3.5" /> Copy
+                                </DropdownMenuItem>
+                              )}
+                              {isOwn && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  {!(activeConversation?.type === 'thread' && activeConversation?.threadStatus === 'ended') && (
+                                    <DropdownMenuItem
+                                      onClick={() => {
+                                        setReplyingToMessage(null);
+                                        setEditingMessage(item);
+                                        setMessage(item.message_content || '');
+                                      }}
+                                      className="cursor-pointer"
+                                    >
+                                      <Pencil className="mr-2 size-3.5 text-violet-500" /> Edit
+                                    </DropdownMenuItem>
+                                  )}
+                                  <DropdownMenuItem
+                                    onClick={() => setMessageToUnsend(item)}
+                                    className="cursor-pointer text-amber-600 focus:text-amber-600"
+                                  >
+                                    <Undo2 className="mr-2 size-3.5" /> Unsend
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => setMessageToDelete(item)}
+                                    className="cursor-pointer text-destructive focus:text-destructive"
+                                  >
+                                    <Trash2 className="mr-2 size-3.5" /> Delete
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1136,15 +1440,35 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
               </div>
             )}
 
-            {(selectedFile || replyingToMessage) && (
+            {(selectedFile || replyingToMessage || editingMessage) && (
               <div className="mb-2 p-3 bg-muted rounded-xl flex flex-col gap-2 relative text-sm">
+                {editingMessage && (
+                  <div className="flex justify-between items-center bg-background rounded-lg p-2 border-l-2 border-violet-500">
+                    <div className="overflow-hidden">
+                      <p className="text-xs font-semibold text-violet-500 flex items-center gap-1.5">
+                        <Pencil className="size-3" /> Editing message
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate max-w-[240px]">{editingMessage.message_content}</p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setEditingMessage(null)
+                        setMessage('')
+                      }}
+                      className="text-muted-foreground hover:text-foreground p-1 shrink-0 cursor-pointer"
+                      aria-label="Cancel edit"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                )}
                 {replyingToMessage && (
                   <div className="flex justify-between items-center bg-background rounded-lg p-2 border-l-2 border-primary">
                     <div className="overflow-hidden">
                       <p className="text-xs font-semibold text-primary">Replying to {replyingToMessage.sender?.firstname || replyingToMessage.sender?.name}</p>
                       <p className="text-xs text-muted-foreground truncate max-w-[200px]">{replyingToMessage.message_content}</p>
                     </div>
-                    <button onClick={() => setReplyingToMessage(null)} className="text-muted-foreground hover:text-foreground p-1 shrink-0">✕</button>
+                    <button onClick={() => setReplyingToMessage(null)} className="text-muted-foreground hover:text-foreground p-1 shrink-0 cursor-pointer"><X className="size-3.5" /></button>
                   </div>
                 )}
                 {selectedFile && (
@@ -1167,6 +1491,25 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
             )}
 
             {activeConversation ? (
+              activeConversation.type === 'thread' && activeConversation.threadStatus === 'ended' ? (
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Archive className="size-4 text-amber-500 shrink-0" />
+                    <span>Percakapan ini telah diakhiri. Riwayat chat tetap tersimpan.</span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={reopenThreadMutation.isPending}
+                    onClick={() => reopenThreadMutation.mutate(activeConversation.id)}
+                    className="gap-1.5 h-8 text-xs shrink-0"
+                  >
+                    {reopenThreadMutation.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCcw className="size-3.5" />}
+                    Reopen Conversation
+                  </Button>
+                </div>
+              ) : (
               <>
                 <div className="flex items-end gap-2 rounded-xl border border-border bg-background p-2">
               <input 
@@ -1236,15 +1579,24 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
               </button>
               <button 
                 onClick={handleSendMessage} 
-                disabled={sendMessageMutation.isPending || !activeConversation}
+                disabled={sendMessageMutation.isPending || editMessageMutation.isPending || isUploading || !activeConversation}
                 className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50" 
-                aria-label="Send message"
+                aria-label={editingMessage ? "Save edited message" : "Send message"}
               >
-                <Send className="size-4" />
+                {(sendMessageMutation.isPending || editMessageMutation.isPending) ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : editingMessage ? (
+                  <Check className="size-4" />
+                ) : (
+                  <Send className="size-4" />
+                )}
               </button>
             </div>
-                <p className="mt-2 px-1 text-[10px] text-muted-foreground">Press Enter to send · Shift + Enter for a new line</p>
+                <p className="mt-2 px-1 text-[10px] text-muted-foreground">
+                  {editingMessage ? 'Press Enter to save changes · Click X above to cancel' : 'Press Enter to send · Shift + Enter for a new line'}
+                </p>
               </>
+              )
             ) : (
               <div className="py-2.5 text-center text-xs text-muted-foreground bg-muted/20 rounded-xl border border-dashed border-border/60">
                 Pilih percakapan untuk mulai mengetik pesan
@@ -1479,7 +1831,7 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                       </Badge>
                       <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[10px] text-accent-foreground">
                         <span className={`size-1.5 rounded-full ${onlineUsers.has(activeConversation.otherUserId) ? 'bg-green-500' : 'bg-muted-foreground'}`} />
-                        {onlineUsers.has(activeConversation.otherUserId) ? 'Online' : 'Offline'}
+                        {onlineUsers.has(activeConversation.otherUserId) ? 'Online' : formatLastSeen(lastSeenMap[activeConversation.otherUserId])}
                       </span>
                     </div>
                   </div>
@@ -1626,6 +1978,92 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
           }}
         />
       )}
+
+      {/* Confirm Delete Message */}
+      <ConfirmDeleteDialog
+        open={!!messageToDelete}
+        onOpenChange={(open) => !open && setMessageToDelete(null)}
+        onConfirm={async () => {
+          if (messageToDelete && activeConversation) {
+            await deleteMessageMutation.mutateAsync({
+              messageId: Number(messageToDelete.id),
+              type: activeConversation.type,
+            })
+          }
+        }}
+        title="Hapus Pesan?"
+        description="Pesan yang dihapus akan hilang dari percakapan untuk semua peserta."
+        isLoading={deleteMessageMutation.isPending}
+      />
+
+      {/* Confirm Unsend Message */}
+      <Dialog open={!!messageToUnsend} onOpenChange={(open) => !open && setMessageToUnsend(null)}>
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Undo2 className="size-4 text-amber-500" /> Tarik Pesan (Unsend)?
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Pesan ini akan ditarik dan digantikan dengan keterangan &ldquo;This message was unsent&rdquo; untuk semua peserta.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => setMessageToUnsend(null)} disabled={unsendMessageMutation.isPending}>
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="default"
+              className="bg-amber-600 hover:bg-amber-700 text-white gap-1.5"
+              disabled={unsendMessageMutation.isPending}
+              onClick={() => {
+                if (messageToUnsend && activeConversation) {
+                  unsendMessageMutation.mutate({
+                    messageId: Number(messageToUnsend.id),
+                    type: activeConversation.type,
+                  })
+                }
+              }}
+            >
+              {unsendMessageMutation.isPending && <Loader2 className="size-3.5 animate-spin" />}
+              Tarik Pesan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm End Conversation */}
+      <Dialog open={isEndChatDialogOpen} onOpenChange={setIsEndChatDialogOpen}>
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Archive className="size-4 text-destructive" /> Akhiri Percakapan?
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Percakapan akan ditandai selesai untuk kedua pihak. Riwayat pesan tetap tersimpan dan dapat dibuka kembali kapan saja.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button type="button" variant="outline" onClick={() => setIsEndChatDialogOpen(false)} disabled={endThreadMutation.isPending}>
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              className="gap-1.5"
+              disabled={endThreadMutation.isPending}
+              onClick={() => {
+                if (activeConversation?.type === 'thread') {
+                  endThreadMutation.mutate(activeConversation.id)
+                }
+              }}
+            >
+              {endThreadMutation.isPending && <Loader2 className="size-3.5 animate-spin" />}
+              Akhiri Percakapan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

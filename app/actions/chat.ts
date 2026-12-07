@@ -6,6 +6,28 @@ import { requireAuth, requirePermission } from '@/lib/auth/authorization'
 import { cleanUserName, parseUserInfo } from '@/lib/utils'
 import { notifyChatMessage, notifyIncomingCall } from '@/app/actions/notifications'
 
+async function assertThreadParticipant(threadId: number, uid: number) {
+  const thread = await prisma.chatThread.findUnique({
+    where: { id: threadId },
+    select: { id: true, user1_id: true, user2_id: true, status: true, ended_by: true }
+  })
+  if (!thread || (thread.user1_id !== uid && thread.user2_id !== uid)) {
+    throw new Error('Unauthorized: You are not a participant of this conversation')
+  }
+  return thread
+}
+
+async function assertGroupMember(groupId: number, uid: number) {
+  const membership = await prisma.group_members.findFirst({
+    where: { group_id: groupId, user_id: uid },
+    select: { id: true, is_admin: true }
+  })
+  if (!membership) {
+    throw new Error('Unauthorized: You are not a member of this group')
+  }
+  return membership
+}
+
 export async function getUnreadChatCount() {
   try {
     const user = await requireAuth();
@@ -70,6 +92,7 @@ export async function getConversations(userId: number | string) {
         } 
       },
       messages: {
+        where: { is_deleted: false },
         orderBy: { created_at: 'desc' },
         take: 1
       },
@@ -77,6 +100,8 @@ export async function getConversations(userId: number | string) {
         select: {
           messages: {
             where: {
+              is_deleted: false,
+              is_unsent: false,
               is_read: false,
               sender_id: { not: uid }
             }
@@ -93,6 +118,11 @@ export async function getConversations(userId: number | string) {
     const otherUser = t.user1_id === uid ? t.user2 : t.user1
     const lastMessage = t.messages[0]
     const { displayName, position, initials } = parseUserInfo(otherUser.firstname, otherUser.lastname, otherUser.role?.name)
+    const previewText = lastMessage
+      ? (lastMessage.is_unsent
+          ? 'This message was unsent'
+          : (lastMessage.message_content || (lastMessage.attachment ? 'Sent an attachment' : 'No messages yet')))
+      : 'No messages yet'
     
     return {
       id: t.id,
@@ -101,12 +131,14 @@ export async function getConversations(userId: number | string) {
       name: displayName,
       initials,
       avatar: otherUser.avatar,
-      preview: lastMessage?.message_content || (lastMessage?.attachment ? 'Sent an attachment' : 'No messages yet'),
+      preview: previewText,
       time: lastMessage?.created_at || t.last_message_at,
       otherUserId: otherUser.id,
       email: otherUser.email,
       role: position,
       status: otherUser.status || 'active',
+      threadStatus: t.status || 'active',
+      endedBy: t.ended_by ?? null,
       unreadCount: t._count.messages
     }
   });
@@ -118,6 +150,7 @@ export async function getConversations(userId: number | string) {
       chat_groups: {
         include: {
           messages: {
+            where: { is_deleted: false },
             orderBy: { created_at: 'desc' },
             take: 1,
             include: {
@@ -159,9 +192,11 @@ export async function getConversations(userId: number | string) {
 
     const senderName = lastMsg?.sender ? cleanUserName(lastMsg.sender.firstname) : '';
     const preview = lastMsg
-      ? (lastMsg.attachment && !lastMsg.message_content 
-          ? `${senderName ? `${senderName}: ` : ''}Sent an attachment` 
-          : `${senderName ? `${senderName}: ` : ''}${lastMsg.message_content}`)
+      ? (lastMsg.is_unsent
+          ? `${senderName ? `${senderName}: ` : ''}This message was unsent`
+          : (lastMsg.attachment && !lastMsg.message_content
+              ? `${senderName ? `${senderName}: ` : ''}Sent an attachment`
+              : `${senderName ? `${senderName}: ` : ''}${lastMsg.message_content}`))
       : 'No messages yet';
 
     const members = group.group_members.map(gm => {
@@ -203,6 +238,7 @@ export async function getConversations(userId: number | string) {
 export async function markThreadAsRead(threadId: number) {
   const user = await requireAuth();
   const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : user.id;
+  await assertThreadParticipant(threadId, uid);
 
   // Mark all unread messages in the thread not sent by current user as read
   const result = await prisma.chatMessage.updateMany({
@@ -228,6 +264,7 @@ export async function markThreadAsRead(threadId: number) {
 export async function triggerTyping(threadId: number) {
   const user = await requireAuth();
   const uid = typeof user.id === 'string' ? parseInt(user.id) : user.id;
+  await assertThreadParticipant(threadId, uid);
   
   await pusherServer.trigger(`private-thread-${threadId}`, 'typing', { threadId, senderId: uid });
   return { success: true };
@@ -235,11 +272,14 @@ export async function triggerTyping(threadId: number) {
 
 export async function getMessages(threadId: number) {
   const user = await requireAuth();
+  const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+  await assertThreadParticipant(threadId, uid);
+
   const messages = await prisma.chatMessage.findMany({
-    where: { thread_id: threadId },
+    where: { thread_id: threadId, is_deleted: false },
     include: {
       sender: { select: { id: true, firstname: true, lastname: true, avatar: true } },
-      reply_to: { select: { id: true, message_content: true, attachment: true, sender: { select: { firstname: true, lastname: true } } } }
+      reply_to: { select: { id: true, message_content: true, attachment: true, is_unsent: true, is_deleted: true, sender: { select: { firstname: true, lastname: true } } } }
     },
   })
 
@@ -247,8 +287,20 @@ export async function getMessages(threadId: number) {
     where: { thread_id: threadId },
   })
 
+  const sanitizedMessages = messages.map((m) => ({
+    ...m,
+    message_content: m.is_unsent ? '' : m.message_content,
+    attachment: m.is_unsent ? null : m.attachment,
+    reply_to: m.reply_to
+      ? {
+          ...m.reply_to,
+          message_content: m.reply_to.is_unsent || m.reply_to.is_deleted ? 'This message was unsent' : m.reply_to.message_content,
+        }
+      : null,
+  }))
+
   const combined = [
-    ...messages,
+    ...sanitizedMessages,
     ...calls.map(c => ({
       id: `call-${c.id}`,
       is_call: true,
@@ -269,6 +321,14 @@ export async function getMessages(threadId: number) {
 export async function sendMessage(threadId: number, senderId: number, content: string, attachment?: string, replyToId?: number) {
   const user = await requireAuth();
   const uid = typeof user.id === 'string' ? parseInt(user.id) : user.id;
+  const thread = await assertThreadParticipant(threadId, uid);
+  if (thread.status === 'ended') {
+    throw new Error('Percakapan ini telah diakhiri. Buka kembali percakapan untuk mengirim pesan.');
+  }
+  const cleanContent = (content || '').trim();
+  if (!cleanContent && !attachment) {
+    throw new Error('Message cannot be empty');
+  }
 
   // Execute message creation and thread timestamp update in parallel
   const [message, updatedThread] = await Promise.all([
@@ -574,9 +634,10 @@ export async function getGroupMessages(groupId: number | string) {
   const user = await requireAuth();
   const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
   const gid = typeof groupId === 'string' ? parseInt(groupId, 10) : Number(groupId);
+  await assertGroupMember(gid, uid);
 
   const messages = await prisma.groupMessage.findMany({
-    where: { group_id: gid },
+    where: { group_id: gid, is_deleted: false },
     include: {
       sender: {
         select: {
@@ -595,9 +656,13 @@ export async function getGroupMessages(groupId: number | string) {
     id: m.id,
     group_id: m.group_id,
     sender_id: m.sender_id,
-    message_content: m.message_content,
-    attachment: m.attachment,
+    message_content: m.is_unsent ? '' : m.message_content,
+    attachment: m.is_unsent ? null : m.attachment,
     created_at: m.created_at,
+    is_edited: m.is_edited,
+    edited_at: m.edited_at,
+    is_unsent: m.is_unsent,
+    unsent_at: m.unsent_at,
     sender: {
       id: m.sender.id,
       name: `${cleanUserName(m.sender.firstname)} ${cleanUserName(m.sender.lastname)}`.trim(),
@@ -611,6 +676,11 @@ export async function sendGroupMessage(groupId: number | string, senderId: numbe
   const user = await requireAuth();
   const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
   const gid = typeof groupId === 'string' ? parseInt(groupId, 10) : Number(groupId);
+  await assertGroupMember(gid, uid);
+  const cleanContent = (content || '').trim();
+  if (!cleanContent && !attachmentUrl) {
+    throw new Error('Message cannot be empty');
+  }
 
   const [msg] = await Promise.all([
     prisma.groupMessage.create({
@@ -693,6 +763,7 @@ export async function markGroupAsRead(groupId: number | string) {
   const user = await requireAuth();
   const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
   const gid = typeof groupId === 'string' ? parseInt(groupId, 10) : Number(groupId);
+  await assertGroupMember(gid, uid);
 
   await prisma.user_group_read_status.upsert({
     where: {
@@ -750,6 +821,7 @@ export async function triggerGroupTyping(groupId: number | string, senderName: s
   const user = await requireAuth();
   const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
   const gid = typeof groupId === 'string' ? parseInt(groupId, 10) : Number(groupId);
+  await assertGroupMember(gid, uid);
 
   await pusherServer.trigger(`private-group-${gid}`, 'typing', { groupId: gid, senderId: uid, senderName });
   return { success: true };
@@ -970,4 +1042,321 @@ export async function createGroupCallSession(groupId: number, callerId: number, 
   }
 
   return { room_name: roomName, type };
+}
+
+// ─── Message Management (Edit / Unsend / Delete) & Thread Lifecycle ───────────
+
+export async function editChatMessage(input: {
+  messageId: number;
+  type: 'thread' | 'group';
+  content: string;
+}) {
+  const user = await requireAuth();
+  const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+  const cleanContent = (input.content || '').trim();
+  if (!cleanContent) {
+    return { success: false, error: 'Pesan tidak boleh kosong' };
+  }
+
+  try {
+    if (input.type === 'group') {
+      const existing = await prisma.groupMessage.findUnique({
+        where: { id: Number(input.messageId) },
+      });
+      if (!existing || existing.is_deleted) {
+        return { success: false, error: 'Pesan tidak ditemukan' };
+      }
+      await assertGroupMember(existing.group_id, uid);
+      if (existing.sender_id !== uid) {
+        return { success: false, error: 'Anda tidak memiliki izin mengedit pesan ini' };
+      }
+      if (existing.is_unsent) {
+        return { success: false, error: 'Pesan yang sudah ditarik tidak dapat diedit' };
+      }
+
+      const updated = await prisma.groupMessage.update({
+        where: { id: existing.id },
+        data: {
+          message_content: cleanContent,
+          is_edited: true,
+          edited_at: new Date(),
+        },
+      });
+
+      const payload = {
+        id: updated.id,
+        group_id: updated.group_id,
+        type: 'group',
+        message_content: updated.message_content,
+        is_edited: true,
+        edited_at: updated.edited_at,
+      };
+      await pusherServer.trigger(`private-group-${existing.group_id}`, 'message:updated', payload).catch(() => {});
+      return { success: true, data: payload };
+    }
+
+    const existing = await prisma.chatMessage.findUnique({
+      where: { id: Number(input.messageId) },
+      include: { thread: { select: { user1_id: true, user2_id: true, status: true } } },
+    });
+    if (!existing || existing.is_deleted) {
+      return { success: false, error: 'Pesan tidak ditemukan' };
+    }
+    if (existing.thread.user1_id !== uid && existing.thread.user2_id !== uid) {
+      return { success: false, error: 'Unauthorized' };
+    }
+    if (existing.sender_id !== uid) {
+      return { success: false, error: 'Anda tidak memiliki izin mengedit pesan ini' };
+    }
+    if (existing.is_unsent) {
+      return { success: false, error: 'Pesan yang sudah ditarik tidak dapat diedit' };
+    }
+    if (existing.thread.status === 'ended') {
+      return { success: false, error: 'Percakapan telah diakhiri' };
+    }
+
+    const updated = await prisma.chatMessage.update({
+      where: { id: existing.id },
+      data: {
+        message_content: cleanContent,
+        is_edited: true,
+        edited_at: new Date(),
+      },
+    });
+
+    const receiverId = existing.thread.user1_id === uid ? existing.thread.user2_id : existing.thread.user1_id;
+    const payload = {
+      id: updated.id,
+      thread_id: updated.thread_id,
+      type: 'thread',
+      message_content: updated.message_content,
+      is_edited: true,
+      edited_at: updated.edited_at,
+    };
+
+    await Promise.allSettled([
+      pusherServer.trigger(`private-thread-${existing.thread_id}`, 'message:updated', payload),
+      pusherServer.trigger(`private-user-${receiverId}`, 'chat:message-updated', payload),
+    ]);
+
+    return { success: true, data: payload };
+  } catch (error: any) {
+    return { success: false, error: error.message || 'Gagal mengedit pesan' };
+  }
+}
+
+export async function unsendChatMessage(input: {
+  messageId: number;
+  type: 'thread' | 'group';
+}) {
+  const user = await requireAuth();
+  const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+
+  try {
+    if (input.type === 'group') {
+      const existing = await prisma.groupMessage.findUnique({
+        where: { id: Number(input.messageId) },
+      });
+      if (!existing || existing.is_deleted) {
+        return { success: false, error: 'Pesan tidak ditemukan' };
+      }
+      await assertGroupMember(existing.group_id, uid);
+      if (existing.sender_id !== uid) {
+        return { success: false, error: 'Anda hanya dapat menarik pesan milik sendiri' };
+      }
+
+      const updated = await prisma.groupMessage.update({
+        where: { id: existing.id },
+        data: {
+          is_unsent: true,
+          unsent_at: new Date(),
+          message_content: '',
+          attachment: null,
+        },
+      });
+
+      const payload = {
+        id: updated.id,
+        group_id: updated.group_id,
+        type: 'group',
+        is_unsent: true,
+        unsent_at: updated.unsent_at,
+      };
+      await pusherServer.trigger(`private-group-${existing.group_id}`, 'message:unsent', payload).catch(() => {});
+      return { success: true, data: payload };
+    }
+
+    const existing = await prisma.chatMessage.findUnique({
+      where: { id: Number(input.messageId) },
+      include: { thread: { select: { user1_id: true, user2_id: true } } },
+    });
+    if (!existing || existing.is_deleted) {
+      return { success: false, error: 'Pesan tidak ditemukan' };
+    }
+    if (existing.thread.user1_id !== uid && existing.thread.user2_id !== uid) {
+      return { success: false, error: 'Unauthorized' };
+    }
+    if (existing.sender_id !== uid) {
+      return { success: false, error: 'Anda hanya dapat menarik pesan milik sendiri' };
+    }
+
+    const updated = await prisma.chatMessage.update({
+      where: { id: existing.id },
+      data: {
+        is_unsent: true,
+        unsent_at: new Date(),
+        message_content: '',
+        attachment: null,
+      },
+    });
+
+    const receiverId = existing.thread.user1_id === uid ? existing.thread.user2_id : existing.thread.user1_id;
+    const payload = {
+      id: updated.id,
+      thread_id: updated.thread_id,
+      type: 'thread',
+      is_unsent: true,
+      unsent_at: updated.unsent_at,
+    };
+
+    await Promise.allSettled([
+      pusherServer.trigger(`private-thread-${existing.thread_id}`, 'message:unsent', payload),
+      pusherServer.trigger(`private-user-${receiverId}`, 'chat:message-unsent', payload),
+    ]);
+
+    return { success: true, data: payload };
+  } catch (error: any) {
+    return { success: false, error: error.message || 'Gagal menarik pesan' };
+  }
+}
+
+export async function deleteChatMessage(input: {
+  messageId: number;
+  type: 'thread' | 'group';
+}) {
+  const user = await requireAuth();
+  const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+
+  try {
+    if (input.type === 'group') {
+      const existing = await prisma.groupMessage.findUnique({
+        where: { id: Number(input.messageId) },
+      });
+      if (!existing || existing.is_deleted) {
+        return { success: false, error: 'Pesan tidak ditemukan' };
+      }
+      await assertGroupMember(existing.group_id, uid);
+      if (existing.sender_id !== uid) {
+        return { success: false, error: 'Anda hanya dapat menghapus pesan milik sendiri' };
+      }
+
+      await prisma.groupMessage.update({
+        where: { id: existing.id },
+        data: { is_deleted: true, deleted_at: new Date() },
+      });
+
+      const payload = { id: existing.id, group_id: existing.group_id, type: 'group' };
+      await pusherServer.trigger(`private-group-${existing.group_id}`, 'message:deleted', payload).catch(() => {});
+      return { success: true, data: payload };
+    }
+
+    const existing = await prisma.chatMessage.findUnique({
+      where: { id: Number(input.messageId) },
+      include: { thread: { select: { user1_id: true, user2_id: true } } },
+    });
+    if (!existing || existing.is_deleted) {
+      return { success: false, error: 'Pesan tidak ditemukan' };
+    }
+    if (existing.thread.user1_id !== uid && existing.thread.user2_id !== uid) {
+      return { success: false, error: 'Unauthorized' };
+    }
+    if (existing.sender_id !== uid) {
+      return { success: false, error: 'Anda hanya dapat menghapus pesan milik sendiri' };
+    }
+
+    await prisma.chatMessage.update({
+      where: { id: existing.id },
+      data: { is_deleted: true, deleted_at: new Date() },
+    });
+
+    const receiverId = existing.thread.user1_id === uid ? existing.thread.user2_id : existing.thread.user1_id;
+    const payload = { id: existing.id, thread_id: existing.thread_id, type: 'thread' };
+
+    await Promise.allSettled([
+      pusherServer.trigger(`private-thread-${existing.thread_id}`, 'message:deleted', payload),
+      pusherServer.trigger(`private-user-${receiverId}`, 'chat:message-deleted', payload),
+    ]);
+
+    return { success: true, data: payload };
+  } catch (error: any) {
+    return { success: false, error: error.message || 'Gagal menghapus pesan' };
+  }
+}
+
+export async function endChatThread(threadId: number) {
+  const user = await requireAuth();
+  const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+
+  try {
+    const thread = await assertThreadParticipant(Number(threadId), uid);
+    const updated = await prisma.chatThread.update({
+      where: { id: thread.id },
+      data: {
+        status: 'ended',
+        ended_by: uid,
+        ended_at: new Date(),
+      },
+    });
+
+    const payload = {
+      threadId: updated.id,
+      status: 'ended',
+      endedBy: uid,
+      endedAt: updated.ended_at,
+    };
+
+    await Promise.allSettled([
+      pusherServer.trigger(`private-thread-${thread.id}`, 'thread:status', payload),
+      pusherServer.trigger(`private-user-${thread.user1_id}`, 'chat:thread-status', payload),
+      pusherServer.trigger(`private-user-${thread.user2_id}`, 'chat:thread-status', payload),
+    ]);
+
+    return { success: true, data: payload };
+  } catch (error: any) {
+    return { success: false, error: error.message || 'Gagal mengakhiri percakapan' };
+  }
+}
+
+export async function reopenChatThread(threadId: number) {
+  const user = await requireAuth();
+  const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+
+  try {
+    const thread = await assertThreadParticipant(Number(threadId), uid);
+    const updated = await prisma.chatThread.update({
+      where: { id: thread.id },
+      data: {
+        status: 'active',
+        ended_by: null,
+        ended_at: null,
+      },
+    });
+
+    const payload = {
+      threadId: updated.id,
+      status: 'active',
+      endedBy: null,
+      endedAt: null,
+    };
+
+    await Promise.allSettled([
+      pusherServer.trigger(`private-thread-${thread.id}`, 'thread:status', payload),
+      pusherServer.trigger(`private-user-${thread.user1_id}`, 'chat:thread-status', payload),
+      pusherServer.trigger(`private-user-${thread.user2_id}`, 'chat:thread-status', payload),
+    ]);
+
+    return { success: true, data: payload };
+  } catch (error: any) {
+    return { success: false, error: error.message || 'Gagal membuka kembali percakapan' };
+  }
 }

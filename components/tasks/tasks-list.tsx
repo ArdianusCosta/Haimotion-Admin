@@ -79,7 +79,7 @@ export function TasksList({ onEditTask }: { onEditTask: (task: Task) => void }) 
   const nextWeekStr = getNextWeekStr()
 
   const tasksToday = filteredTasks.filter(t => t.dueDate === todayStr && t.status !== 5)
-  const tasksThisWeek = filteredTasks.filter(t => t.dueDate > todayStr && t.dueDate <= nextWeekStr && t.status !== 5)
+  const tasksThisWeek = filteredTasks.filter(t => t.dueDate && t.dueDate > todayStr && t.dueDate <= nextWeekStr && t.status !== 5)
   const tasksLater = filteredTasks.filter(t => (!t.dueDate || t.dueDate > nextWeekStr) && t.status !== 5)
   const tasksOverdue = filteredTasks.filter(t => t.dueDate && t.dueDate < todayStr && t.status !== 5)
   const tasksCompleted = filteredTasks.filter(t => t.status === 5)
@@ -173,28 +173,53 @@ export function TasksList({ onEditTask }: { onEditTask: (task: Task) => void }) 
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 pr-2">
+              <div className="flex items-center gap-3.5 pr-2 shrink-0">
                 {task.referenceLinks && task.referenceLinks.trim().length > 0 && (
                   <div className="flex items-center gap-1 text-primary/80 text-xs font-medium" title="Has design reference link">
                     <Link2 className="size-3.5" />
                   </div>
                 )}
-                {task.commentCount && task.commentCount > 0 && (
-                  <div className="flex items-center gap-1 text-muted-foreground text-xs font-medium">
+                {(task.commentCount ?? 0) > 0 && (
+                  <div className="flex items-center gap-1 text-muted-foreground text-xs font-medium" title={`${task.commentCount} comments`}>
                     <MessageSquare className="size-3.5" /> {task.commentCount}
                   </div>
                 )}
-                
-                {task.assignees.length > 0 && (
-                  <div className="flex -space-x-1.5 opacity-90 group-hover:opacity-100 transition-opacity">
-                    {task.assignees.map((a: any) => (
-                      <Avatar key={a.id} className="size-[22px] border border-background" title={a.name}>
-                        {a.avatar && <AvatarImage src={a.avatar} alt={a.name} className="object-cover size-full" />}
-                        <AvatarFallback className="bg-primary/10 text-primary text-[9px] font-bold">{a.initials}</AvatarFallback>
-                      </Avatar>
-                    ))}
+
+                {task.creator && (
+                  <div
+                    className="hidden sm:flex items-center gap-1.5 text-[11px] text-muted-foreground"
+                    title={`Created by: ${task.creator.name}`}
+                  >
+                    <span className="text-[10px] uppercase tracking-wider text-muted-foreground/60">By</span>
+                    <Avatar className="size-[22px] border border-border/60">
+                      {task.creator.avatar && <AvatarImage src={task.creator.avatar} alt={task.creator.name} className="object-cover size-full" />}
+                      <AvatarFallback className="bg-muted text-foreground/80 text-[9px] font-bold">{task.creator.initials}</AvatarFallback>
+                    </Avatar>
                   </div>
                 )}
+                
+                <div
+                  className="flex items-center gap-1.5"
+                  title={task.assignees.length > 0 ? `Assigned: ${task.assignees.map((a: any) => a.name).join(', ')}` : 'Unassigned'}
+                >
+                  {task.assignees.length > 0 ? (
+                    <div className="flex -space-x-1.5 opacity-95 group-hover:opacity-100 transition-opacity">
+                      {task.assignees.slice(0, 3).map((a: any) => (
+                        <Avatar key={a.id} className="size-[24px] border border-background ring-1 ring-primary/20" title={`Assigned: ${a.name}`}>
+                          {a.avatar && <AvatarImage src={a.avatar} alt={a.name} className="object-cover size-full" />}
+                          <AvatarFallback className="bg-primary/15 text-primary text-[9px] font-bold">{a.initials}</AvatarFallback>
+                        </Avatar>
+                      ))}
+                      {task.assignees.length > 3 && (
+                        <div className="size-[24px] rounded-full bg-muted border border-background flex items-center justify-center text-[9px] font-bold text-muted-foreground">
+                          +{task.assignees.length - 3}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-[10px] text-muted-foreground/50 italic hidden sm:inline">Unassigned</span>
+                  )}
+                </div>
                 
                 <div className="flex shrink-0 items-center opacity-0 group-hover:opacity-100 transition-opacity ml-1">
                   <DropdownMenu>

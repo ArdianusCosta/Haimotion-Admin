@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getCrmDeals,
@@ -10,11 +11,10 @@ import {
   deleteCrmDeal,
   getCrmPipelines,
   getCrmClients,
-  getCrmLeads,
   getCrmUsers
 } from '@/app/actions/crm'
 import { Button } from '@/components/ui/button'
-import { Plus, MoreHorizontal, DollarSign, TrendingUp, Layers, Edit, Trash, Eye, Calendar, User, Briefcase, Target } from 'lucide-react'
+import { Plus, MoreHorizontal, DollarSign, TrendingUp, Layers, Edit, Trash, Eye, Calendar, User, Briefcase, Target, FolderPlus } from 'lucide-react'
 import { formatRupiah } from '@/lib/currency'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -53,6 +53,7 @@ const STAGE_BADGE_COLORS = [
 ]
 
 export function CrmPipelinePage() {
+  const router = useRouter()
   const queryClient = useQueryClient()
   const [draggedDealId, setDraggedDealId] = useState<number | null>(null)
   const [dragOverStageId, setDragOverStageId] = useState<number | null>(null)
@@ -64,9 +65,7 @@ export function CrmPipelinePage() {
     stage_id: '',
     value: '',
     client_id: '',
-    lead_id: '',
     assigned_user_id: '',
-    probability: '20',
     expected_close: ''
   })
 
@@ -78,9 +77,7 @@ export function CrmPipelinePage() {
     stage_id: '',
     value: '',
     client_id: '',
-    lead_id: '',
     assigned_user_id: '',
-    probability: '20',
     expected_close: ''
   })
 
@@ -102,7 +99,7 @@ export function CrmPipelinePage() {
   })
 
   const activePipeline = pipelines?.[0]
-  const stages = activePipeline?.stages || []
+  const allStages = activePipeline?.stages || []
 
   const { data: deals, isLoading } = useQuery({
     queryKey: ['crmDeals'],
@@ -113,19 +110,16 @@ export function CrmPipelinePage() {
     }
   })
 
+  // Hide legacy New/Qualified columns unless existing deals are still in them
+  const stages = allStages.filter((stage: any) => {
+    if (stage.name !== 'New' && stage.name !== 'Qualified') return true
+    return (deals || []).some((d: any) => d.stage_id === stage.id || d.stage === stage.name)
+  })
+
   const { data: clients } = useQuery({
     queryKey: ['crmClients'],
     queryFn: async () => {
       const res = await getCrmClients()
-      if (!res.success) return []
-      return res.data || []
-    }
-  })
-
-  const { data: leads } = useQuery({
-    queryKey: ['crmLeads'],
-    queryFn: async () => {
-      const res = await getCrmLeads()
       if (!res.success) return []
       return res.data || []
     }
@@ -160,7 +154,7 @@ export function CrmPipelinePage() {
       if (res.success) {
         toast.success('Deal created successfully')
         setIsCreateOpen(false)
-        setFormData({ title: '', stage_id: '', value: '', client_id: '', lead_id: '', assigned_user_id: '', probability: '20', expected_close: '' })
+        setFormData({ title: '', stage_id: '', value: '', client_id: '', assigned_user_id: '', expected_close: '' })
         queryClient.invalidateQueries({ queryKey: ['crmDeals'] })
         queryClient.invalidateQueries({ queryKey: ['crmStats'] })
       } else {
@@ -207,7 +201,7 @@ export function CrmPipelinePage() {
 
     createMutation.mutate({
       ...formData,
-      stage: selectedStage?.name || 'New',
+      stage: selectedStage?.name || 'Proposal',
       stage_id: selectedStage ? Number(selectedStage.id) : null,
       pipeline_id: activePipeline.id
     })
@@ -225,9 +219,7 @@ export function CrmPipelinePage() {
       stage_id: deal.stage_id ? String(deal.stage_id) : '',
       value: deal.value ? String(deal.value) : '',
       client_id: deal.client_id ? String(deal.client_id) : '',
-      lead_id: deal.lead_id ? String(deal.lead_id) : '',
       assigned_user_id: deal.assigned_user_id ? String(deal.assigned_user_id) : '',
-      probability: deal.probability ? String(deal.probability) : '20',
       expected_close: deal.expected_close ? new Date(deal.expected_close).toISOString().split('T')[0] : ''
     })
     setIsEditOpen(true)
@@ -378,6 +370,20 @@ export function CrmPipelinePage() {
                               <DropdownMenuItem onClick={() => handleOpenEdit(deal)} className="cursor-pointer">
                                 <Edit className="mr-2 h-3.5 w-3.5 text-violet-500" /> Edit Deal
                               </DropdownMenuItem>
+                              {deal.client_id && (
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    const params = new URLSearchParams()
+                                    params.set('client_id', String(deal.client_id))
+                                    if (deal.client?.company_name) params.set('client_name', deal.client.company_name)
+                                    if (deal.title) params.set('name', deal.title)
+                                    router.push(`/project/create?${params.toString()}`)
+                                  }}
+                                  className="cursor-pointer"
+                                >
+                                  <FolderPlus className="mr-2 h-3.5 w-3.5 text-emerald-500" /> Create Project
+                                </DropdownMenuItem>
+                              )}
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 className="text-destructive focus:text-destructive cursor-pointer"
@@ -420,6 +426,22 @@ export function CrmPipelinePage() {
                             </div>
                           )}
                         </div>
+                        {(stage.name === 'Won' || deal.stage === 'Won') && deal.client_id && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              const params = new URLSearchParams()
+                              params.set('client_id', String(deal.client_id))
+                              if (deal.client?.company_name) params.set('client_name', deal.client.company_name)
+                              if (deal.title) params.set('name', deal.title)
+                              router.push(`/project/create?${params.toString()}`)
+                            }}
+                            className="mt-2.5 w-full flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 border border-emerald-500/20 transition-colors cursor-pointer"
+                          >
+                            <FolderPlus className="h-3 w-3" /> Create Project
+                          </button>
+                        )}
                       </div>
                     ))
                   )}
@@ -491,20 +513,6 @@ export function CrmPipelinePage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Or Attach Lead</Label>
-                <Select value={formData.lead_id || ''} onValueChange={v => setFormData({ ...formData, lead_id: v || '' })}>
-                  <SelectTrigger><SelectValue placeholder="Select lead" /></SelectTrigger>
-                  <SelectContent>
-                    {leads?.map((l: any) => (
-                      <SelectItem key={l.id} value={l.id.toString()}>{l.name} {l.company ? `(${l.company})` : ''}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Assigned PIC</Label>
                 <Select value={formData.assigned_user_id || ''} onValueChange={v => setFormData({ ...formData, assigned_user_id: v || '' })}>
                   <SelectTrigger><SelectValue placeholder="Select member" /></SelectTrigger>
@@ -515,11 +523,11 @@ export function CrmPipelinePage() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
 
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Expected Close</Label>
-                <Input type="date" value={formData.expected_close} onChange={e => setFormData({ ...formData, expected_close: e.target.value })} />
-              </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Expected Close Date</Label>
+              <Input type="date" value={formData.expected_close} onChange={e => setFormData({ ...formData, expected_close: e.target.value })} />
             </div>
 
             <DialogFooter className="gap-2 pt-2">
@@ -639,10 +647,6 @@ export function CrmPipelinePage() {
                 <span className="font-semibold">{selectedDealForView.client?.company_name || '—'}</span>
               </div>
               <div className="flex justify-between py-1.5 border-b border-border/40">
-                <span className="text-muted-foreground">Attached Lead:</span>
-                <span className="font-semibold">{selectedDealForView.lead?.name || '—'}</span>
-              </div>
-              <div className="flex justify-between py-1.5 border-b border-border/40">
                 <span className="text-muted-foreground">Assigned Sales / PIC:</span>
                 <span className="font-semibold">{selectedDealForView.assigned_user ? `${selectedDealForView.assigned_user.firstname} ${selectedDealForView.assigned_user.lastname || ''}` : 'Unassigned'}</span>
               </div>
@@ -652,7 +656,24 @@ export function CrmPipelinePage() {
               </div>
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="gap-2">
+            {selectedDealForView?.client_id && (
+              <Button
+                type="button"
+                variant="default"
+                className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                onClick={() => {
+                  const params = new URLSearchParams()
+                  params.set('client_id', String(selectedDealForView.client_id))
+                  if (selectedDealForView.client?.company_name) params.set('client_name', selectedDealForView.client.company_name)
+                  if (selectedDealForView.title) params.set('name', selectedDealForView.title)
+                  setSelectedDealForView(null)
+                  router.push(`/project/create?${params.toString()}`)
+                }}
+              >
+                <FolderPlus className="h-4 w-4" /> Create Project
+              </Button>
+            )}
             <Button variant="outline" onClick={() => setSelectedDealForView(null)}>Close</Button>
           </DialogFooter>
         </DialogContent>

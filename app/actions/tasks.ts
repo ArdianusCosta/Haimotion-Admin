@@ -168,6 +168,7 @@ export async function getTasksData() {
         ...(task.user_id ? [task.user_id] : [])
       ]))
       const assignees = formattedUsers.filter(u => assignedIds.includes(u.id))
+      const creator = task.created_by ? (formattedUsers.find(u => u.id === task.created_by) || null) : null
       const comments = commentsCount.find(c => c.task_id === task.id)?._count.id || 0
       const attachments = attachmentsCount.find(c => c.task_id === task.id)?._count.id || 0
       
@@ -184,6 +185,7 @@ export async function getTasksData() {
         tag: task.content_pillar || task.platform || 'General',
         tagColor: getTagColor(task.content_pillar || task.platform),
         createdBy: task.created_by ?? null,
+        creator,
         referenceLinks: task.reference_links || '',
         assignees,
         comments,

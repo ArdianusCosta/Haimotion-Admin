@@ -92,6 +92,12 @@ model GroupMessage {
   message_content String    @db.Text
   attachment      String?   @db.VarChar(255)
   created_at      DateTime? @default(now()) @db.DateTime(0)
+  is_edited       Boolean   @default(false)
+  edited_at       DateTime? @db.DateTime(0)
+  is_unsent       Boolean   @default(false)
+  unsent_at       DateTime? @db.DateTime(0)
+  is_deleted      Boolean   @default(false)
+  deleted_at      DateTime? @db.DateTime(0)
   group           ChatGroup @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "group_messages_ibfk_1")
   sender          User      @relation(fields: [sender_id], references: [id], onUpdate: Restrict, map: "group_messages_ibfk_2")
 
@@ -105,6 +111,9 @@ model ChatThread {
   user1_id        Int
   user2_id        Int
   last_message_at DateTime      @default(now()) @db.DateTime(0)
+  status          String        @default("active") @db.VarChar(20)
+  ended_by        Int?
+  ended_at        DateTime?     @db.DateTime(0)
   calls           Call[]
   messages        ChatMessage[]
   user1           User          @relation("User1Threads", fields: [user1_id], references: [id], onUpdate: Restrict, map: "chat_threads_ibfk_1")
@@ -124,6 +133,12 @@ model ChatMessage {
   created_at      DateTime      @default(now()) @db.DateTime(0)
   is_read         Boolean       @default(false)
   reply_to_id     Int?
+  is_edited       Boolean       @default(false)
+  edited_at       DateTime?     @db.DateTime(0)
+  is_unsent       Boolean       @default(false)
+  unsent_at       DateTime?     @db.DateTime(0)
+  is_deleted      Boolean       @default(false)
+  deleted_at      DateTime?     @db.DateTime(0)
   thread          ChatThread    @relation(fields: [thread_id], references: [id], onUpdate: Restrict, map: "chat_messages_ibfk_1")
   sender          User          @relation(fields: [sender_id], references: [id], onUpdate: Restrict, map: "chat_messages_ibfk_2")
   reply_to        ChatMessage?  @relation("MessageReplies", fields: [reply_to_id], references: [id])

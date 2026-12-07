@@ -7,6 +7,7 @@ import { Task } from '@/types/tasks'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { TaskDependencies } from '../task-dependencies'
+import { TaskCommentsSection } from '../task-comments-section'
 
 export function TaskDetailsDialog({ onEditTask }: { onEditTask: (task: Task) => void }) {
   const { 
@@ -22,7 +23,7 @@ export function TaskDetailsDialog({ onEditTask }: { onEditTask: (task: Task) => 
 
   return (
     <Sheet open={taskDetailsOpen} onOpenChange={setTaskDetailsOpen}>
-      <SheetContent side="right" className="w-full sm:max-w-md p-0 overflow-hidden flex flex-col border-l border-border/60 shadow-2xl">
+      <SheetContent side="right" className="w-full sm:max-w-lg p-0 overflow-hidden flex flex-col border-l border-border/60 shadow-2xl">
         {selectedTask && (
           <>
             <div className="p-6 pb-4 bg-background border-b border-border/40">
@@ -38,6 +39,12 @@ export function TaskDetailsDialog({ onEditTask }: { onEditTask: (task: Task) => 
                 <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-muted-foreground mt-4 pt-4 border-t border-border/40">
                   <span className="flex items-center gap-1.5"><FolderDot className="size-3.5 text-primary" /> {selectedTask.projectName}</span>
                   {selectedTask.dueDate && <span className="flex items-center gap-1.5"><Calendar className="size-3.5 text-primary" /> Due {selectedTask.dueDate.split('T')[0]}</span>}
+                  {selectedTask.creator && (
+                    <span className="flex items-center gap-1.5">
+                      <span>•</span>
+                      <span>Created by <strong className="text-foreground/90">{selectedTask.creator.name}</strong></span>
+                    </span>
+                  )}
                 </div>
                 
                 <div className="mt-5 flex gap-2">
@@ -104,6 +111,10 @@ export function TaskDetailsDialog({ onEditTask }: { onEditTask: (task: Task) => 
               
               <div className="pt-4 border-t border-border/40">
                 <TaskDependencies taskId={selectedTask.dbId} />
+              </div>
+
+              <div className="pt-4 border-t border-border/40">
+                <TaskCommentsSection taskId={selectedTask.dbId} enabled={taskDetailsOpen} />
               </div>
             </div>
             

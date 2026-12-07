@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   getCrmClients,
@@ -13,7 +14,8 @@ import {
 } from '@/app/actions/crm'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Plus, Search, MoreHorizontal, Trash, Building, Briefcase, Globe, Filter, Users, Edit, Eye, Mail, Phone, Calendar, GitPullRequest, FileText, Send, MapPin } from 'lucide-react'
+import { Plus, Search, MoreHorizontal, Trash, Building, Briefcase, Globe, Filter, Users, Edit, Eye, Mail, Phone, Calendar, GitPullRequest, FileText, Send, MapPin, FolderPlus } from 'lucide-react'
+import { formatRupiah } from '@/lib/currency'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog'
@@ -48,10 +50,14 @@ function getGradient(name: string) {
   return colors[idx]
 }
 
+const PRESET_SOURCES = ['Website', 'WhatsApp', 'Instagram', 'Referral', 'LinkedIn', 'Cold Call']
+
 export function CrmClientsPage() {
+  const router = useRouter()
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
+  const [customEditSource, setCustomEditSource] = useState('')
 
   // Edit Modal
   const [isEditOpen, setIsEditOpen] = useState(false)
@@ -168,6 +174,9 @@ export function CrmClientsPage() {
 
   const handleOpenEdit = (client: any) => {
     const primaryContact = client.contacts?.find((c: any) => c.is_primary) || client.contacts?.[0]
+    const rawSource = client.source || ''
+    const isCustom = rawSource && !PRESET_SOURCES.includes(rawSource)
+    setCustomEditSource(isCustom ? rawSource : '')
     setEditFormData({
       id: client.id,
       company_name: client.company_name || '',
@@ -179,7 +188,7 @@ export function CrmClientsPage() {
       contact_email: primaryContact?.email || '',
       contact_phone: primaryContact?.phone || '',
       status: client.status || 'Active',
-      source: client.source || '',
+      source: isCustom ? 'Other' : rawSource,
       assigned_user_id: client.assigned_user_id ? String(client.assigned_user_id) : ''
     })
     setIsEditOpen(true)
@@ -188,7 +197,8 @@ export function CrmClientsPage() {
   const handleEditSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!editFormData.company_name.trim()) return toast.error('Company Name is required')
-    updateMutation.mutate({ id: editFormData.id, data: editFormData })
+    const resolvedSource = editFormData.source === 'Other' ? (customEditSource.trim() || 'Other') : editFormData.source
+    updateMutation.mutate({ id: editFormData.id, data: { ...editFormData, source: resolvedSource } })
   }
 
   const activeCount = clients?.filter((c: any) => c.status === 'Active').length || 0
@@ -326,17 +336,17 @@ export function CrmClientsPage() {
                         {client.status}
                       </span>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="cursor-pointer" onClick={() => setSelectedClientId(client.id)} title="Lihat daftar project">
                       <div className="flex items-center gap-1.5">
                         <div className="h-6 w-6 rounded-md bg-sky-500/10 flex items-center justify-center">
                           <Briefcase className="h-3 w-3 text-sky-500" />
                         </div>
-                        <span className="font-semibold text-sm">{client.projects?.length || 0}</span>
+                        <span className="font-semibold text-sm hover:underline">{client.projects?.length || 0}</span>
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="cursor-pointer" onClick={() => setSelectedClientId(client.id)} title="Lihat daftar deal">
                       <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-sm text-emerald-600">{client.deals?.length || 0}</span>
+                        <span className="font-bold text-sm text-emerald-600 hover:underline">{client.deals?.length || 0}</span>
                         <span className="text-xs text-muted-foreground">deals</span>
                       </div>
                     </TableCell>
@@ -378,7 +388,7 @@ export function CrmClientsPage() {
 
       {/* Edit Dialog */}
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-        <DialogContent className="sm:max-w-[580px]">
+        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <div className="flex items-center gap-3 mb-1">
               <div className="h-10 w-10 rounded-xl bg-violet-500/10 flex items-center justify-center">
@@ -386,23 +396,52 @@ export function CrmClientsPage() {
               </div>
               <div>
                 <DialogTitle className="text-lg">Edit Client</DialogTitle>
-                <DialogDescription className="text-xs mt-0.5">Update client profile and primary PIC details.</DialogDescription>
+                <DialogDescription className="text-xs mt-0.5">Update client profile, primary PIC, source, and assigned sales.</DialogDescription>
               </div>
             </div>
           </DialogHeader>
           <form onSubmit={handleEditSubmit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">PIC Name</Label>
+                <Input value={editFormData.contact_name} onChange={e => setEditFormData({ ...editFormData, contact_name: e.target.value })} placeholder="Primary contact name" />
+              </div>
               <div className="space-y-1">
                 <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Company Name *</Label>
                 <Input value={editFormData.company_name} onChange={e => setEditFormData({ ...editFormData, company_name: e.target.value })} required />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Industry</Label>
-                <Input value={editFormData.industry} onChange={e => setEditFormData({ ...editFormData, industry: e.target.value })} />
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">PIC Email</Label>
+                <Input type="email" value={editFormData.contact_email} onChange={e => setEditFormData({ ...editFormData, contact_email: e.target.value })} placeholder="email@company.com" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Website</Label>
-                <Input value={editFormData.website} onChange={e => setEditFormData({ ...editFormData, website: e.target.value })} />
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Phone / WhatsApp</Label>
+                <Input value={editFormData.contact_phone} onChange={e => setEditFormData({ ...editFormData, contact_phone: e.target.value })} placeholder="+62..." />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Source</Label>
+                <Select
+                  value={editFormData.source || ''}
+                  onValueChange={v => {
+                    const next = v || ''
+                    setEditFormData({ ...editFormData, source: next })
+                    if (next !== 'Other') setCustomEditSource('')
+                  }}
+                >
+                  <SelectTrigger><SelectValue placeholder="Select source" /></SelectTrigger>
+                  <SelectContent>
+                    {PRESET_SOURCES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                    <SelectItem value="Other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+                {editFormData.source === 'Other' && (
+                  <Input
+                    className="mt-1.5"
+                    placeholder="Ketik sumber client..."
+                    value={customEditSource}
+                    onChange={e => setCustomEditSource(e.target.value)}
+                  />
+                )}
               </div>
               <div className="space-y-1">
                 <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Status</Label>
@@ -415,20 +454,33 @@ export function CrmClientsPage() {
                 </Select>
               </div>
               <div className="space-y-1">
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Assigned Sales / PIC</Label>
+                <Select value={editFormData.assigned_user_id || ''} onValueChange={v => setEditFormData({ ...editFormData, assigned_user_id: v || '' })}>
+                  <SelectTrigger><SelectValue placeholder="Select member" /></SelectTrigger>
+                  <SelectContent>
+                    {users?.map((u: any) => (
+                      <SelectItem key={u.id} value={String(u.id)}>
+                        {u.firstname} {u.lastname || ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Industry</Label>
+                <Input value={editFormData.industry} onChange={e => setEditFormData({ ...editFormData, industry: e.target.value })} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Website</Label>
+                <Input value={editFormData.website} onChange={e => setEditFormData({ ...editFormData, website: e.target.value })} />
+              </div>
+              <div className="space-y-1">
                 <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">City</Label>
                 <Input value={editFormData.city} onChange={e => setEditFormData({ ...editFormData, city: e.target.value })} />
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">PIC Name</Label>
-                <Input value={editFormData.contact_name} onChange={e => setEditFormData({ ...editFormData, contact_name: e.target.value })} />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">PIC Email</Label>
-                <Input type="email" value={editFormData.contact_email} onChange={e => setEditFormData({ ...editFormData, contact_email: e.target.value })} />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">PIC Phone</Label>
-                <Input value={editFormData.contact_phone} onChange={e => setEditFormData({ ...editFormData, contact_phone: e.target.value })} />
+              <div className="space-y-1 sm:col-span-2">
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Address</Label>
+                <Input value={editFormData.address} onChange={e => setEditFormData({ ...editFormData, address: e.target.value })} placeholder="Full office address" />
               </div>
             </div>
             <DialogFooter className="gap-2 pt-2">
@@ -492,18 +544,42 @@ export function CrmClientsPage() {
 
               {/* Linked Projects */}
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2.5 flex items-center gap-1.5">
-                  <Briefcase className="h-3.5 w-3.5 text-sky-500" /> Linked Projects ({clientDetails.projects?.length || 0})
-                </h4>
+                <div className="flex items-center justify-between mb-2.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                    <Briefcase className="h-3.5 w-3.5 text-sky-500" /> Linked Projects ({clientDetails.projects?.length || 0})
+                  </h4>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2.5 text-[11px] gap-1"
+                    onClick={() => {
+                      const params = new URLSearchParams()
+                      params.set('client_id', String(clientDetails.id))
+                      params.set('client_name', clientDetails.company_name)
+                      setSelectedClientId(null)
+                      router.push(`/project/create?${params.toString()}`)
+                    }}
+                  >
+                    <FolderPlus className="h-3 w-3 text-sky-500" /> Create Project
+                  </Button>
+                </div>
                 {clientDetails.projects?.length === 0 ? (
                   <p className="text-xs text-muted-foreground italic rounded-lg border border-dashed border-border/60 p-3">No projects linked to this client yet.</p>
                 ) : (
                   <div className="space-y-2">
                     {clientDetails.projects.map((p: any) => (
-                      <div key={p.id} className="p-3 rounded-lg border border-border/50 bg-card text-xs flex justify-between items-center gap-2">
+                      <button
+                        type="button"
+                        key={p.id}
+                        onClick={() => {
+                          setSelectedClientId(null)
+                          router.push(`/project/${p.id}`)
+                        }}
+                        className="w-full text-left p-3 rounded-lg border border-border/50 bg-card hover:bg-muted/30 transition-colors text-xs flex justify-between items-center gap-2 cursor-pointer"
+                      >
                         <span className="font-semibold truncate">{p.name}</span>
                         <span className="text-[11px] bg-muted px-2.5 py-0.5 rounded-full font-medium shrink-0">Status: {p.status}</span>
-                      </div>
+                      </button>
                     ))}
                   </div>
                 )}
@@ -525,7 +601,7 @@ export function CrmClientsPage() {
                           <p className="text-[11px] text-muted-foreground mt-0.5">Stage: {d.stage}</p>
                         </div>
                         <span className="font-bold text-emerald-600 shrink-0">
-                          {d.value ? `Rp ${d.value.toLocaleString('id-ID')}` : '—'}
+                          {d.value ? formatRupiah(d.value) : '—'}
                         </span>
                       </div>
                     ))}

@@ -1,9 +1,10 @@
 'use client'
 
-import React, { useState, useMemo } from 'react'
-import { useRouter } from 'next/navigation'
+import React, { useState, useEffect, useMemo } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
 import { createProject, getProjects } from '@/app/actions/projects'
+import { getCrmClients } from '@/app/actions/crm'
 import { toast } from 'sonner'
 import {
   ArrowLeft,
@@ -30,6 +31,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { STATUS_LABELS } from './project-list-view'
 
 interface UserItem {
@@ -95,10 +97,24 @@ export function CreateProjectPage({ onBack, users: initialUsers = [] }: CreatePr
   const rawUsers: UserItem[] = initialUsers.length > 0 ? initialUsers : (projectsRes?.users || [])
   const activeUsers = useMemo(() => rawUsers.filter(isUserActive), [rawUsers])
 
+  const searchParams = useSearchParams()
+  const { data: crmClients = [] } = useQuery({
+    queryKey: ['crmClients'],
+    queryFn: async () => {
+      try {
+        const res = await getCrmClients()
+        return res.success ? (res.data || []) : []
+      } catch {
+        return []
+      }
+    }
+  })
+
   // Form State
   const [formData, setFormData] = useState({
-    name: '',
-    client_name: '',
+    name: searchParams.get('name') || '',
+    client_id: searchParams.get('client_id') || '',
+    client_name: searchParams.get('client_name') || '',
     description: '',
     status: 1,
     start_date: new Date().toISOString().split('T')[0],
@@ -106,6 +122,17 @@ export function CreateProjectPage({ onBack, users: initialUsers = [] }: CreatePr
     manager_id: '',
     user_ids: [] as number[],
   })
+
+  // Sync client_name if client_id came from URL and crmClients finished loading
+  useEffect(() => {
+    const cid = searchParams.get('client_id')
+    if (cid && crmClients.length > 0 && !formData.client_name) {
+      const matched = crmClients.find((c: any) => String(c.id) === cid)
+      if (matched) {
+        setFormData((prev) => ({ ...prev, client_id: String(matched.id), client_name: matched.company_name }))
+      }
+    }
+  }, [crmClients, searchParams, formData.client_name])
 
   const [memberSearch, setMemberSearch] = useState('')
 
@@ -178,6 +205,7 @@ export function CreateProjectPage({ onBack, users: initialUsers = [] }: CreatePr
       const payload = {
         name: data.name.trim(),
         description: data.description.trim(),
+        client_id: data.client_id ? Number(data.client_id) : undefined,
         client_name: data.client_name.trim() || undefined,
         status: parseInt(data.status.toString()) || 1,
         start_date: data.start_date,
@@ -191,6 +219,7 @@ export function CreateProjectPage({ onBack, users: initialUsers = [] }: CreatePr
       if (res.success) {
         toast.success('Project created successfully!')
         queryClient.invalidateQueries({ queryKey: ['projects'] })
+        queryClient.invalidateQueries({ queryKey: ['crmClients'] })
         onBack()
       } else {
         toast.error(res.error || 'Failed to create project')
@@ -331,20 +360,57 @@ export function CreateProjectPage({ onBack, users: initialUsers = [] }: CreatePr
                   />
                 </div>
 
-                {/* Client Name */}
-                <div className="space-y-2">
-                  <Label htmlFor="client-name" className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <Building2 className="size-3.5 text-muted-foreground" />
-                    <span>Client / Organization</span>
-                    <span className="text-[11px] font-normal text-muted-foreground">(Optional)</span>
-                  </Label>
-                  <Input
-                    id="client-name"
-                    value={formData.client_name}
-                    onChange={(e) => setFormData({ ...formData, client_name: e.target.value })}
-                    placeholder="e.g. Acme Corporation or Internal"
-                    className="h-10 text-sm"
-                  />
+                {/* Client Selection & Name */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                      <Building2 className="size-3.5 text-muted-foreground" />
+                      <span>CRM Client</span>
+                      <span className="text-[11px] font-normal text-muted-foreground">(Optional)</span>
+                    </Label>
+                    <Select
+                      value={formData.client_id || 'none'}
+                      onValueChange={(v) => {
+                        if (!v || v === 'none') {
+                          setFormData({ ...formData, client_id: '' })
+                          return
+                        }
+                        const matched = crmClients.find((c: any) => String(c.id) === v)
+                        setFormData({
+                          ...formData,
+                          client_id: v,
+                          client_name: matched ? matched.company_name : formData.client_name,
+                        })
+                      }}
+                    >
+                      <SelectTrigger className="h-10 text-sm">
+                        <SelectValue placeholder="Pilih Client dari CRM..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">— Manual / Non-CRM —</SelectItem>
+                        {crmClients.map((c: any) => (
+                          <SelectItem key={c.id} value={String(c.id)}>
+                            {c.company_name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="client-name" className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                      <Building2 className="size-3.5 text-muted-foreground" />
+                      <span>Client / Organization Name</span>
+                      <span className="text-[11px] font-normal text-muted-foreground">(Optional)</span>
+                    </Label>
+                    <Input
+                      id="client-name"
+                      value={formData.client_name}
+                      onChange={(e) => setFormData({ ...formData, client_name: e.target.value })}
+                      placeholder="e.g. Acme Corporation or Internal"
+                      className="h-10 text-sm"
+                    />
+                  </div>
                 </div>
 
                 {/* Description */}

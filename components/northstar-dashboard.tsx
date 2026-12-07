@@ -4,6 +4,7 @@ import { useQuery, useMutation } from '@tanstack/react-query'
 import { useMemo, useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChatPage } from '@/components/chat-page'
+import { useChatPresence } from '@/hooks/use-chat-presence'
 import { PushNotificationBanner } from '@/components/notifications/push-notification-banner'
 
 import { GlobalSearch } from '@/components/global-search'
@@ -221,6 +222,7 @@ function Icon({ icon: I, className = '' }: { icon: React.ElementType; className?
 function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { initialSection?: string, user?: any, slug?: string[] }) {
   const { t } = useLanguage()
   const router = useRouter()
+  useChatPresence(user?.id, false)
 
   const [collapsed, setCollapsed] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -899,7 +901,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
             </div>
           </div>
         </aside>
-      <main className="min-w-0 flex-1 h-screen overflow-y-auto overflow-x-hidden relative hm-ambient-bg">
+      <main className="min-w-0 flex-1 h-screen overflow-y-auto overflow-x-hidden relative hm-ambient-bg flex flex-col">
         <MainAmbientRibbons />
         <header className={headerClasses}>
           <div className="flex items-center gap-3">
@@ -965,7 +967,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
             </div>
           </div>
         </header>
-        <div className={`relative z-10 p-4 md:p-8 ${contentWidth === 'centered' ? 'w-full' : 'w-full max-w-full min-w-0'}`}>
+        <div className={`relative z-10 flex-1 p-4 md:p-8 ${contentWidth === 'centered' ? 'w-full' : 'w-full max-w-full min-w-0'}`}>
           <PushNotificationBanner />
           {isFiles ? <FileManager user={user} /> : (() => {
             switch (section) {
@@ -1056,6 +1058,11 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
             }
           })()}
         </div>
+        <footer className="relative z-10 mt-auto border-t border-border/40 bg-background/50 backdrop-blur-xs px-6 py-3 text-xs text-muted-foreground flex items-center justify-between shrink-0">
+          <span>
+            © 2026 <span className="font-semibold text-foreground/80">PT HAI MOTION KREATIF</span> All rights reserved.
+          </span>
+        </footer>
       </main>
     </div>
     {command && <div className="fixed inset-0 z-50 flex items-start justify-center bg-foreground/20 px-4 pt-[15vh]" onClick={() => setCommand(false)}>

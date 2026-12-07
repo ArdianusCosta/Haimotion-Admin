@@ -551,12 +551,10 @@ export async function convertCrmLead(id: number) {
             name: 'Default Pipeline',
             stages: {
               create: [
-                { name: 'New', order: 1, probability: 10 },
-                { name: 'Qualified', order: 2, probability: 30 },
-                { name: 'Proposal', order: 3, probability: 50 },
-                { name: 'Negotiation', order: 4, probability: 80 },
-                { name: 'Won', order: 5, probability: 100 },
-                { name: 'Lost', order: 6, probability: 0 }
+                { name: 'Proposal', order: 1, probability: 50 },
+                { name: 'Negotiation', order: 2, probability: 80 },
+                { name: 'Won', order: 3, probability: 100 },
+                { name: 'Lost', order: 4, probability: 0 }
               ]
             }
           },
@@ -564,7 +562,7 @@ export async function convertCrmLead(id: number) {
         })
       }
 
-      const initialStage = pipeline.stages[0]
+      const initialStage = pipeline.stages.find((s) => s.name === 'Proposal') || pipeline.stages[0]
 
       // 3. Create Deal
       const deal = await tx.crmDeal.create({
@@ -771,12 +769,10 @@ export async function getCrmPipelines() {
           name: 'Default Pipeline',
           stages: {
             create: [
-              { name: 'New', order: 1, probability: 10 },
-              { name: 'Qualified', order: 2, probability: 30 },
-              { name: 'Proposal', order: 3, probability: 50 },
-              { name: 'Negotiation', order: 4, probability: 80 },
-              { name: 'Won', order: 5, probability: 100 },
-              { name: 'Lost', order: 6, probability: 0 }
+              { name: 'Proposal', order: 1, probability: 50 },
+              { name: 'Negotiation', order: 2, probability: 80 },
+              { name: 'Won', order: 3, probability: 100 },
+              { name: 'Lost', order: 4, probability: 0 }
             ]
           }
         },
