@@ -1,8 +1,21 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { DEFAULT_SYSTEM_PERMISSIONS } from '@/lib/auth/default-permissions';
 
 export async function GET() {
   try {
+    // Ensure every menu permission exists in system_permissions (non-destructive; does not auto-assign to roles)
+    const existingIds = new Set(
+      (await prisma.systemPermission.findMany({ select: { id: true } })).map((p) => p.id)
+    );
+    const missing = DEFAULT_SYSTEM_PERMISSIONS.filter((p) => !existingIds.has(p.id));
+    if (missing.length > 0) {
+      await prisma.systemPermission.createMany({
+        data: missing,
+        skipDuplicates: true,
+      });
+    }
+
     const permissions = await prisma.systemPermission.findMany({
       orderBy: [
         { category: 'asc' },

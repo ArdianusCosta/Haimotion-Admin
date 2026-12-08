@@ -44,16 +44,16 @@ function getSemanticDetails(activityType: string) {
     bgColor = "bg-slate-500/10"
     Icon = LogOut
     module = "Authentication"
-  } else if (typeLower.includes('upload')) {
-    action = "uploaded"
-    color = "text-indigo-500"
-    bgColor = "bg-indigo-500/10"
-    Icon = Upload
-  } else if (typeLower.includes('download')) {
-    action = "downloaded"
+  } else if (typeLower.includes('export') || typeLower.includes('download')) {
+    action = typeLower.includes('export') ? "exported" : "downloaded"
     color = "text-indigo-500"
     bgColor = "bg-indigo-500/10"
     Icon = Download
+  } else if (typeLower.includes('import') || typeLower.includes('upload')) {
+    action = typeLower.includes('import') ? "imported" : "uploaded"
+    color = "text-indigo-500"
+    bgColor = "bg-indigo-500/10"
+    Icon = Upload
   } else if (typeLower.includes('permission') || typeLower.includes('role')) {
     action = "changed security settings"
     color = "text-amber-500"

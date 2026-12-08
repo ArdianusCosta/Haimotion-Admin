@@ -449,8 +449,9 @@ model UserPreference {
   theme_color            String   @default("Green") @db.VarChar(50)
   theme_mode             String   @default("system") @db.VarChar(50)
   theme_radius           String   @default("0.5") @db.VarChar(10)
-  font_family            String   @default("Inter") @db.VarChar(50)
-  user                   User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  font_family              String   @default("Inter") @db.VarChar(50)
+  notification_preferences String?  @db.Text
+  user                     User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
 }
 
 model Role {
@@ -1371,14 +1372,16 @@ model CalendarReminder {
 // ============ PUSH NOTIFICATIONS ============
 
 model PushSubscription {
-  id         Int      @id @default(autoincrement())
-  user_id    Int
-  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  token      String   @db.Text
-  device     String?  @db.VarChar(255)
-  browser    String?  @db.VarChar(100)
-  created_at DateTime @default(now())
-  updated_at DateTime @default(now()) @updatedAt
+  id                Int      @id @default(autoincrement())
+  user_id           Int
+  user              User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  token             String   @db.Text
+  subscription_type String   @default("fcm") @db.VarChar(20)
+  device            String?  @db.VarChar(255)
+  browser           String?  @db.VarChar(100)
+  is_enabled        Boolean  @default(true)
+  created_at        DateTime @default(now())
+  updated_at        DateTime @default(now()) @updatedAt
 
   @@unique([user_id, token(length: 255)])
   @@index([user_id])

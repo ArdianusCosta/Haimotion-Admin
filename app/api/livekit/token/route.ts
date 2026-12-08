@@ -43,6 +43,9 @@ export async function POST(req: NextRequest) {
       });
 
       if (call) {
+        if (call.status === 'ended' || call.status === 'rejected' || call.status === 'missed') {
+          return NextResponse.json({ error: 'This call has already ended' }, { status: 410 });
+        }
         if (call.thread.user1_id === uid || call.thread.user2_id === uid) {
           isAuthorized = true;
         }
@@ -83,6 +86,7 @@ export async function POST(req: NextRequest) {
     const at = new AccessToken(apiKey, apiSecret, {
       identity: participantIdentity,
       name: participantName,
+      ttl: '1h',
     });
 
     at.addGrant({ roomJoin: true, room: roomName, canPublish: true, canSubscribe: true });

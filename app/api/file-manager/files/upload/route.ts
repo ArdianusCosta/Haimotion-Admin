@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { uploadFile, deleteFile } from '@/lib/storage';
 import crypto from 'crypto';
 import { checkAccess } from '@/lib/file-auth';
+import { logActivity } from '@/lib/activity-log';
 
 // Disable Next.js body size limit so large files can be uploaded
 export const config = {
@@ -81,6 +82,14 @@ export async function POST(req: Request) {
         }
         throw uploadOrDbError;
       }
+    }
+
+    if (uploadedFiles.length > 0) {
+      await logActivity({
+        userId,
+        activityType: 'files_uploaded',
+        description: `Uploaded ${uploadedFiles.length} file(s): ${uploadedFiles.map(f => f.name).join(', ')}`
+      });
     }
 
     return NextResponse.json({ files: uploadedFiles }, { status: 201 });

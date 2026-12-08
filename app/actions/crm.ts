@@ -3,15 +3,21 @@
 import prisma from '@/lib/prisma'
 import { requireAuth, requireCrmPermission } from '@/lib/auth/authorization'
 import { revalidatePath } from 'next/cache'
+import { logActivity } from '@/lib/activity-log'
 
-// Helper to record activity in crm_activities table (no-op in clean setup)
+// Helper to record CRM activity into the global activity_log
 async function recordCrmActivity(
-  _userId: number,
-  _type: string,
-  _description: string,
+  userId: number,
+  type: string,
+  description: string,
   _relations: { client_id?: number | null; lead_id?: number | null; deal_id?: number | null } = {}
 ) {
-  // Activity logging removed in standard clean CRM
+  const normalized = type.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
+  await logActivity({
+    userId,
+    activityType: `crm_${normalized || 'action'}`,
+    description,
+  })
 }
 
 function triggerCrmRevalidation() {

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { checkAccess } from '@/lib/file-auth';
 import { requireAuth } from '@/lib/auth/authorization';
+import { logActivity } from '@/lib/activity-log';
 
 export async function GET(req: Request) {
   try {
@@ -102,6 +103,12 @@ export async function POST(req: Request) {
         }
       });
     }
+
+    await logActivity({
+      userId: uid,
+      activityType: 'files_shared',
+      description: `Shared ${itemType} #${itemId} with user #${sharedWithUserId} (${permission})`
+    });
 
     return NextResponse.json({ share });
   } catch (error) {

@@ -4,7 +4,8 @@ import prisma from '@/lib/prisma'
 import { pusherServer } from '@/lib/pusher'
 import { requireAuth, requirePermission } from '@/lib/auth/authorization'
 import { cleanUserName, parseUserInfo } from '@/lib/utils'
-import { notifyChatMessage, notifyIncomingCall } from '@/app/actions/notifications'
+import { notifyChatMessage, notifyIncomingCall, dismissCallNotification, notifyMissedCall } from '@/app/actions/notifications'
+import { logActivity } from '@/lib/activity-log'
 
 async function assertThreadParticipant(threadId: number, uid: number) {
   const thread = await prisma.chatThread.findUnique({
@@ -379,84 +380,328 @@ export async function sendMessage(threadId: number, senderId: number, content: s
   return message;
 }
 
-export async function createCallSession(threadId: number, callerId: number, type: 'voice' | 'video') {
+export async function createCallSession(threadId: number, _callerId: number, type: 'voice' | 'video') {
   try {
     const user = await requireAuth();
-    const roomName = `room-${threadId}-${Date.now()}`
-    
+    const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+    const thread = await assertThreadParticipant(Number(threadId), uid);
+
+    const otherUserId = thread.user1_id === uid ? thread.user2_id : thread.user1_id;
+    const [callerUser, recipientUser] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: uid },
+        select: { id: true, firstname: true, lastname: true, avatar: true, role: { select: { name: true } } },
+      }),
+      prisma.user.findUnique({
+        where: { id: otherUserId },
+        select: { id: true, firstname: true, lastname: true, avatar: true, role: { select: { name: true } } },
+      }),
+    ]);
+
+    const callerInfo = callerUser
+      ? parseUserInfo(callerUser.firstname, callerUser.lastname, callerUser.role?.name)
+      : { displayName: `${user.firstname || ''} ${user.lastname || ''}`.trim() || 'User', position: '' };
+    const recipientInfo = recipientUser
+      ? parseUserInfo(recipientUser.firstname, recipientUser.lastname, recipientUser.role?.name)
+      : { displayName: 'User', position: '' };
+
+    const roomName = `room-${threadId}-${Date.now()}`;
     const call = await prisma.call.create({
       data: {
-        thread_id: threadId,
-        caller_id: callerId,
+        thread_id: Number(threadId),
+        caller_id: uid,
         room_name: roomName,
-        type: type,
-        status: 'initiated',
+        type,
+        status: 'ringing',
         started_at: new Date(),
-      }
-    })
+      },
+    });
 
-    const thread = await prisma.chatThread.findUnique({ where: { id: threadId } })
-    if (thread) {
-      const otherUserId = thread.user1_id === callerId ? thread.user2_id : thread.user1_id
-      const callerName = `${user.firstname} ${user.lastname || ''}`.trim()
-      // 1. Notify the other user globally via Pusher WebSocket (if browser tab is active)
-      await pusherServer.trigger(`private-user-${otherUserId}`, 'call:incoming', {
-        ...call,
-        caller_id: callerId,
-        callerName
-      })
+    const callerPayload = {
+      ...call,
+      threadId: Number(threadId),
+      callerId: uid,
+      caller_id: uid,
+      callerName: callerInfo.displayName,
+      callerAvatar: callerUser?.avatar || null,
+      callerDepartment: callerInfo.position || null,
+      recipientId: otherUserId,
+      recipientName: recipientInfo.displayName,
+      recipientAvatar: recipientUser?.avatar || null,
+      recipientDepartment: recipientInfo.position || null,
+    };
 
-      // 2. Trigger Web Push Notification via FCM / Service Worker (even if browser tab is closed/mobile locked)
-      notifyIncomingCall({
-        recipientUserIds: [otherUserId],
-        callerName,
-        callType: type,
-        roomName,
-        isGroup: false
-      }).catch((err: any) => console.error('Push call notification error:', err))
-    }
+    // 1. Notify the other user globally via Pusher WebSocket
+    await pusherServer.trigger(`private-user-${otherUserId}`, 'call:incoming', callerPayload).catch(() => {});
 
-    return JSON.parse(JSON.stringify(call))
+    // 2. Trigger Web Push Notification via FCM / Service Worker
+    notifyIncomingCall({
+      recipientUserIds: [otherUserId],
+      callerName: callerInfo.displayName,
+      callType: type,
+      roomName,
+      isGroup: false,
+    }).catch((err: any) => console.error('Push call notification error:', err));
+
+    return JSON.parse(JSON.stringify(callerPayload));
   } catch (error) {
     console.error("Error in createCallSession:", error);
     throw new Error("Failed to create call session: " + (error instanceof Error ? error.message : "Unknown error"));
   }
 }
 
+export async function acceptCallSession(roomName: string) {
+  const user = await requireAuth();
+  const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+
+  if (roomName.startsWith('group-call-')) {
+    const gid = parseInt(roomName.split('-')[2], 10);
+    if (isNaN(gid)) return { success: false, error: 'Invalid group room' };
+    await assertGroupMember(gid, uid);
+    await pusherServer.trigger(`private-user-${uid}`, 'call:accepted', { roomName, acceptedBy: uid }).catch(() => {});
+    return { success: true, status: 'active' };
+  }
+
+  const call = await prisma.call.findUnique({
+    where: { room_name: roomName },
+    include: { thread: true },
+  });
+  if (!call) return { success: false, error: 'Panggilan tidak ditemukan' };
+  if (call.thread.user1_id !== uid && call.thread.user2_id !== uid) {
+    return { success: false, error: 'Unauthorized' };
+  }
+  if (call.status === 'ended' || call.status === 'rejected' || call.status === 'missed') {
+    return { success: false, error: 'Panggilan sudah berakhir', status: call.status };
+  }
+
+  if (call.status !== 'active') {
+    await prisma.call.update({
+      where: { room_name: roomName },
+      data: { status: 'active', started_at: new Date() },
+    });
+  }
+
+  await Promise.allSettled([
+    pusherServer.trigger(`private-user-${call.thread.user1_id}`, 'call:accepted', { roomName, acceptedBy: uid }),
+    pusherServer.trigger(`private-user-${call.thread.user2_id}`, 'call:accepted', { roomName, acceptedBy: uid }),
+    dismissCallNotification({ userIds: [call.thread.user1_id, call.thread.user2_id], roomName }),
+  ]);
+
+  return { success: true, status: 'active' };
+}
+
+export async function rejectCallSession(roomName: string) {
+  const user = await requireAuth();
+  const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+
+  if (roomName.startsWith('group-call-')) {
+    const gid = parseInt(roomName.split('-')[2], 10);
+    if (!isNaN(gid)) await assertGroupMember(gid, uid);
+    return { success: true, status: 'rejected' };
+  }
+
+  const call = await prisma.call.findUnique({
+    where: { room_name: roomName },
+    include: { thread: true },
+  });
+  if (!call) return { success: false, error: 'Call not found' };
+  if (call.thread.user1_id !== uid && call.thread.user2_id !== uid) {
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  if (call.status === 'rejected' || call.status === 'ended' || call.status === 'missed') {
+    return { success: true, status: call.status };
+  }
+
+  await prisma.call.update({
+    where: { room_name: roomName },
+    data: { status: 'rejected', ended_at: new Date(), duration: 0 },
+  });
+
+  await Promise.allSettled([
+    pusherServer.trigger(`private-thread-${call.thread_id}`, 'message:created', {
+      id: `call-${call.id}`,
+      is_call: true,
+      type: call.type,
+      status: 'rejected',
+      duration: 0,
+      created_at: new Date(),
+    }),
+    pusherServer.trigger(`private-user-${call.thread.user1_id}`, 'call:rejected', { roomName, rejectedBy: uid }),
+    pusherServer.trigger(`private-user-${call.thread.user2_id}`, 'call:rejected', { roomName, rejectedBy: uid }),
+    pusherServer.trigger(`private-user-${call.thread.user1_id}`, 'call:ended', { roomName, reason: 'rejected' }),
+    pusherServer.trigger(`private-user-${call.thread.user2_id}`, 'call:ended', { roomName, reason: 'rejected' }),
+    dismissCallNotification({ userIds: [call.thread.user1_id, call.thread.user2_id], roomName }),
+  ]);
+
+  return { success: true, status: 'rejected' };
+}
+
+export async function missCallSession(roomName: string) {
+  const user = await requireAuth();
+  const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+
+  if (roomName.startsWith('group-call-')) {
+    return { success: true, status: 'missed' };
+  }
+
+  const call = await prisma.call.findUnique({
+    where: { room_name: roomName },
+    include: { thread: true },
+  });
+  if (!call) return { success: false };
+  if (call.thread.user1_id !== uid && call.thread.user2_id !== uid) {
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  if (call.status !== 'ringing' && call.status !== 'initiated') {
+    return { success: true, status: call.status };
+  }
+
+  await prisma.call.update({
+    where: { room_name: roomName },
+    data: { status: 'missed', ended_at: new Date(), duration: 0 },
+  });
+
+  await Promise.allSettled([
+    pusherServer.trigger(`private-thread-${call.thread_id}`, 'message:created', {
+      id: `call-${call.id}`,
+      is_call: true,
+      type: call.type,
+      status: 'missed',
+      duration: 0,
+      created_at: new Date(),
+    }),
+    pusherServer.trigger(`private-user-${call.thread.user1_id}`, 'call:missed', { roomName }),
+    pusherServer.trigger(`private-user-${call.thread.user2_id}`, 'call:missed', { roomName }),
+    pusherServer.trigger(`private-user-${call.thread.user1_id}`, 'call:ended', { roomName, reason: 'missed' }),
+    pusherServer.trigger(`private-user-${call.thread.user2_id}`, 'call:ended', { roomName, reason: 'missed' }),
+    dismissCallNotification({ userIds: [call.thread.user1_id, call.thread.user2_id], roomName }),
+  ]);
+
+  const recipientId = call.thread.user1_id === call.caller_id ? call.thread.user2_id : call.thread.user1_id;
+  const callerUser = await prisma.user.findUnique({ where: { id: call.caller_id }, select: { firstname: true, lastname: true } });
+  const callerName = callerUser ? `${callerUser.firstname} ${callerUser.lastname || ''}`.trim() : 'User';
+  notifyMissedCall({
+    recipientUserId: recipientId,
+    callerName,
+    callType: call.type === 'video' ? 'video' : 'voice',
+  }).catch(() => {});
+
+  return { success: true, status: 'missed' };
+}
+
+export async function getCallSessionStatus(roomName: string) {
+  const user = await requireAuth();
+  const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+
+  if (roomName.startsWith('group-call-')) {
+    return { status: 'active' };
+  }
+
+  const call = await prisma.call.findUnique({
+    where: { room_name: roomName },
+    include: { thread: { select: { user1_id: true, user2_id: true } } },
+  });
+  if (!call) return { status: 'ended' };
+  if (call.thread.user1_id !== uid && call.thread.user2_id !== uid) {
+    throw new Error('Unauthorized');
+  }
+  return { status: call.status, started_at: call.started_at, ended_at: call.ended_at };
+}
+
+export async function getActiveIncomingCall() {
+  const user = await requireAuth();
+  const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+  const cutoff = new Date(Date.now() - 45_000);
+
+  const call = await prisma.call.findFirst({
+    where: {
+      status: { in: ['ringing', 'initiated'] },
+      caller_id: { not: uid },
+      created_at: { gte: cutoff },
+      thread: {
+        OR: [{ user1_id: uid }, { user2_id: uid }],
+      },
+    },
+    orderBy: { created_at: 'desc' },
+    include: { thread: true },
+  });
+
+  if (!call) return null;
+
+  const callerUser = await prisma.user.findUnique({
+    where: { id: call.caller_id },
+    select: { id: true, firstname: true, lastname: true, avatar: true, role: { select: { name: true } } },
+  });
+  const callerInfo = callerUser
+    ? parseUserInfo(callerUser.firstname, callerUser.lastname, callerUser.role?.name)
+    : { displayName: 'Unknown User', position: '' };
+
+  return JSON.parse(JSON.stringify({
+    id: call.id,
+    room_name: call.room_name,
+    threadId: call.thread_id,
+    type: call.type,
+    status: call.status,
+    callerId: call.caller_id,
+    callerName: callerInfo.displayName,
+    callerAvatar: callerUser?.avatar || null,
+    callerDepartment: callerInfo.position || null,
+  }));
+}
+
 export async function endCallSession(roomName: string, durationSeconds: number) {
   const user = await requireAuth();
-  const call = await prisma.call.findUnique({ where: { room_name: roomName } })
-  if (!call) return null
+  const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
 
-  // Idempotency guard: if already ended, don't double-trigger Pusher events
-  if (call.status === 'ended') return JSON.parse(JSON.stringify(call))
+  if (roomName.startsWith('group-call-')) {
+    const gid = parseInt(roomName.split('-')[2], 10);
+    if (!isNaN(gid)) await assertGroupMember(gid, uid);
+    return { room_name: roomName, status: 'ended' };
+  }
+
+  const call = await prisma.call.findUnique({
+    where: { room_name: roomName },
+    include: { thread: true },
+  });
+  if (!call) return null;
+  if (call.thread.user1_id !== uid && call.thread.user2_id !== uid) {
+    throw new Error('Unauthorized');
+  }
+
+  // Idempotency guard
+  if (call.status === 'ended' || call.status === 'rejected' || call.status === 'missed') {
+    return JSON.parse(JSON.stringify(call));
+  }
 
   const updatedCall = await prisma.call.update({
     where: { room_name: roomName },
     data: {
       status: 'ended',
       ended_at: new Date(),
-      duration: durationSeconds,
-    }
-  })
+      duration: Math.max(0, durationSeconds),
+    },
+  });
 
   // Update history in chat
   await pusherServer.trigger(`private-thread-${call.thread_id}`, 'message:created', {
     id: `call-${call.id}`,
     is_call: true,
     type: call.type,
-    duration: durationSeconds,
-    created_at: new Date()
-  })
+    status: 'ended',
+    duration: Math.max(0, durationSeconds),
+    created_at: new Date(),
+  }).catch(() => {});
 
   // Global event to force end the call UI for everyone in the thread
-  const thread = await prisma.chatThread.findUnique({ where: { id: call.thread_id } })
-  if (thread) {
-    await pusherServer.trigger(`private-user-${thread.user1_id}`, 'call:ended', { roomName })
-    await pusherServer.trigger(`private-user-${thread.user2_id}`, 'call:ended', { roomName })
-  }
+  await Promise.allSettled([
+    pusherServer.trigger(`private-user-${call.thread.user1_id}`, 'call:ended', { roomName, reason: 'ended' }),
+    pusherServer.trigger(`private-user-${call.thread.user2_id}`, 'call:ended', { roomName, reason: 'ended' }),
+    dismissCallNotification({ userIds: [call.thread.user1_id, call.thread.user2_id], roomName }),
+  ]);
 
-  return JSON.parse(JSON.stringify(updatedCall))
+  return JSON.parse(JSON.stringify(updatedCall));
 }
 
 export async function searchUsers(query: string, currentUserId: number | string) {
@@ -626,6 +871,12 @@ export async function createChatGroup(name: string, description: string | undefi
       // Non-fatal
     }
   }
+
+  await logActivity({
+    userId: uid,
+    activityType: 'chat_group_created',
+    description: `Created chat group "${group.name}" (${uniqueMemberIds.length} members)`
+  });
 
   return group;
 }
@@ -1005,27 +1256,41 @@ async function _getGroupMembers(gid: number) {
   });
 }
 
-export async function createGroupCallSession(groupId: number, callerId: number, type: 'voice' | 'video') {
+export async function createGroupCallSession(groupId: number, _callerId: number, type: 'voice' | 'video') {
   const user = await requireAuth();
+  const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+  await assertGroupMember(Number(groupId), uid);
   const roomName = `group-call-${groupId}-${Date.now()}`;
 
-  // Get all group members
-  const members = await prisma.group_members.findMany({
-    where: { group_id: groupId },
-    select: { user_id: true }
-  });
+  const [group, callerUser, members] = await Promise.all([
+    prisma.chatGroup.findUnique({ where: { id: Number(groupId) }, select: { name: true } }),
+    prisma.user.findUnique({
+      where: { id: uid },
+      select: { firstname: true, lastname: true, avatar: true, role: { select: { name: true } } },
+    }),
+    prisma.group_members.findMany({
+      where: { group_id: Number(groupId) },
+      select: { user_id: true },
+    }),
+  ]);
 
-  const callerName = `${user.firstname} ${user.lastname || ''}`.trim();
-  const receiverIds = members.map((m: any) => m.user_id).filter((id: number) => id !== callerId);
+  const callerInfo = callerUser
+    ? parseUserInfo(callerUser.firstname, callerUser.lastname, callerUser.role?.name)
+    : { displayName: `${user.firstname || ''} ${user.lastname || ''}`.trim() || 'User', position: '' };
+  const receiverIds = members.map((m: any) => m.user_id).filter((id: number) => id !== uid);
 
   await Promise.allSettled(
-    receiverIds.map((uid: number) =>
-      pusherServer.trigger(`private-user-${uid}`, 'call:incoming', {
+    receiverIds.map((rid: number) =>
+      pusherServer.trigger(`private-user-${rid}`, 'call:incoming', {
         id: groupId,
         room_name: roomName,
         type,
-        callerName,
-        isGroup: true
+        callerId: uid,
+        callerName: callerInfo.displayName,
+        callerAvatar: callerUser?.avatar || null,
+        callerDepartment: group?.name || callerInfo.position || 'Group Call',
+        isGroup: true,
+        groupName: group?.name || 'Group Call',
       })
     )
   );
@@ -1034,14 +1299,20 @@ export async function createGroupCallSession(groupId: number, callerId: number, 
   if (receiverIds.length > 0) {
     notifyIncomingCall({
       recipientUserIds: receiverIds,
-      callerName,
+      callerName: callerInfo.displayName,
       callType: type,
       roomName,
-      isGroup: true
+      isGroup: true,
+      groupName: group?.name,
     }).catch((err: any) => console.error('Group push call notification error:', err));
   }
 
-  return { room_name: roomName, type };
+  return {
+    room_name: roomName,
+    type,
+    recipientName: group?.name || 'Group Call',
+    recipientDepartment: `${members.length} members`,
+  };
 }
 
 // ─── Message Management (Edit / Unsend / Delete) & Thread Lifecycle ───────────
@@ -1321,6 +1592,12 @@ export async function endChatThread(threadId: number) {
       pusherServer.trigger(`private-user-${thread.user2_id}`, 'chat:thread-status', payload),
     ]);
 
+    await logActivity({
+      userId: uid,
+      activityType: 'chat_thread_ended',
+      description: `Ended chat conversation #${thread.id}`
+    });
+
     return { success: true, data: payload };
   } catch (error: any) {
     return { success: false, error: error.message || 'Gagal mengakhiri percakapan' };
@@ -1354,6 +1631,12 @@ export async function reopenChatThread(threadId: number) {
       pusherServer.trigger(`private-user-${thread.user1_id}`, 'chat:thread-status', payload),
       pusherServer.trigger(`private-user-${thread.user2_id}`, 'chat:thread-status', payload),
     ]);
+
+    await logActivity({
+      userId: uid,
+      activityType: 'chat_thread_reopened',
+      description: `Reopened chat conversation #${thread.id}`
+    });
 
     return { success: true, data: payload };
   } catch (error: any) {

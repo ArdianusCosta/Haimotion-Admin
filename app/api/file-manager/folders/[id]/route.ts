@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { deleteFile as deleteMinioFile } from '@/lib/storage';
 import { checkAccess } from '@/lib/file-auth';
 import { requireAuth } from '@/lib/auth/authorization';
+import { logActivity } from '@/lib/activity-log';
 
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -47,6 +48,12 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     // Delete folder from database
     await prisma.folder.delete({
       where: { id: folderId },
+    });
+
+    await logActivity({
+      userId: uid,
+      activityType: 'folders_deleted',
+      description: `Deleted folder: ${folder.name}`
     });
 
     return NextResponse.json({ success: true });
@@ -94,6 +101,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const updatedFolder = await prisma.folder.update({
       where: { id: folderId },
       data: updateData,
+    });
+
+    await logActivity({
+      userId: uid,
+      activityType: 'folders_updated',
+      description: `Updated folder: ${folder.name}${name ? ` → ${name}` : ''}`
     });
 
     return NextResponse.json({ folder: updatedFolder });

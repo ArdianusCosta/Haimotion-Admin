@@ -236,11 +236,11 @@ export function MainDashboard({ user }: { user: any }) {
       {selectedProject && <ProjectDetailInspector project={selectedProject} />}
 
       {/* 7. PARETO ANALYSIS & PRODUCTION MONITORING (Preserves Pareto & Pipeline as explicitly instructed) */}
-      <div className="grid gap-6 xl:grid-cols-2 min-w-0">
-        <div className="min-w-0">
+      <div className="grid gap-6 xl:grid-cols-2 items-stretch min-w-0">
+        <div className="min-w-0 h-full">
           <ParetoChart data={data} />
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 h-full">
           <ProductionMonitoring data={data} />
         </div>
       </div>

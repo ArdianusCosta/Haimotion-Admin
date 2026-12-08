@@ -27,7 +27,11 @@ import {
   WifiOff,
   Clock,
   Users,
+  SwitchCamera,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { toast } from 'sonner'
 import '@livekit/components-styles'
 import { MeetingSettingsDialog } from '@/components/meetings/room/meeting-settings-dialog'
@@ -37,10 +41,12 @@ interface LiveKitCallUIProps {
   displayName: string
   email?: string
   isAudioOnly?: boolean
+  remoteName?: string
+  remoteAvatar?: string | null
   onClose: () => void
 }
 
-export function LiveKitCallUI({ roomName, displayName, email, isAudioOnly, onClose }: LiveKitCallUIProps) {
+export function LiveKitCallUI({ roomName, displayName, email, isAudioOnly, remoteName, remoteAvatar, onClose }: LiveKitCallUIProps) {
   const [token, setToken] = useState<string | null>(null)
   const [serverUrl, setServerUrl] = useState<string | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
@@ -151,6 +157,8 @@ export function LiveKitCallUI({ roomName, displayName, email, isAudioOnly, onClo
           isAudioOnly={!!isAudioOnly}
           displayName={displayName}
           email={email}
+          remoteName={remoteName}
+          remoteAvatar={remoteAvatar}
           onEndCall={handleClose}
         />
         <RoomAudioRenderer />
@@ -163,12 +171,16 @@ function CallContent({
   roomName,
   isAudioOnly,
   displayName,
+  remoteName,
+  remoteAvatar,
   onEndCall,
 }: {
   roomName: string
   isAudioOnly: boolean
   displayName: string
   email?: string
+  remoteName?: string
+  remoteAvatar?: string | null
   onEndCall: () => void
 }) {
   const tracks = useTracks(
@@ -184,10 +196,48 @@ function CallContent({
   const [duration, setDuration] = useState(0)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [mirrorLocalVideo, setMirrorLocalVideo] = useState(true)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [videoDevices, setVideoDevices] = useState<MediaDeviceInfo[]>([])
+  const [activeCameraIdx, setActiveCameraIdx] = useState(0)
+  const containerRef = useRef<HTMLDivElement>(null)
   const hadRemoteRef = useRef(false)
   const onEndCallRef = useRef(onEndCall)
   onEndCallRef.current = onEndCall
   const isGroupCall = roomName.startsWith('group-call-')
+
+  useEffect(() => {
+    if (isAudioOnly || typeof navigator === 'undefined' || !navigator.mediaDevices?.enumerateDevices) return
+    navigator.mediaDevices.enumerateDevices().then((devs) => {
+      setVideoDevices(devs.filter((d) => d.kind === 'videoinput'))
+    }).catch(() => {})
+  }, [isAudioOnly])
+
+  const switchCamera = async () => {
+    if (videoDevices.length < 2) return
+    const nextIdx = (activeCameraIdx + 1) % videoDevices.length
+    const nextDevice = videoDevices[nextIdx]
+    try {
+      const pub = localParticipant.getTrackPublication(Track.Source.Camera)
+      if (pub?.track && 'restartTrack' in pub.track) {
+        await (pub.track as any).restartTrack({ deviceId: nextDevice.deviceId })
+        setActiveCameraIdx(nextIdx)
+      }
+    } catch {
+      toast.error('Tidak dapat mengganti kamera')
+    }
+  }
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement && containerRef.current) {
+        await containerRef.current.requestFullscreen()
+        setIsFullscreen(true)
+      } else if (document.fullscreenElement) {
+        await document.exitFullscreen()
+        setIsFullscreen(false)
+      }
+    } catch {}
+  }
 
   const remoteParticipants = participants.filter((p) => p.identity !== localParticipant.identity)
   const remoteParticipant = remoteParticipants[0]
@@ -274,7 +324,7 @@ function CallContent({
           : 'grid-cols-2 md:grid-cols-3'
 
   return (
-    <div className="flex flex-col h-[100dvh] w-full bg-[#0a0a0c] text-zinc-100 select-none">
+    <div ref={containerRef} className="flex flex-col h-[100dvh] w-full bg-[#0a0a0c] text-zinc-100 select-none">
       {/* Top Bar (Meeting-style) */}
       <header className="h-14 border-b border-zinc-800/80 bg-[#111114]/95 px-4 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3 min-w-0">
@@ -284,7 +334,7 @@ function CallContent({
           <span className="font-semibold text-sm truncate">
             {isGroupCall
               ? 'Group Call'
-              : remoteParticipant?.name || (isAudioOnly ? 'Voice Call' : 'Video Call')}
+              : remoteParticipant?.name || remoteName || (isAudioOnly ? 'Voice Call' : 'Video Call')}
           </span>
           <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-xs text-zinc-300">
             <Clock className="size-3 text-orange-400" />
@@ -295,6 +345,10 @@ function CallContent({
               <span className="flex items-center gap-1 text-emerald-400">
                 <Wifi className="size-3.5" /> Live
               </span>
+            ) : connectionState === ConnectionState.Reconnecting ? (
+              <span className="flex items-center gap-1 text-amber-400">
+                <Loader2 className="size-3.5 animate-spin" /> Reconnecting...
+              </span>
             ) : (
               <span className="flex items-center gap-1 text-amber-400">
                 <WifiOff className="size-3.5" /> Connecting...
@@ -303,9 +357,20 @@ function CallContent({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs text-zinc-400 bg-zinc-900 px-2.5 py-1 rounded-full border border-zinc-800">
-          <Users className="size-3.5" />
-          <span>{participants.length}</span>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 text-xs text-zinc-400 bg-zinc-900 px-2.5 py-1 rounded-full border border-zinc-800">
+            <Users className="size-3.5" />
+            <span>{participants.length}</span>
+          </div>
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            className="size-8 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 flex items-center justify-center text-zinc-300 cursor-pointer"
+            title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+            aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+          >
+            {isFullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+          </button>
         </div>
       </header>
 
@@ -314,13 +379,35 @@ function CallContent({
         {isAudioOnly ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-6">
             {remoteParticipants.length <= 1 ? (
-              <div className="relative">
-                <div className="size-28 rounded-full bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-3xl font-bold text-orange-400">
-                  {remoteParticipant ? getInitials(remoteParticipant.name) : getInitials(displayName)}
+              <div className="relative flex flex-col items-center gap-5">
+                <div className="relative flex items-center justify-center">
+                  <Avatar className="size-28 sm:size-32 border-2 border-violet-500/40 shadow-2xl">
+                    <AvatarImage src={remoteAvatar || undefined} alt={remoteParticipant?.name || remoteName || displayName} className="object-cover" />
+                    <AvatarFallback className="bg-violet-500/15 text-3xl font-bold text-violet-300">
+                      {getInitials(remoteParticipant?.name || remoteName || displayName)}
+                    </AvatarFallback>
+                  </Avatar>
+                  {connectionState === ConnectionState.Connected && (
+                    <div className="absolute inset-0 rounded-full border-2 border-violet-500/35 animate-ping opacity-75" />
+                  )}
                 </div>
-                {connectionState === ConnectionState.Connected && (
-                  <div className="absolute inset-0 rounded-full border-2 border-orange-500/40 animate-ping opacity-75" />
-                )}
+                {/* Animated Audio Waveform */}
+                <div className="flex items-center gap-1 h-6" aria-hidden="true">
+                  {[0, 1, 2, 3, 4, 5, 6].map((idx) => (
+                    <span
+                      key={idx}
+                      className={`w-1 rounded-full bg-violet-400 transition-all duration-300 ${
+                        connectionState === ConnectionState.Connected
+                          ? (remoteParticipant?.isSpeaking || localParticipant.isSpeaking ? 'animate-pulse bg-emerald-400' : 'animate-pulse')
+                          : 'opacity-40'
+                      }`}
+                      style={{
+                        height: `${connectionState === ConnectionState.Connected ? 10 + ((idx * 7) % 14) : 6}px`,
+                        animationDelay: `${idx * 110}ms`,
+                      }}
+                    />
+                  ))}
+                </div>
               </div>
             ) : (
               <div className="w-full max-w-2xl grid grid-cols-2 sm:grid-cols-3 gap-4">
@@ -346,9 +433,7 @@ function CallContent({
               <h2 className="text-xl font-semibold">
                 {remoteParticipants.length > 1
                   ? `Group Call (${participants.length} participants)`
-                  : remoteParticipant
-                    ? remoteParticipant.name
-                    : 'Calling...'}
+                  : remoteParticipant?.name || remoteName || 'Connecting...'}
               </h2>
               <p className="text-sm text-zinc-400 mt-1">{formatTime(duration)}</p>
             </div>
@@ -359,6 +444,54 @@ function CallContent({
             <div className="absolute top-3 left-3 bg-black/70 backdrop-blur-md px-3 py-1 rounded-full text-xs text-orange-400 border border-orange-500/30 font-medium">
               {screenShareTrack.participant.name || screenShareTrack.participant.identity} is presenting
             </div>
+          </div>
+        ) : !isGroupCall && participants.length <= 2 ? (
+          <div className="relative flex-1 min-h-0 rounded-2xl overflow-hidden bg-[#16161b] border border-zinc-800 flex items-center justify-center">
+            {(() => {
+              const mainTarget = remoteParticipant || localParticipant
+              const mainTrack = tracks.find(
+                (t) => t.participant.identity === mainTarget.identity && t.source === Track.Source.Camera
+              )
+              const hasMainVideo = mainTrack && isTrackReference(mainTrack) && !mainTrack.publication?.isMuted
+              const mainName = mainTarget.name || (mainTarget.isLocal ? displayName : remoteName || 'User')
+              return hasMainVideo ? (
+                <VideoTrack
+                  trackRef={mainTrack}
+                  className="w-full h-full object-cover"
+                  style={mainTarget.isLocal ? { transform: mirrorLocalVideo ? 'scaleX(-1)' : 'none' } : undefined}
+                />
+              ) : (
+                <div className="flex flex-col items-center gap-3">
+                  <div className="size-24 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center text-2xl font-semibold text-zinc-200">
+                    {getInitials(mainName)}
+                  </div>
+                  <span className="text-sm text-zinc-300 font-medium">{mainName}</span>
+                </div>
+              )
+            })()}
+            {/* Floating Picture-in-Picture Local Camera */}
+            {remoteParticipant && (() => {
+              const localTrack = tracks.find(
+                (t) => t.participant.identity === localParticipant.identity && t.source === Track.Source.Camera
+              )
+              const hasLocalVideo = localTrack && isTrackReference(localTrack) && !localTrack.publication?.isMuted
+              return (
+                <div className="absolute bottom-3 right-3 w-32 sm:w-44 aspect-video rounded-xl overflow-hidden bg-zinc-900 border border-white/15 shadow-2xl flex items-center justify-center z-10">
+                  {hasLocalVideo ? (
+                    <VideoTrack
+                      trackRef={localTrack}
+                      className="w-full h-full object-cover"
+                      style={{ transform: mirrorLocalVideo ? 'scaleX(-1)' : 'none' }}
+                    />
+                  ) : (
+                    <div className="size-9 rounded-full bg-zinc-800 flex items-center justify-center text-xs font-semibold text-zinc-300">
+                      {getInitials(displayName)}
+                    </div>
+                  )}
+                  <span className="absolute bottom-1 left-1.5 bg-black/60 px-1.5 py-0.5 rounded text-[10px] text-white">You</span>
+                </div>
+              )
+            })()}
           </div>
         ) : (
           <div className={`grid gap-3 w-full h-full auto-rows-fr ${gridColsClass}`}>
@@ -434,6 +567,17 @@ function CallContent({
             >
               {localParticipant.isCameraEnabled ? <Video className="size-5" /> : <VideoOff className="size-5" />}
             </button>
+
+            {videoDevices.length > 1 && (
+              <button
+                onClick={switchCamera}
+                className="size-11 rounded-full bg-zinc-800 hover:bg-zinc-700 text-white flex items-center justify-center transition-colors"
+                title="Switch Camera"
+                aria-label="Switch Camera"
+              >
+                <SwitchCamera className="size-5" />
+              </button>
+            )}
 
             <button
               onClick={toggleScreenShare}

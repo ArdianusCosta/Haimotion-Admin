@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { getUserSession } from '@/lib/auth/authorization';
+import { logActivity } from '@/lib/activity-log';
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const sessionUser = await getUserSession();
     const resolvedParams = await params;
     const roleId = parseInt(resolvedParams.id);
     const data = await req.json();
@@ -31,6 +34,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const updatedPermissions = await prisma.rolePermission.findMany({
       where: { role_id: roleId }
     });
+
+    if (sessionUser?.id) {
+      const role = await prisma.role.findUnique({ where: { id: roleId }, select: { name: true } });
+      await logActivity({
+        userId: sessionUser.id,
+        activityType: 'roles_permissions_updated',
+        description: `Updated permissions for role ${role?.name || `#${roleId}`} (${permissions.length} permissions)`
+      });
+    }
 
     return NextResponse.json({ permissions: updatedPermissions });
   } catch (error: any) {

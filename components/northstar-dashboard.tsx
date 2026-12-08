@@ -54,11 +54,10 @@ import FileManager from '@/components/file-manager/file-manager'
 import { useLanguage } from '@/components/language-provider'
 import { useThemeSounds } from './use-theme-sounds'
 import { authClient } from '@/lib/auth/client'
-import { pusherClient } from '@/lib/pusher-client'
-import { LiveKitCallUI } from './livekit-call'
 import { NotificationProvider } from '@/components/notifications/notification-provider'
 import { NotificationBell } from '@/components/notifications/notification-bell'
-import {createCallSession, endCallSession, getUnreadChatCount, createGroupCallSession} from '@/app/actions/chat'
+import { getUnreadChatCount } from '@/app/actions/chat'
+import { CallProvider, useCall } from '@/components/call/call-provider'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -150,29 +149,52 @@ function clientHasPermission(user: any, permId: string): boolean {
 
 // Maps sidebar section labels → the required permission ID
 const sectionPermissionMap: Record<string, string> = {
+  // Workspace
+  'Dashboard': 'dashboard.view',
+  // Chats
+  'Messenger': 'chat.view',
+  // AI
+  'AI Assistant': 'ai_chat.view',
   // Work
   'Project': 'projects.view',
-  'Kanban': 'tasks.view',
+  'Kanban': 'kanban.view',
   'Tasks': 'tasks.view',
-  'My Tasks': 'tasks.view',
+  'My Tasks': 'my_tasks.view',
   'Calendar': 'calendar.view',
+  // Apps
   'Meetings': 'meetings.view',
+  'Slip Gaji': 'payslip.view',
   // Finance (all finance sections require finance.view)
+  'Finance Dashboard': 'finance.view',
+  'Finance Overview': 'finance.view',
   'Beranda': 'finance.view',
   'Kas & Bank': 'finance.view',
+  'Cash & Bank': 'finance.view',
   'Akun Perkiraan': 'finance.view',
+  'Chart of Accounts': 'finance.view',
   'Penjualan': 'finance.view',
+  'Sales': 'finance.view',
   'Faktur Penjualan': 'finance.view',
+  'Sales Invoice': 'finance.view',
   'Pelanggan': 'finance.view',
+  'Customers': 'finance.view',
   'Pembelian': 'finance.view',
+  'Purchases': 'finance.view',
   'Faktur Pembelian': 'finance.view',
+  'Purchase Invoice': 'finance.view',
   'Pemasok': 'finance.view',
+  'Suppliers': 'finance.view',
   'Pengeluaran': 'finance.view',
   'Pengeluaran Operasional': 'finance.view',
+  'Expenses': 'finance.view',
   'Barang & Jasa': 'finance.view',
+  'Products & Services': 'finance.view',
   'Anggaran': 'finance.view',
+  'Budget': 'finance.view',
   'Jurnal Umum': 'finance.view',
+  'Journal': 'finance.view',
   'Laporan': 'finance.view',
+  'Reports': 'finance.view',
   'Alur Kerja': 'finance.view',
   // HR
   'HR Overview': 'hr.view',
@@ -188,13 +210,15 @@ const sectionPermissionMap: Record<string, string> = {
   'Roles & Permissions': 'roles.view',
   'User Management': 'users.view',
   'Activity Log': 'activity_log.view',
-  // File Manager
+  // Folder & Settings
   'File Manager': 'files.view',
+  'Settings': 'settings.view',
 }
 
 function clientCanAccess(user: any, sectionLabel: string): boolean {
+  if (sectionLabel === 'Account Settings') return true
   const permId = sectionPermissionMap[sectionLabel]
-  if (!permId) return true // No restriction defined → accessible
+  if (!permId) return false
   return clientHasPermission(user, permId)
 }
 
@@ -218,6 +242,11 @@ function getAvatarSrc(avatar?: string | null): string | undefined {
 }
 
 function Icon({ icon: I, className = '' }: { icon: React.ElementType; className?: string }) { return <I className={className} aria-hidden="true" /> }
+
+function ChatPageWithCall() {
+  const { startCall } = useCall()
+  return <ChatPage onStartCall={startCall} />
+}
 
 function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { initialSection?: string, user?: any, slug?: string[] }) {
   const { t } = useLanguage()
@@ -251,83 +280,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
     return () => window.removeEventListener('workspace-profile-updated', loadWorkspaceLogo)
   }, [])
 
-  // Global Call State
-  const [activeCall, setActiveCall] = useState<{ roomName: string, type: 'voice' | 'video', startedAt: number } | null>(null)
-  const [incomingCall, setIncomingCall] = useState<{ id: number, room_name: string, type: 'voice' | 'video', callerName: string } | null>(null)
-
-  const handleStartCall = async (threadId: number, type: 'voice' | 'video', isGroup?: boolean, groupId?: number) => {
-    if (!user) return
-    try {
-      const userId = typeof user.id === 'string' ? parseInt(user.id, 10) : user.id
-      if (isGroup && groupId) {
-        const call = await createGroupCallSession(groupId, userId, type)
-        setActiveCall({ roomName: call.room_name, type, startedAt: Date.now() })
-      } else {
-        const call = await createCallSession(threadId, userId, type)
-        setActiveCall({ roomName: call.room_name, type, startedAt: Date.now() })
-      }
-    } catch (err: any) {
-      console.error('Failed to start call:', err)
-      // Import toast dynamically to avoid circular dep
-      const { toast } = await import('sonner')
-      toast.error('Gagal memulai panggilan. Coba lagi.', { description: err?.message })
-    }
-  }
-
-  const acceptCall = () => {
-    if (incomingCall) {
-      setActiveCall({ roomName: incomingCall.room_name, type: incomingCall.type, startedAt: Date.now() })
-      setIncomingCall(null)
-    }
-  }
-
-  const rejectCall = async () => {
-    const call = incomingCall
-    setIncomingCall(null)
-    if (call && !call.room_name.startsWith('group-call-')) {
-      try {
-        await endCallSession(call.room_name, 0)
-      } catch (err) {
-        console.error('Failed to decline call session:', err)
-      }
-    }
-  }
-
-  // activeCallRef lets handleEndCall access the latest activeCall inside async callbacks
-  // without stale closure issues
-  const activeCallRef = useRef<{ roomName: string, type: 'voice' | 'video', startedAt: number } | null>(null)
-  useEffect(() => {
-    activeCallRef.current = activeCall
-  }, [activeCall])
-
-  const handleEndCall = async () => {
-    const call = activeCallRef.current
-    // Clear UI immediately so the user sees the call end right away
-    setActiveCall(null)
-    setIncomingCall(null)
-    if (call) {
-      try {
-        const durationSeconds = Math.floor((Date.now() - call.startedAt) / 1000)
-        await endCallSession(call.roomName, durationSeconds)
-      } catch (err) {
-        console.error('Failed to end call session:', err)
-      }
-    }
-  }
-
-  // Auto-connect call from Push Notification click / URL params
-  useEffect(() => {
-    if (typeof window === 'undefined' || !user?.id) return
-    const params = new URLSearchParams(window.location.search)
-    const callRoom = params.get('call')
-    const callType = (params.get('type') as 'voice' | 'video') || 'voice'
-    if (callRoom) {
-      setActiveCall({ roomName: callRoom, type: callType, startedAt: Date.now() })
-      // Clean query params from URL without reload
-      const newUrl = window.location.pathname
-      window.history.replaceState({}, '', newUrl)
-    }
-  }, [user?.id])
+  // Call state & signaling are managed globally by CallProvider
 
   const toggleFinanceGroup = (group: string) => {
     setOpenFinanceGroups(prev => ({ ...prev, [group]: !prev[group] }))
@@ -356,45 +309,6 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
     enabled: !!user?.id,
     refetchInterval: 30000
   })
-
-  // Maintain Global Pusher Presence and Personal Channel
-  useEffect(() => {
-    if (!user?.id) return
-    pusherClient.subscribe('presence-chat')
-
-    const personalChannelName = `private-user-${user.id}`
-    const personalChannel = pusherClient.subscribe(personalChannelName)
-
-    personalChannel.bind('call:incoming', (callData: any) => {
-      setIncomingCall({
-        id: callData.id,
-        room_name: callData.room_name,
-        type: callData.type,
-        callerName: callData.callerName || 'Unknown User'
-      })
-    })
-
-    personalChannel.bind('call:ended', (data: any) => {
-      setActiveCall(prev => {
-        if (prev?.roomName === data.roomName) return null
-        return prev
-      })
-      setIncomingCall(prev => {
-        if (prev?.room_name === data.roomName) return null
-        return prev
-      })
-    })
-
-    personalChannel.bind('chat:message', () => {
-      refetchUnreadChatCount()
-    })
-
-    return () => {
-      pusherClient.unsubscribe('presence-chat')
-      personalChannel.unbind_all()
-      pusherClient.unsubscribe(personalChannelName)
-    }
-  }, [user?.id, refetchUnreadChatCount])
 
 
   const sidebarRef = useRef<HTMLDivElement>(null)
@@ -700,7 +614,8 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
     document.documentElement.style.setProperty('--radius', `${activeRadius}rem`);
   }, [activeColor, activeRadius, colorPresets, themeMode])
 
-  return <div
+  return <CallProvider user={user} onUnreadChatRefresh={refetchUnreadChatCount}>
+    <div
     className={`h-screen bg-background overflow-hidden ${themeMode === 'hacker' ? 'hacker' : themeMode === 'cewek' ? 'cewek' : resolvedDark ? 'dark' : ''}`}
     style={{
       ...(themeMode !== 'cewek' ? { '--primary': colorPresets[activeColor] } : {}),
@@ -709,30 +624,6 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
     } as React.CSSProperties}
   >
     <div className="flex h-screen overflow-hidden text-foreground relative">
-      {/* Global Call Overlays */}
-      {activeCall && (
-        <LiveKitCallUI
-          roomName={activeCall.roomName}
-          displayName={`${user.firstname} ${user.lastname}`}
-          email={user.email}
-          isAudioOnly={activeCall.type === 'voice'}
-          onClose={handleEndCall}
-        />
-      )}
-
-      {incomingCall && !activeCall && (
-        <div className="fixed top-6 right-6 z-[120] w-80 bg-card border border-border shadow-2xl rounded-xl p-5 flex flex-col gap-4 animate-in slide-in-from-top-4">
-          <div>
-            <h3 className="font-semibold text-lg">{incomingCall.callerName}</h3>
-            <p className="text-sm text-muted-foreground">Incoming {incomingCall.type} call...</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <button onClick={rejectCall} className="flex-1 bg-destructive/10 text-destructive hover:bg-destructive/20 font-medium py-2 rounded-lg">Decline</button>
-            <button onClick={acceptCall} className="flex-1 bg-green-500/10 text-green-600 hover:bg-green-500/20 font-medium py-2 rounded-lg">Accept</button>
-          </div>
-        </div>
-      )}
-
       {/* Mobile Backdrop */}
       {mobileMenuOpen && (
         <div
@@ -755,11 +646,14 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
           </button>
           <div className="hm-gradient-divider relative z-10" />
           <div ref={sidebarRef} onScroll={handleSidebarScroll} className="relative z-10 flex flex-1 flex-col gap-7 px-3 py-6 overflow-y-auto">
+            {nav.some(({ label }) => clientCanAccess(user, label)) && (
             <div className="flex flex-col gap-1"><p className={`px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground ${effectiveCollapsed ? 'sr-only' : ''}`}>{t('Workspace')}</p>
-              {nav.map(({ label, icon, badge }) => <button key={label} onClick={() => handleNavigate(label)} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${section === label ? 'hm-nav-active font-semibold rounded-xl' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'}`}><Icon icon={icon} className="size-4 shrink-0" />{!effectiveCollapsed && <><span className="flex-1 text-left">{t(label)}</span>{badge && <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">{badge}</span>}</>}</button>)}
+              {nav.filter(({ label }) => clientCanAccess(user, label)).map(({ label, icon, badge }) => <button key={label} onClick={() => handleNavigate(label)} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${section === label ? 'hm-nav-active font-semibold rounded-xl' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'}`}><Icon icon={icon} className="size-4 shrink-0" />{!effectiveCollapsed && <><span className="flex-1 text-left">{t(label)}</span>{badge && <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">{badge}</span>}</>}</button>)}
             </div>
+            )}
+            {chatsMenu.some(({ label }) => clientCanAccess(user, label)) && (
             <div className="flex flex-col gap-1"><p className={`px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground ${effectiveCollapsed ? 'sr-only' : ''}`}>{t('Chats')}</p>
-              {chatsMenu.map(({ label, icon, badge }) => {
+              {chatsMenu.filter(({ label }) => clientCanAccess(user, label)).map(({ label, icon, badge }) => {
                 const displayBadge = label === 'Messenger' ? (unreadChatCount || undefined) : badge;
                 return (
                   <button key={label} onClick={() => handleNavigate(label)} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${section === label ? 'hm-nav-active font-semibold rounded-xl' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'}`}>
@@ -774,8 +668,10 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
                 )
               })}
             </div>
+            )}
+            {aiMenu.some(({ label }) => clientCanAccess(user, label)) && (
             <div className="flex flex-col gap-1"><p className={`px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground ${effectiveCollapsed ? 'sr-only' : ''}`}>{t('AI')}</p>
-              {aiMenu.map(({ label, icon, badge }) => {
+              {aiMenu.filter(({ label }) => clientCanAccess(user, label)).map(({ label, icon, badge }) => {
                 return (
                   <button key={label} onClick={() => handleNavigate(label)} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${section === label ? 'hm-nav-active font-semibold rounded-xl' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'}`}>
                     <Icon icon={icon} className="size-4 shrink-0" />
@@ -789,6 +685,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
                 )
               })}
             </div>
+            )}
             {/* Work menu - only show items user can access */}
             {workMenu.some(({ label }) => clientCanAccess(user, label)) && (
             <div className="flex flex-col gap-1"><p className={`px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground ${effectiveCollapsed ? 'sr-only' : ''}`}>{t('Work')}</p>
@@ -807,8 +704,9 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
               })}
             </div>
             )}
+            {apps.some(({ label }) => clientCanAccess(user, label)) && (
             <div className="flex flex-col gap-1"><p className={`px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground ${effectiveCollapsed ? 'sr-only' : ''}`}>{t('Apps')}</p>
-              {apps.map(({ label, icon, badge }) => {
+              {apps.filter(({ label }) => clientCanAccess(user, label)).map(({ label, icon, badge }) => {
                 return (
                   <button key={label} onClick={() => handleNavigate(label)} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${section === label ? 'hm-nav-active font-semibold rounded-xl' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'}`}>
                     <Icon icon={icon} className="size-4 shrink-0" />
@@ -822,6 +720,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
                 )
               })}
             </div>
+            )}
                         {/* Finance menu - hide entire section if no access */}
             {clientCanAccess(user, 'Beranda') && (
             <div className="flex flex-col gap-1"><p className={`px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground ${effectiveCollapsed ? 'sr-only' : ''}`}>{t('Finance')}</p>
@@ -872,10 +771,14 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
             </div>
             )}
 
+            {administration.some(({ label }) => clientCanAccess(user, label)) && (
             <div className="flex flex-col gap-1"><p className={`px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground ${effectiveCollapsed ? 'sr-only' : ''}`}>{t('Administration')}</p>
               {administration.filter(({ label }) => clientCanAccess(user, label)).map(({ label, icon }) => <button key={label} onClick={() => handleNavigate(label)} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${section === label ? 'hm-nav-active font-semibold rounded-xl' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'}`}><Icon icon={icon} className="size-4 shrink-0" />{!effectiveCollapsed && <span className="flex-1 text-left">{t(label)}</span>}</button>)}
             </div>
-            <div className="flex flex-col gap-1"><p className={`px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground ${effectiveCollapsed ? 'sr-only' : ''}`}>{t('Folder & Settings')}</p><button onClick={() => handleNavigate('File Manager')} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${isFiles ? 'hm-nav-active font-semibold rounded-xl' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'}`}><FolderOpen className="size-4 shrink-0" />{!effectiveCollapsed && <span>{t('File Manager')}</span>}</button><button onClick={() => handleNavigate('Settings')} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${section === 'Settings' ? 'hm-nav-active font-semibold rounded-xl' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'}`}><Settings className="size-4 shrink-0" />{!effectiveCollapsed && <span>{t('Settings')}</span>}</button></div>
+            )}
+            {(clientCanAccess(user, 'File Manager') || clientCanAccess(user, 'Settings')) && (
+            <div className="flex flex-col gap-1"><p className={`px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground ${effectiveCollapsed ? 'sr-only' : ''}`}>{t('Folder & Settings')}</p>{clientCanAccess(user, 'File Manager') && <button onClick={() => handleNavigate('File Manager')} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm ${isFiles ? 'hm-nav-active font-semibold rounded-xl' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'}`}><FolderOpen className="size-4 shrink-0" />{!effectiveCollapsed && <span>{t('File Manager')}</span>}</button>}{clientCanAccess(user, 'Settings') && <button onClick={() => handleNavigate('Settings')} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${section === 'Settings' ? 'hm-nav-active font-semibold rounded-xl' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'}`}><Settings className="size-4 shrink-0" />{!effectiveCollapsed && <span>{t('Settings')}</span>}</button>}</div>
+            )}
           </div>
           <div className="hm-gradient-divider relative z-10" />
           <div className="relative z-10 p-3">
@@ -969,22 +872,22 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
         </header>
         <div className={`relative z-10 flex-1 p-4 md:p-8 ${contentWidth === 'centered' ? 'w-full' : 'w-full max-w-full min-w-0'}`}>
           <PushNotificationBanner />
-          {isFiles ? <FileManager user={user} /> : (() => {
+          {isFiles ? (clientCanAccess(user, 'File Manager') ? <FileManager user={user} /> : <AccessDenied section="File Manager" />) : (() => {
             switch (section) {
-              case 'Dashboard': return <MainDashboard user={user} />
-              case 'Messenger': return <ChatPage onStartCall={handleStartCall} />
-              case 'Kanban': return <KanbanPage user={user} />
-              case 'Calendar': return <CalendarPage />
-              case 'Settings': return <SettingsPage user={user} />
-              case 'Project': return <ProjectPage slug={slug} />
-              case 'Tasks': return <TasksPage mode="all" />
-              case 'My Tasks': return <TasksPage mode="my-tasks" />
-              case 'AI Assistant': return <AiPage />
-              case 'Finance Dashboard': return <FinanceOverviewPage user={user} />
-              case 'Finance Overview': return <FinanceOverviewPage user={user} />
-              case 'Beranda': return <FinanceOverviewPage user={user} />
-              case 'Kas & Bank': return <CashBankPage />
-              case 'Cash & Bank': return <CashBankPage />
+              case 'Dashboard': return clientCanAccess(user, 'Dashboard') ? <MainDashboard user={user} /> : <AccessDenied section="Dashboard" />
+              case 'Messenger': return clientCanAccess(user, 'Messenger') ? <ChatPageWithCall /> : <AccessDenied section="Messenger" />
+              case 'Kanban': return clientCanAccess(user, 'Kanban') ? <KanbanPage user={user} /> : <AccessDenied section="Kanban" />
+              case 'Calendar': return clientCanAccess(user, 'Calendar') ? <CalendarPage /> : <AccessDenied section="Calendar" />
+              case 'Settings': return clientCanAccess(user, 'Settings') ? <SettingsPage user={user} /> : <AccessDenied section="Settings" />
+              case 'Project': return clientCanAccess(user, 'Project') ? <ProjectPage slug={slug} /> : <AccessDenied section="Project" />
+              case 'Tasks': return clientCanAccess(user, 'Tasks') ? <TasksPage mode="all" /> : <AccessDenied section="Tasks" />
+              case 'My Tasks': return clientCanAccess(user, 'My Tasks') ? <TasksPage mode="my-tasks" /> : <AccessDenied section="My Tasks" />
+              case 'AI Assistant': return clientCanAccess(user, 'AI Assistant') ? <AiPage /> : <AccessDenied section="AI Assistant" />
+              case 'Finance Dashboard': return clientCanAccess(user, 'Beranda') ? <FinanceOverviewPage user={user} /> : <AccessDenied section="Finance Dashboard" />
+              case 'Finance Overview': return clientCanAccess(user, 'Beranda') ? <FinanceOverviewPage user={user} /> : <AccessDenied section="Finance Overview" />
+              case 'Beranda': return clientCanAccess(user, 'Beranda') ? <FinanceOverviewPage user={user} /> : <AccessDenied section="Beranda" />
+              case 'Kas & Bank': return clientCanAccess(user, 'Beranda') ? <CashBankPage /> : <AccessDenied section="Kas & Bank" />
+              case 'Cash & Bank': return clientCanAccess(user, 'Beranda') ? <CashBankPage /> : <AccessDenied section="Cash & Bank" />
               case 'Akun Perkiraan': return clientCanAccess(user, 'Beranda') ? <AkunPerkiraanPage /> : <AccessDenied section="Akun Perkiraan" />
               case 'Chart of Accounts': return clientCanAccess(user, 'Beranda') ? <AkunPerkiraanPage /> : <AccessDenied section="Chart of Accounts" />
 
@@ -1052,9 +955,9 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
                   </div>
                 </div>
               )
-              case 'Meetings': return <MeetingsPage slug={slug} />
-              case 'Slip Gaji': return <PayslipPage user={user} />
-              default: return <MainDashboard user={user} />
+              case 'Meetings': return clientCanAccess(user, 'Meetings') ? <MeetingsPage slug={slug} /> : <AccessDenied section="Meetings" />
+              case 'Slip Gaji': return clientCanAccess(user, 'Slip Gaji') ? <PayslipPage user={user} /> : <AccessDenied section="Slip Gaji" />
+              default: return clientCanAccess(user, 'Dashboard') ? <MainDashboard user={user} /> : <AccessDenied section="Dashboard" />
             }
           })()}
         </div>
@@ -1200,6 +1103,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
       </div>
     )}
   </div>
+  </CallProvider>
 }
 
 export default function HaiMotionDashboardWithNotifications(props: { initialSection?: string, user?: any, slug?: string[] }) {

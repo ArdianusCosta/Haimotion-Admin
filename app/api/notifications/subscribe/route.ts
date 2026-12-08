@@ -2,29 +2,39 @@ import { NextRequest, NextResponse } from 'next/server'
 import { headers } from 'next/headers'
 import { auth } from '@/lib/auth/auth'
 import prisma from '@/lib/prisma'
+import { getPublicVapidKey } from '@/lib/notifications/web-push'
 
-// POST /api/notifications/subscribe — Save FCM token for current user
+// GET /api/notifications/subscribe — Return public VAPID key for standard Web Push
+export async function GET() {
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+  return NextResponse.json({
+    vapidPublicKey: getPublicVapidKey(),
+  })
+}
+
+// POST /api/notifications/subscribe — Save FCM or WebPush subscription for authenticated user
 export async function POST(req: NextRequest) {
   try {
     const session = await auth.api.getSession({ headers: await headers() })
-    const { token, device, browser, userId: bodyUserId } = await req.json()
-
-    const rawUserId = session?.user?.id || bodyUserId
-    if (!rawUserId) {
+    if (!session?.user?.id) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    if (!token) {
-      return NextResponse.json({ error: 'Token is required' }, { status: 400 })
+    const { token, subscriptionType, device, browser } = await req.json()
+    if (!token || typeof token !== 'string') {
+      return NextResponse.json({ error: 'Valid subscription token is required' }, { status: 400 })
     }
 
-    const userId = Number(rawUserId)
+    const userId = Number(session.user.id)
+    const subType = subscriptionType === 'webpush' ? 'webpush' : 'fcm'
 
-    // Save or update subscription
     const existing = await prisma.pushSubscription.findFirst({
       where: {
         user_id: userId,
-        token: token,
+        token,
       },
     })
 
@@ -32,8 +42,10 @@ export async function POST(req: NextRequest) {
       await prisma.pushSubscription.update({
         where: { id: existing.id },
         data: {
-          device: device || null,
-          browser: browser || null,
+          subscription_type: subType,
+          device: device || existing.device,
+          browser: browser || existing.browser,
+          is_enabled: true,
           updated_at: new Date(),
         },
       })
@@ -42,8 +54,10 @@ export async function POST(req: NextRequest) {
         data: {
           user_id: userId,
           token,
+          subscription_type: subType,
           device: device || null,
           browser: browser || null,
+          is_enabled: true,
         },
       })
     }
@@ -55,7 +69,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// DELETE /api/notifications/subscribe — Remove FCM token (unsubscribe)
+// DELETE /api/notifications/subscribe — Remove subscription token for authenticated user
 export async function DELETE(req: NextRequest) {
   try {
     const session = await auth.api.getSession({ headers: await headers() })
@@ -64,7 +78,6 @@ export async function DELETE(req: NextRequest) {
     }
 
     const { token } = await req.json()
-
     if (!token) {
       return NextResponse.json({ error: 'Token is required' }, { status: 400 })
     }

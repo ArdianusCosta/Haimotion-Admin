@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getUserPermission, checkAccess } from '@/lib/file-auth';
 import { requireAuth } from '@/lib/auth/authorization';
+import { logActivity } from '@/lib/activity-log';
 
 export async function GET(req: Request) {
   try {
@@ -113,6 +114,12 @@ export async function POST(req: Request) {
         owner_id: uid,
         parent_id: parentId ? parseInt(parentId) : null,
       },
+    });
+
+    await logActivity({
+      userId: uid,
+      activityType: 'folders_created',
+      description: `Created folder: ${newFolder.name}`
     });
 
     return NextResponse.json({ folder: newFolder }, { status: 201 });

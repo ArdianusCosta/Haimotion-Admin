@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth/authorization';
+import { logActivity } from '@/lib/activity-log';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,6 +62,15 @@ export async function PATCH(req: Request) {
         ...updateData,
       },
     });
+
+    const changedKeys = Object.keys(updateData);
+    if (changedKeys.length > 0) {
+      await logActivity({
+        userId: uid,
+        activityType: 'settings_appearance_updated',
+        description: `Updated appearance settings (${changedKeys.join(', ')})`,
+      });
+    }
 
     return NextResponse.json({ preference: pref });
   } catch (error: any) {

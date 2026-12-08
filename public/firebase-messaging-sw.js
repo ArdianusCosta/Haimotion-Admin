@@ -1,16 +1,15 @@
-// Firebase Messaging Service Worker
+// HAISYS Unified Push & Firebase Messaging Service Worker
 // Location: /public/firebase-messaging-sw.js
 
-// Ensure instant activation of updated service worker
-self.addEventListener('install', (event) => {
-  self.skipWaiting();
-});
+self.addEventListener('install', () => {
+  self.skipWaiting()
+})
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
-});
+  event.waitUntil(self.clients.claim())
+})
 
-// Import Firebase scripts for compat mode
+// Import Firebase scripts for FCM compatibility
 importScripts('https://www.gstatic.com/firebasejs/11.7.1/firebase-app-compat.js')
 importScripts('https://www.gstatic.com/firebasejs/11.7.1/firebase-messaging-compat.js')
 
@@ -25,25 +24,48 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging()
 
-// Helper to show notification with proper vibration and action buttons
+function handleDismissCall(roomName) {
+  if (!roomName) return Promise.resolve()
+  return self.registration
+    .getNotifications({ tag: `call-${roomName}` })
+    .then((notifications) => {
+      notifications.forEach((n) => n.close())
+    })
+}
+
 function displayNotification(title, body, data, notification) {
-  const isCall = data?.type === 'call_incoming' || data?.type === 'call' || data?.is_call === 'true'
-  const notifTitle = title || data?.title || (isCall ? 'Panggilan Masuk' : 'HaiMotion')
-  const notifBody = body || data?.body || (isCall ? 'Panggilan masuk di HaiMotion Messenger' : '')
+  if (data?.type === 'call_dismiss' || data?.dismiss_call === 'true') {
+    return handleDismissCall(data?.room_name || data?.roomName)
+  }
+
+  const isCall =
+    data?.type === 'call_incoming' ||
+    data?.type === 'call' ||
+    data?.is_call === 'true'
+
+  const notifTitle = title || data?.title || (isCall ? 'Panggilan Masuk' : 'HAISYS')
+  const notifBody = body || data?.body || (isCall ? 'Panggilan masuk di HAISYS Messenger' : '')
 
   const vibratePattern = isCall
     ? [500, 200, 500, 200, 700, 300, 700]
     : [200, 100, 200]
 
-  const link = data?.link || (isCall ? `/messenger?call=${data?.room_name || ''}&type=${data?.call_type || 'voice'}` : '/')
+  const link =
+    data?.link ||
+    (isCall
+      ? `/messenger?call=${data?.room_name || ''}&type=${data?.call_type || 'voice'}`
+      : '/')
 
   const options = {
     body: notifBody,
-    icon: notification?.icon || data?.icon || '/icon-dark-32x32.png',
-    badge: '/icon-dark-32x32.png',
-    tag: isCall ? `call-${data?.room_name || 'incoming'}` : (data?.type || 'general'),
+    icon: notification?.icon || data?.icon || '/haisys-favicon.png',
+    badge: '/haisys-favicon.png',
+    timestamp: Date.now(),
+    tag: isCall
+      ? `call-${data?.room_name || 'incoming'}`
+      : `${data?.type || 'general'}-${data?.taskId || data?.payrollId || ''}`,
     renotify: true,
-    requireInteraction: isCall ? true : false,
+    requireInteraction: isCall,
     vibrate: vibratePattern,
     data: {
       link,
@@ -52,29 +74,28 @@ function displayNotification(title, body, data, notification) {
       callType: data?.call_type,
       ...data,
     },
-    actions: isCall ? [
-      { action: 'answer', title: 'Jawab Panggilan' },
-      { action: 'decline', title: 'Tolak' },
-    ] : [
-      { action: 'open', title: 'Buka' },
-      { action: 'dismiss', title: 'Tutup' },
-    ],
+    actions: isCall
+      ? [
+          { action: 'answer', title: 'Jawab Panggilan' },
+          { action: 'decline', title: 'Tolak' },
+        ]
+      : [
+          { action: 'open', title: 'Buka' },
+          { action: 'dismiss', title: 'Tutup' },
+        ],
   }
 
   return self.registration.showNotification(notifTitle, options)
 }
 
-// 1. Native Push Event Listener (CRITICAL FOR BACKGROUND WAKEUP ON ANDROID & PWA)
-// Without event.waitUntil(showNotification), Android kills the background worker and delays the alert until app opens!
+// 1. Native Web Push & VAPID / FCM background wakeup
 self.addEventListener('push', (event) => {
-  console.log('[SW] Push event received in background:', event)
   let payload = {}
-
   if (event.data) {
     try {
       payload = event.data.json()
     } catch (e) {
-      payload = { notification: { title: 'HaiMotion', body: event.data.text() } }
+      payload = { notification: { title: 'HAISYS', body: event.data.text() } }
     }
   }
 
@@ -88,38 +109,40 @@ self.addEventListener('push', (event) => {
 
 // 2. Firebase onBackgroundMessage fallback
 messaging.onBackgroundMessage((payload) => {
-  console.log('[SW] Firebase onBackgroundMessage received:', payload)
   const notification = payload.notification || {}
   const data = payload.data || {}
-  const title = notification.title || data.title
-  const body = notification.body || data.body
-
-  return displayNotification(title, body, data, notification)
+  return displayNotification(
+    notification.title || data.title,
+    notification.body || data.body,
+    data,
+    notification
+  )
 })
 
-// 3. Handle notification click (open/focus app directly to call or chat)
+// 3. Handle notification click & deep linking
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
 
   if (event.action === 'dismiss' || event.action === 'decline') return
 
-  const link = event.notification?.data?.link || '/messenger'
+  const rawLink = event.notification?.data?.link || '/'
+  const targetUrl = rawLink.startsWith('http')
+    ? rawLink
+    : new URL(rawLink, self.location.origin).href
 
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
-      // Focus existing window if open
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if (client.url.includes(self.location.origin) && 'focus' in client) {
-          client.focus()
-          if ('navigate' in client) {
-            client.navigate(link)
-          }
-          return
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          return client.focus().then(() => {
+            if ('navigate' in client) {
+              return client.navigate(targetUrl)
+            }
+          })
         }
       }
-      // Open new window if app was closed
-      if (clients.openWindow) {
-        return clients.openWindow(link)
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl)
       }
     })
   )

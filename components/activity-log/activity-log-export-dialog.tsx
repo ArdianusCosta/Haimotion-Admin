@@ -95,6 +95,15 @@ export function ActivityLogExportDialog({
       const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '')
       pdf.save(`HaiMotion_Activity_Log_Report_${dateStr}.pdf`)
 
+      fetch('/api/activity-log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          activityType: 'activity_log_exported',
+          description: `Exported ${exportData.length} activity log records to PDF`,
+        }),
+      }).catch(() => {})
+
       toast.success('Laporan PDF resmi dengan kop surat berhasil diunduh!', { id: toastId })
       onOpenChange(false)
     } catch (err: any) {
@@ -142,6 +151,15 @@ export function ActivityLogExportDialog({
 
       const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '')
       XLSX.writeFile(wb, `HaiMotion_Activity_Logs_${dateStr}.xlsx`)
+
+      fetch('/api/activity-log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          activityType: 'activity_log_exported',
+          description: `Exported ${exportData.length} activity log records to Excel`,
+        }),
+      }).catch(() => {})
 
       toast.success('Data Excel berhasil diunduh!', { id: toastId })
       onOpenChange(false)
