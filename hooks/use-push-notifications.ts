@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   savePushSubscription,
@@ -280,11 +280,110 @@ export function useForegroundPushListener(onNewNotification?: (payload: any) => 
       cancelled = true
       unsubPromise
         .then((unsub: unknown) => {
-          if (typeof unsub === 'function') {
+          if (!cancelled && typeof unsub === 'function') {
+            ;(unsub as () => void)()
+          } else if (typeof unsub === 'function') {
             ;(unsub as () => void)()
           }
         })
         .catch(() => {})
     }
   }, [onNewNotification])
+}
+
+export function useForegroundMessages(callback?: (payload: any) => void) {
+  useEffect(() => {
+    const unsubPromise = Promise.resolve(
+      onForegroundMessage((payload) => {
+        callback?.(payload)
+      })
+    )
+    return () => {
+      unsubPromise
+        .then((unsub: unknown) => {
+          if (typeof unsub === 'function') {
+            ;(unsub as () => void)()
+          }
+        })
+        .catch(() => {})
+    }
+  }, [callback])
+}
+
+export function usePushNotifications(userId?: string | number | null) {
+  const [isSupported, setIsSupported] = useState(false)
+  const [isSecure, setIsSecure] = useState(false)
+  const [permission, setPermission] = useState<NotificationPermission>('default')
+  const [token, setToken] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    setIsSupported('Notification' in window && 'serviceWorker' in navigator)
+    setIsSecure(window.isSecureContext)
+    if ('Notification' in window) {
+      setPermission(Notification.permission)
+    }
+    const saved = localStorage.getItem('fcm_push_token') || localStorage.getItem('webpush_subscription')
+    if (saved) setToken(saved)
+  }, [])
+
+  const subscribe = useCallback(
+    async (promptUser = true) => {
+      if (!userId || typeof window === 'undefined' || !('Notification' in window)) return null
+      if (!promptUser && Notification.permission !== 'granted') return null
+
+      const { device, browser } = getDeviceInfo()
+      let resolvedToken: string | null = null
+
+      try {
+        if ('serviceWorker' in navigator && 'PushManager' in window) {
+          const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
+          setPermission(perm)
+          if (perm !== 'granted') return null
+
+          const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/' })
+          await navigator.serviceWorker.ready
+
+          const vapidRes = await fetch('/api/notifications/subscribe', { cache: 'no-store' })
+          if (vapidRes.ok) {
+            const { vapidPublicKey } = await vapidRes.json()
+            if (vapidPublicKey) {
+              const existingSub = await registration.pushManager.getSubscription()
+              const sub =
+                existingSub ||
+                (await registration.pushManager.subscribe({
+                  userVisibleOnly: true,
+                  applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+                }))
+              const serialized = JSON.stringify(sub.toJSON())
+              await savePushSubscription(serialized, device, browser, 'webpush')
+              localStorage.setItem('webpush_subscription', serialized)
+              resolvedToken = serialized
+            }
+          }
+        }
+      } catch {}
+
+      try {
+        const fcmToken = await requestNotificationPermission()
+        if (fcmToken) {
+          await savePushSubscription(fcmToken, device, browser, 'fcm')
+          localStorage.setItem('fcm_push_token', fcmToken)
+          resolvedToken = fcmToken
+        }
+      } catch {}
+
+      if (resolvedToken) setToken(resolvedToken)
+      return resolvedToken
+    },
+    [userId]
+  )
+
+  return {
+    isSupported,
+    isSecureContext: isSecure,
+    permission,
+    token,
+    subscribe,
+  }
 }
