@@ -1,6 +1,30 @@
 import prisma from "@/lib/prisma"
 import { headers } from "next/headers"
 
+const PRIVATE_ACTIVITY_TYPE_PREFIXES = ['chat_', 'ai_', 'messenger_', 'ai_chat']
+const PRIVATE_ACTIVITY_KEYWORDS = [
+  'chat group',
+  'chat conversation',
+  'ai chat',
+  'ai assistant',
+  'messenger',
+]
+
+export function isPrivateChatOrAiActivity(activityType?: string | null, description?: string | null): boolean {
+  const typeLower = (activityType || '').toLowerCase().trim()
+  const descLower = (description || '').toLowerCase().trim()
+  if (PRIVATE_ACTIVITY_TYPE_PREFIXES.some(p => typeLower.startsWith(p) || typeLower.includes(p))) {
+    return true
+  }
+  if (typeLower === 'chat' || typeLower === 'ai' || typeLower === 'messenger') {
+    return true
+  }
+  if (PRIVATE_ACTIVITY_KEYWORDS.some(k => descLower.includes(k))) {
+    return true
+  }
+  return false
+}
+
 export async function logActivity({
   userId,
   activityType,
@@ -15,6 +39,10 @@ export async function logActivity({
   taskId?: number | string | null
 }) {
   try {
+    // Privacy guard: never record Chat / Messenger or AI Chat activities
+    if (isPrivateChatOrAiActivity(activityType, description)) {
+      return;
+    }
     const parsedUserId = typeof userId === 'number' ? userId : parseInt(String(userId), 10);
     if (isNaN(parsedUserId) || !parsedUserId) {
       console.warn("Invalid userId provided to logActivity:", userId);

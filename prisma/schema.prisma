@@ -677,21 +677,51 @@ model FinanceTransaction {
 }
 
 model HrEmployee {
-  id             Int              @id @default(autoincrement())
-  name           String           @db.VarChar(200)
-  email          String           @unique @db.VarChar(200)
-  role           String           @db.VarChar(100)
-  department     String           @db.VarChar(100)
-  status         String           @default("Active") @db.VarChar(50)
-  created_at     DateTime         @default(now())
-  updated_at     DateTime         @default(now()) @updatedAt
-  department_id  Int?
-  hr_department  HrDepartment?    @relation(fields: [department_id], references: [id])
-  position_id    Int?
-  hr_position    HrPosition?      @relation(fields: [position_id], references: [id])
-  work_schedules HrWorkSchedule[]
-  overtimes      HrOvertime[]
+  id                Int              @id @default(autoincrement())
+  user_id           Int?
+  employee_code     String?          @db.VarChar(50)
+  nickname          String?          @db.VarChar(100)
+  full_name_ktp     String?          @db.VarChar(255)
+  name              String           @db.VarChar(200)
+  thp               Float?           @default(0)
+  status            String           @default("Active") @db.VarChar(50)
+  employment_status String?          @db.VarChar(100)
+  department        String           @db.VarChar(100)
+  position          String?          @db.VarChar(150)
+  rank_level        String?          @db.VarChar(100)
+  work_schedule     String?          @db.VarChar(100)
+  join_date         DateTime?        @db.Date
+  end_date          DateTime?        @db.Date
+  email             String?          @db.VarChar(200)
+  login_email       String?          @db.VarChar(200)
+  company_gmail     String?          @db.VarChar(200)
+  personal_email    String?          @db.VarChar(200)
+  role              String           @db.VarChar(100)
+  gender            String?          @db.VarChar(30)
+  nationality       String?          @default("WNI") @db.VarChar(50)
+  nik               String?          @db.VarChar(50)
+  birth_place       String?          @db.VarChar(100)
+  birth_date        DateTime?        @db.Date
+  marital_status    String?          @db.VarChar(50)
+  religion          String?          @db.VarChar(50)
+  education         String?          @db.VarChar(50)
+  phone             String?          @db.VarChar(50)
+  emergency_phone   String?          @db.VarChar(50)
+  address           String?          @db.Text
+  bank_account      String?          @db.VarChar(255)
+  source_timestamp  DateTime?        @db.DateTime(0)
+  created_at        DateTime         @default(now())
+  updated_at        DateTime         @default(now()) @updatedAt
+  department_id     Int?
+  hr_department     HrDepartment?    @relation(fields: [department_id], references: [id])
+  position_id       Int?
+  hr_position       HrPosition?      @relation(fields: [position_id], references: [id])
+  work_schedules    HrWorkSchedule[]
+  overtimes         HrOvertime[]
 
+  @@index([employee_code])
+  @@index([email])
+  @@index([status])
   @@map("hr_employees")
 }
 

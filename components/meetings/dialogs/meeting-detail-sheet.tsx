@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -147,8 +148,8 @@ export function MeetingDetailSheet({
   const participants = meeting.participants || []
   const invitations = meeting.invitations || []
 
-  return (
-    <div className="fixed inset-0 z-50 flex bg-black/40 backdrop-blur-[1px]" onClick={() => onOpenChange(false)}>
+  const sheetNode = (
+    <div className="fixed inset-0 z-[100] flex bg-black/50 backdrop-blur-[1px]" onClick={() => onOpenChange(false)}>
       <div className="flex-1" />
       <div
         className="relative w-full max-w-md bg-background border-l shadow-2xl flex flex-col overflow-hidden"
@@ -439,4 +440,6 @@ export function MeetingDetailSheet({
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(sheetNode, document.body) : sheetNode
 }

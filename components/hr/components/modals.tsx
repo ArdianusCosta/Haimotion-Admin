@@ -14,103 +14,436 @@ import { Upload, FileText, CheckCircle, ExternalLink, Eye, Loader2, X, Trash2, C
 import { toast } from 'sonner';
 
 
-export function EmployeeModal({ 
-  isOpen, 
-  onClose, 
-  onSave, 
-  employee 
-}: { 
-  isOpen: boolean; 
-  onClose: () => void; 
+const EMPTY_EMPLOYEE_FORM = {
+  employeeCode: '',
+  nickname: '',
+  fullNameKtp: '',
+  name: '',
+  thp: 0,
+  status: 'Active',
+  employmentStatus: 'Tetap Permanen (PKWTT)',
+  department: 'Creative Division',
+  position: '',
+  rankLevel: 'Staff',
+  workSchedule: 'WFO',
+  joinDate: new Date().toISOString().split('T')[0],
+  endDate: '',
+  email: '',
+  loginEmail: '',
+  companyGmail: '',
+  personalEmail: '',
+  role: 'Employee',
+  gender: 'Laki-laki',
+  nationality: 'WNI',
+  nik: '',
+  birthPlace: '',
+  birthDate: '',
+  maritalStatus: 'Belum Menikah',
+  religion: 'Islam',
+  education: 'S1',
+  phone: '',
+  emergencyPhone: '',
+  address: '',
+  bankAccount: '',
+};
+
+const SELECT_CLS =
+  'flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50';
+
+export function EmployeeModal({
+  isOpen,
+  onClose,
+  onSave,
+  employee,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
   onSave: (data: any) => void;
   employee?: any | null;
 }) {
   const { t } = useLanguage();
-  const [formData, setFormData] = useState<any>({
-    name: '',
-    email: '',
-    role: '',
-    department: 'Engineering',
-    status: 'Active',
-    joinDate: new Date().toISOString().split('T')[0],
-    salary: 0,
-  });
+  const [activeTab, setActiveTab] = useState<'kepegawaian' | 'akun' | 'pribadi' | 'kontak'>('kepegawaian');
+  const [formData, setFormData] = useState<any>({ ...EMPTY_EMPLOYEE_FORM });
 
   useEffect(() => {
+    setActiveTab('kepegawaian');
     if (employee) {
-      setFormData(employee);
+      setFormData({
+        ...EMPTY_EMPLOYEE_FORM,
+        ...employee,
+        thp: employee.thp ?? employee.salary ?? 0,
+      });
     } else {
       setFormData({
-        name: '',
-        email: '',
-        role: '',
-        department: 'Engineering',
-        status: 'Active',
+        ...EMPTY_EMPLOYEE_FORM,
         joinDate: new Date().toISOString().split('T')[0],
-        salary: 0,
       });
     }
   }, [employee, isOpen]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSave(formData);
+    if (!formData.name && !formData.fullNameKtp) {
+      toast.error('Nama lengkap wajib diisi');
+      return;
+    }
+    onSave({
+      ...formData,
+      name: formData.name || formData.fullNameKtp,
+      salary: Number(formData.thp || 0),
+    });
   };
+
+  const tabs: { id: 'kepegawaian' | 'akun' | 'pribadi' | 'kontak'; label: string }[] = [
+    { id: 'kepegawaian', label: 'Kepegawaian' },
+    { id: 'akun', label: 'Akun & THP' },
+    { id: 'pribadi', label: 'Data Pribadi' },
+    { id: 'kontak', label: 'Kontak & Rekening' },
+  ];
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[680px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{employee ? t('Edit Employee') : t('Add New Employee')}</DialogTitle>
           <DialogDescription>
-            {employee ? t('Update employee details here.') : t('Enter the details of the new employee.')}
+            {employee ? 'Perbarui data lengkap karyawan sesuai standar NEW Data Karyawan.' : 'Lengkapi data karyawan baru sesuai format NEW Data Karyawan.'}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="grid gap-4 py-4">
-          <div className="grid gap-2">
-            <label className="text-sm font-medium">{t('Name')}</label>
-            <Input 
-              required
-              value={formData.name}
-              onChange={e => setFormData({ ...formData, name: e.target.value })}
-            />
-          </div>
-          <div className="grid gap-2">
-            <label className="text-sm font-medium">{t('Email')}</label>
-            <Input 
-              required type="email"
-              value={formData.email}
-              onChange={e => setFormData({ ...formData, email: e.target.value })}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="grid gap-2">
-              <label className="text-sm font-medium">{t('Role')}</label>
-              <Input 
-                required
-                value={formData.role}
-                onChange={e => setFormData({ ...formData, role: e.target.value })}
-              />
+
+        <div className="flex flex-wrap gap-1.5 border-b border-border pb-2.5">
+          {tabs.map(tab => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                activeTab === tab.id
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4 pt-1">
+          {activeTab === 'kepegawaian' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">ID Karyawan</label>
+                <Input
+                  placeholder="Contoh: HMBDCO0001"
+                  value={formData.employeeCode}
+                  onChange={e => setFormData({ ...formData, employeeCode: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Nama Panggilan</label>
+                <Input
+                  placeholder="Contoh: Gabe"
+                  value={formData.nickname}
+                  onChange={e => setFormData({ ...formData, nickname: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5 sm:col-span-2">
+                <label className="text-xs font-medium">Nama Lengkap *</label>
+                <Input
+                  required
+                  placeholder="Nama lengkap karyawan"
+                  value={formData.name}
+                  onChange={e => setFormData({ ...formData, name: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5 sm:col-span-2">
+                <label className="text-xs font-medium">Nama Lengkap (sesuai KTP)</label>
+                <Input
+                  placeholder="Nama sesuai KTP"
+                  value={formData.fullNameKtp}
+                  onChange={e => setFormData({ ...formData, fullNameKtp: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Status</label>
+                <select
+                  className={SELECT_CLS}
+                  value={formData.status}
+                  onChange={e => setFormData({ ...formData, status: e.target.value })}
+                >
+                  <option value="Active">Active</option>
+                  <option value="Resign">Resign</option>
+                  <option value="Cut">Cut</option>
+                </select>
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Status Karyawan</label>
+                <select
+                  className={SELECT_CLS}
+                  value={formData.employmentStatus}
+                  onChange={e => setFormData({ ...formData, employmentStatus: e.target.value })}
+                >
+                  <option value="Tetap Permanen (PKWTT)">Tetap Permanen (PKWTT)</option>
+                  <option value="Kontrak (PKWT)">Kontrak (PKWT)</option>
+                  <option value="Probation">Probation</option>
+                  <option value="Internship / PKL">Internship / PKL</option>
+                  <option value="Freelance">Freelance</option>
+                </select>
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Departemen</label>
+                <Input
+                  placeholder="BOD / Creative Division / IT Division"
+                  value={formData.department}
+                  onChange={e => setFormData({ ...formData, department: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Jabatan</label>
+                <Input
+                  placeholder="CEO / Web Developer / Graphic Design"
+                  value={formData.position}
+                  onChange={e => setFormData({ ...formData, position: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Pangkat / Level</label>
+                <select
+                  className={SELECT_CLS}
+                  value={formData.rankLevel}
+                  onChange={e => setFormData({ ...formData, rankLevel: e.target.value })}
+                >
+                  <option value="Founder">Founder</option>
+                  <option value="Owner">Owner</option>
+                  <option value="Co-Owner">Co-Owner</option>
+                  <option value="C-Level">C-Level</option>
+                  <option value="Manager">Manager</option>
+                  <option value="Lead">Lead</option>
+                  <option value="Staff">Staff</option>
+                  <option value="Intern">Intern</option>
+                </select>
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Jadwal Kerja</label>
+                <select
+                  className={SELECT_CLS}
+                  value={formData.workSchedule}
+                  onChange={e => setFormData({ ...formData, workSchedule: e.target.value })}
+                >
+                  <option value="WFO">WFO</option>
+                  <option value="WFH">WFH</option>
+                  <option value="Hybrid">Hybrid</option>
+                </select>
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Tanggal Bergabung</label>
+                <Input
+                  type="date"
+                  value={formData.joinDate || ''}
+                  onChange={e => setFormData({ ...formData, joinDate: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Tanggal Akhir Kerja</label>
+                <Input
+                  type="date"
+                  value={formData.endDate || ''}
+                  onChange={e => setFormData({ ...formData, endDate: e.target.value })}
+                />
+              </div>
             </div>
-            <div className="grid gap-2">
-              <label className="text-sm font-medium">{t('Department')}</label>
-              <select 
-                className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                value={formData.department}
-                onChange={e => setFormData({ ...formData, department: e.target.value })}
-              >
-                <option value="Engineering">Engineering</option>
-                <option value="Design">Design</option>
-                <option value="Marketing">Marketing</option>
-                <option value="Sales">Sales</option>
-                <option value="Human Resources">Human Resources</option>
-                <option value="Finance">Finance</option>
-              </select>
+          )}
+
+          {activeTab === 'akun' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">THP (Take Home Pay - IDR)</label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={formData.thp ?? 0}
+                  onChange={e => setFormData({ ...formData, thp: Number(e.target.value) || 0 })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">User Role</label>
+                <select
+                  className={SELECT_CLS}
+                  value={formData.role}
+                  onChange={e => setFormData({ ...formData, role: e.target.value })}
+                >
+                  <option value="Admin">Admin</option>
+                  <option value="HR">HR</option>
+                  <option value="Finance">Finance</option>
+                  <option value="Project Manager">Project Manager</option>
+                  <option value="Employee">Employee</option>
+                </select>
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Email Address (Utama)</label>
+                <Input
+                  type="email"
+                  placeholder="email@domain.com"
+                  value={formData.email}
+                  onChange={e => setFormData({ ...formData, email: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Email Domain Login (haimotion.com)</label>
+                <Input
+                  type="email"
+                  placeholder="nama@haimotion.com"
+                  value={formData.loginEmail}
+                  onChange={e => setFormData({ ...formData, loginEmail: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5 sm:col-span-2">
+                <label className="text-xs font-medium">Email Perusahaan (Gmail.com)</label>
+                <Input
+                  type="email"
+                  placeholder="nama.haimotion@gmail.com"
+                  value={formData.companyGmail}
+                  onChange={e => setFormData({ ...formData, companyGmail: e.target.value })}
+                />
+              </div>
             </div>
-          </div>
-          <DialogFooter>
+          )}
+
+          {activeTab === 'pribadi' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Nomor Identitas (NIK KTP)</label>
+                <Input
+                  placeholder="16 digit NIK"
+                  value={formData.nik}
+                  onChange={e => setFormData({ ...formData, nik: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Jenis Kelamin</label>
+                <select
+                  className={SELECT_CLS}
+                  value={formData.gender}
+                  onChange={e => setFormData({ ...formData, gender: e.target.value })}
+                >
+                  <option value="Laki-laki">Laki-laki</option>
+                  <option value="Perempuan">Perempuan</option>
+                </select>
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Warga Negara</label>
+                <Input
+                  value={formData.nationality}
+                  onChange={e => setFormData({ ...formData, nationality: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Tempat Lahir</label>
+                <Input
+                  value={formData.birthPlace}
+                  onChange={e => setFormData({ ...formData, birthPlace: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Tanggal Lahir</label>
+                <Input
+                  type="date"
+                  value={formData.birthDate || ''}
+                  onChange={e => setFormData({ ...formData, birthDate: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Status Perkawinan</label>
+                <select
+                  className={SELECT_CLS}
+                  value={formData.maritalStatus}
+                  onChange={e => setFormData({ ...formData, maritalStatus: e.target.value })}
+                >
+                  <option value="Belum Menikah">Belum Menikah</option>
+                  <option value="Sudah Menikah">Sudah Menikah</option>
+                  <option value="Cerai">Cerai</option>
+                </select>
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Agama</label>
+                <select
+                  className={SELECT_CLS}
+                  value={formData.religion}
+                  onChange={e => setFormData({ ...formData, religion: e.target.value })}
+                >
+                  <option value="Islam">Islam</option>
+                  <option value="Kristen">Kristen</option>
+                  <option value="Katolik">Katolik</option>
+                  <option value="Hindu">Hindu</option>
+                  <option value="Buddha">Buddha</option>
+                  <option value="Konghucu">Konghucu</option>
+                </select>
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Pendidikan Terakhir</label>
+                <Input
+                  placeholder="SMA/SMK / D3 / S1 / S2"
+                  value={formData.education}
+                  onChange={e => setFormData({ ...formData, education: e.target.value })}
+                />
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'kontak' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Nomor Telepon (aktif WhatsApp)</label>
+                <Input
+                  placeholder="08..."
+                  value={formData.phone}
+                  onChange={e => setFormData({ ...formData, phone: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <label className="text-xs font-medium">Nomor Darurat (aktif WhatsApp)</label>
+                <Input
+                  placeholder="08..."
+                  value={formData.emergencyPhone}
+                  onChange={e => setFormData({ ...formData, emergencyPhone: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5 sm:col-span-2">
+                <label className="text-xs font-medium">Email Pribadi</label>
+                <Input
+                  type="email"
+                  placeholder="pribadi@gmail.com"
+                  value={formData.personalEmail}
+                  onChange={e => setFormData({ ...formData, personalEmail: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5 sm:col-span-2">
+                <label className="text-xs font-medium">Nomor Rekening / e-Wallet</label>
+                <Input
+                  placeholder="Contoh: BCA : 6041273396"
+                  value={formData.bankAccount}
+                  onChange={e => setFormData({ ...formData, bankAccount: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5 sm:col-span-2">
+                <label className="text-xs font-medium">Alamat Domisili Lengkap</label>
+                <textarea
+                  rows={3}
+                  className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                  placeholder="Alamat lengkap sesuai domisili saat ini"
+                  value={formData.address}
+                  onChange={e => setFormData({ ...formData, address: e.target.value })}
+                />
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="pt-2 border-t border-border">
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t('Cancel')}
+            </Button>
             <Button type="submit">
-              {t('Save changes')}
+              {employee ? t('Save changes') : 'Simpan Karyawan'}
             </Button>
           </DialogFooter>
         </form>

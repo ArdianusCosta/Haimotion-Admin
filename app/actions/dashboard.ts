@@ -189,9 +189,16 @@ export async function getDashboardData(dateRangeStr: string, projectFilter?: str
       }),
       prisma.activity_log.findMany({
         where: {
-          activity_type: {
-            notIn: ['login', 'logout', 'Login', 'Logout']
-          }
+          AND: [
+            {
+              activity_type: {
+                notIn: ['login', 'logout', 'Login', 'Logout', 'chat_group_created', 'chat_thread_ended', 'chat_thread_reopened']
+              }
+            },
+            { NOT: { activity_type: { startsWith: 'chat_' } } },
+            { NOT: { activity_type: { startsWith: 'ai_' } } },
+            { NOT: { activity_type: { startsWith: 'messenger_' } } },
+          ]
         },
         take: 150,
         orderBy: { created_at: 'desc' }

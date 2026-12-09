@@ -5,6 +5,7 @@ import {
   createEmployee,
   updateEmployee,
   deleteEmployee,
+  importEmployees,
   getLeaves,
   updateLeaveStatus,
   createLeaveRequest,
@@ -31,7 +32,7 @@ import {
 } from '@/app/actions/hr';
 
 // Employee Queries & Mutations
-export function useEmployees(filters?: { search?: string }) {
+export function useEmployees(filters?: { search?: string; status?: string }) {
   return useQuery({
     queryKey: ['hr-employees', filters],
     queryFn: () => getEmployees(filters),
@@ -65,6 +66,17 @@ export function useDeleteEmployee() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => deleteEmployee(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hr-employees'] });
+      queryClient.invalidateQueries({ queryKey: ['hr-overview'] });
+    },
+  });
+}
+
+export function useImportEmployees() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (rows: any[]) => importEmployees(rows),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hr-employees'] });
       queryClient.invalidateQueries({ queryKey: ['hr-overview'] });

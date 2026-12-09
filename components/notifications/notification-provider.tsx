@@ -101,6 +101,10 @@ export function NotificationProvider({
     const channelName = `private-user-${userId}`
     const channel = pusherClient.subscribe(channelName)
     channel.bind('notification:new', (notif: any) => {
+      if (notif.type === 'call_incoming') {
+        fetchNotifications()
+        return
+      }
       toast(notif.title || 'Notifikasi Baru', {
         description: notif.body || '',
         action: notif.link

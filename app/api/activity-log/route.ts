@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getUserSession } from "@/lib/auth/authorization";
 import prisma from "@/lib/prisma";
-import { logActivity } from "@/lib/activity-log";
+import { logActivity, isPrivateChatOrAiActivity } from "@/lib/activity-log";
 
 export const dynamic = 'force-dynamic';
 
@@ -26,9 +26,14 @@ export async function GET(request: Request) {
       roleNameLower.includes('keuangan')
     );
 
+    // Always exclude Chat / Messenger & AI Chat logs for user privacy
+    const nonPrivateLogs = logs.filter(
+      (log) => !isPrivateChatOrAiActivity(log.activity_type, log.description)
+    );
+
     const visibleLogs = canViewPayrollActivities
-      ? logs
-      : logs.filter((log) => {
+      ? nonPrivateLogs
+      : nonPrivateLogs.filter((log) => {
           const typeLower = (log.activity_type || '').toLowerCase();
           const descLower = (log.description || '').toLowerCase();
           const isPayrollOrExpense =

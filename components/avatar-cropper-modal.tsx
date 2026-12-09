@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useRef, useEffect, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import {
   X, RotateCcw, RotateCw, RefreshCw, FlipHorizontal, FlipVertical,
   ZoomIn, ZoomOut, Crop, Sliders, Sun, Contrast, Palette, Circle,
@@ -216,9 +217,9 @@ export function AvatarCropperModal({ imageSrc, onCancel, onCropComplete, isUploa
     }, 'image/png')
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5 animate-in fade-in duration-200">
-      <div className="w-full max-w-4xl rounded-2xl border border-border bg-card shadow-2xl overflow-hidden flex flex-col max-h-[95vh] text-foreground">
+  const cropperNode = (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5 animate-in fade-in duration-200">
+      <div className="w-full max-w-4xl rounded-2xl border border-border bg-card shadow-2xl overflow-hidden flex flex-col max-h-[calc(100dvh-2rem)] text-foreground">
         
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border px-6 py-3.5 bg-muted/10">
@@ -629,4 +630,6 @@ export function AvatarCropperModal({ imageSrc, onCancel, onCropComplete, isUploa
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(cropperNode, document.body) : cropperNode
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { X, Loader2, Eye, EyeOff, Users as UsersIcon } from 'lucide-react'
 import { useLanguage } from '@/components/language-provider'
 import { User, Role } from '@/types/user'
@@ -91,9 +92,9 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
     saveMutation.mutate(payload)
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-background/80 p-4 backdrop-blur-sm sm:p-0">
-      <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-xl animate-in zoom-in-95">
+  const modalNode = (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xl animate-in zoom-in-95">
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-lg font-semibold">{user ? t('Edit User') : t('Add New User')}</h2>
           <button onClick={() => onOpenChange(false)} className="rounded-lg p-1 text-muted-foreground hover:bg-muted"><X className="size-5" /></button>
@@ -202,4 +203,6 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode
 }

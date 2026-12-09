@@ -1,18 +1,44 @@
-export type Department = 'Engineering' | 'Design' | 'Marketing' | 'Sales' | 'Human Resources' | 'Finance';
-export type EmploymentStatus = 'Active' | 'On Leave' | 'Terminated';
+export type Department = string;
+export type EmploymentStatus = 'Active' | 'Resign' | 'Cut' | 'On Leave' | 'Terminated';
 export type LeaveType = 'Annual' | 'Sick' | 'Unpaid' | 'Maternity/Paternity';
 export type LeaveStatus = 'Pending' | 'Approved' | 'Rejected';
 export type CandidateStatus = 'Applied' | 'Screening' | 'Interview' | 'Offered' | 'Hired' | 'Rejected';
 
 export interface Employee {
-  id: string;
+  id: string | number;
+  userId?: number | null;
+  employeeCode?: string;
+  nickname?: string;
+  fullNameKtp?: string;
   name: string;
-  email: string;
-  role: string;
-  department: Department;
+  thp?: number;
   status: EmploymentStatus;
+  employmentStatus?: string;
+  department: Department;
+  position?: string;
+  rankLevel?: string;
+  workSchedule?: string;
   joinDate: string;
-  salary: number;
+  endDate?: string;
+  email: string;
+  loginEmail?: string;
+  companyGmail?: string;
+  personalEmail?: string;
+  role: string;
+  gender?: string;
+  nationality?: string;
+  nik?: string;
+  birthPlace?: string;
+  birthDate?: string;
+  maritalStatus?: string;
+  religion?: string;
+  education?: string;
+  phone?: string;
+  emergencyPhone?: string;
+  address?: string;
+  bankAccount?: string;
+  sourceTimestamp?: string;
+  salary?: number;
 }
 
 export interface LeaveRequest {

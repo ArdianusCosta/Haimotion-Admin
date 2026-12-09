@@ -872,12 +872,6 @@ export async function createChatGroup(name: string, description: string | undefi
     }
   }
 
-  await logActivity({
-    userId: uid,
-    activityType: 'chat_group_created',
-    description: `Created chat group "${group.name}" (${uniqueMemberIds.length} members)`
-  });
-
   return group;
 }
 
@@ -1592,12 +1586,6 @@ export async function endChatThread(threadId: number) {
       pusherServer.trigger(`private-user-${thread.user2_id}`, 'chat:thread-status', payload),
     ]);
 
-    await logActivity({
-      userId: uid,
-      activityType: 'chat_thread_ended',
-      description: `Ended chat conversation #${thread.id}`
-    });
-
     return { success: true, data: payload };
   } catch (error: any) {
     return { success: false, error: error.message || 'Gagal mengakhiri percakapan' };
@@ -1631,12 +1619,6 @@ export async function reopenChatThread(threadId: number) {
       pusherServer.trigger(`private-user-${thread.user1_id}`, 'chat:thread-status', payload),
       pusherServer.trigger(`private-user-${thread.user2_id}`, 'chat:thread-status', payload),
     ]);
-
-    await logActivity({
-      userId: uid,
-      activityType: 'chat_thread_reopened',
-      description: `Reopened chat conversation #${thread.id}`
-    });
 
     return { success: true, data: payload };
   } catch (error: any) {

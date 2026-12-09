@@ -5,6 +5,109 @@ import { requireAuth, requirePermission, hasPermission } from '@/lib/auth/author
 import { logActivity } from '@/lib/activity-log'
 import { PostingEngine, COA_CODES } from '@/lib/finance-posting-engine'
 import { notifyPayroll } from './notifications'
+import { INITIAL_HR_EMPLOYEES, type HrEmployeeSeedRow } from '@/lib/hr/initial-employees'
+
+function parseDateSafe(val?: string | Date | null): Date | null {
+  if (!val) return null
+  if (val instanceof Date) return isNaN(val.getTime()) ? null : val
+  const trimmed = String(val).trim()
+  if (!trimmed) return null
+  const d = new Date(trimmed)
+  return isNaN(d.getTime()) ? null : d
+}
+
+function formatDateStr(d?: Date | null): string {
+  if (!d) return ''
+  const dt = d instanceof Date ? d : new Date(d)
+  if (isNaN(dt.getTime())) return ''
+  return dt.toISOString().split('T')[0]
+}
+
+function mapHrEmployee(e: any) {
+  return {
+    id: e.id,
+    userId: e.user_id ?? null,
+    employeeCode: e.employee_code ?? '',
+    nickname: e.nickname ?? '',
+    fullNameKtp: e.full_name_ktp ?? '',
+    name: e.name ?? '',
+    thp: Number(e.thp ?? 0),
+    status: e.status ?? 'Active',
+    employmentStatus: e.employment_status ?? '',
+    department: e.department ?? '',
+    position: e.position ?? '',
+    rankLevel: e.rank_level ?? '',
+    workSchedule: e.work_schedule ?? '',
+    joinDate: formatDateStr(e.join_date),
+    endDate: formatDateStr(e.end_date),
+    email: e.email ?? '',
+    loginEmail: e.login_email ?? '',
+    companyGmail: e.company_gmail ?? '',
+    personalEmail: e.personal_email ?? '',
+    role: e.role ?? 'Employee',
+    gender: e.gender ?? '',
+    nationality: e.nationality ?? 'WNI',
+    nik: e.nik ?? '',
+    birthPlace: e.birth_place ?? '',
+    birthDate: formatDateStr(e.birth_date),
+    maritalStatus: e.marital_status ?? '',
+    religion: e.religion ?? '',
+    education: e.education ?? '',
+    phone: e.phone ?? '',
+    emergencyPhone: e.emergency_phone ?? '',
+    address: e.address ?? '',
+    bankAccount: e.bank_account ?? '',
+    sourceTimestamp: e.source_timestamp ?? '',
+    salary: Number(e.thp ?? 0),
+  }
+}
+
+function buildEmployeeData(data: any) {
+  const thpRaw = data.thp ?? data.salary ?? 0
+  const thpNum = typeof thpRaw === 'number' ? thpRaw : Number(String(thpRaw).replace(/[^\d.-]/g, '')) || 0
+  return {
+    employee_code: (data.employeeCode ?? data.employee_code ?? '').trim() || null,
+    nickname: (data.nickname ?? '').trim() || null,
+    full_name_ktp: (data.fullNameKtp ?? data.full_name_ktp ?? '').trim() || null,
+    name: (data.name ?? data.fullNameKtp ?? data.full_name_ktp ?? data.nickname ?? 'Unnamed').trim(),
+    thp: thpNum,
+    status: (data.status ?? 'Active').trim() || 'Active',
+    employment_status: (data.employmentStatus ?? data.employment_status ?? '').trim() || null,
+    department: (data.department ?? 'General').trim() || 'General',
+    position: (data.position ?? '').trim() || null,
+    rank_level: (data.rankLevel ?? data.rank_level ?? '').trim() || null,
+    work_schedule: (data.workSchedule ?? data.work_schedule ?? '').trim() || null,
+    join_date: parseDateSafe(data.joinDate ?? data.join_date),
+    end_date: parseDateSafe(data.endDate ?? data.end_date),
+    email: (data.email ?? data.loginEmail ?? data.login_email ?? '').trim() || null,
+    login_email: (data.loginEmail ?? data.login_email ?? '').trim() || null,
+    company_gmail: (data.companyGmail ?? data.company_gmail ?? '').trim() || null,
+    personal_email: (data.personalEmail ?? data.personal_email ?? '').trim() || null,
+    role: (data.role ?? 'Employee').trim() || 'Employee',
+    gender: (data.gender ?? '').trim() || null,
+    nationality: (data.nationality ?? 'WNI').trim() || null,
+    nik: (data.nik ?? '').trim() || null,
+    birth_place: (data.birthPlace ?? data.birth_place ?? '').trim() || null,
+    birth_date: parseDateSafe(data.birthDate ?? data.birth_date),
+    marital_status: (data.maritalStatus ?? data.marital_status ?? '').trim() || null,
+    religion: (data.religion ?? '').trim() || null,
+    education: (data.education ?? '').trim() || null,
+    phone: (data.phone ?? '').trim() || null,
+    emergency_phone: (data.emergencyPhone ?? data.emergency_phone ?? '').trim() || null,
+    address: (data.address ?? '').trim() || null,
+    bank_account: (data.bankAccount ?? data.bank_account ?? '').trim() || null,
+    source_timestamp: (data.sourceTimestamp ?? data.source_timestamp ?? '').trim() || null,
+  }
+}
+
+async function ensureHrEmployeesSeeded() {
+  const count = await prisma.hrEmployee.count()
+  if (count === 0 && INITIAL_HR_EMPLOYEES.length > 0) {
+    await prisma.hrEmployee.createMany({
+      data: INITIAL_HR_EMPLOYEES.map(row => buildEmployeeData(row)),
+    })
+  }
+}
 
 // -----------------------------------------------------------------------------
 // OVERVIEW & SUMMARY
@@ -12,14 +115,16 @@ import { notifyPayroll } from './notifications'
 export async function getHrOverview() {
   const user = await requireAuth()
   requirePermission(user, 'hr.view')
-  const [employeesCount, pendingLeaves, newCandidates] = await Promise.all([
+  await ensureHrEmployeesSeeded()
+  const [activeEmployeesCount, totalUsersCount, pendingLeaves, newCandidates] = await Promise.all([
+    prisma.hrEmployee.count({ where: { status: 'Active' } }),
     prisma.user.count(),
     prisma.hrLeaveRequest.count({ where: { status: 'Pending' } }),
     prisma.hrCandidate.count({ where: { status: 'Applied' } })
   ])
   
   return {
-    totalEmployees: employeesCount,
+    totalEmployees: activeEmployeesCount || totalUsersCount,
     activeLeaveRequests: pendingLeaves,
     openRoles: 3,
     newCandidates
@@ -27,60 +132,120 @@ export async function getHrOverview() {
 }
 
 // -----------------------------------------------------------------------------
-// EMPLOYEES (using existing users table)
+// EMPLOYEES DIRECTORY (32-field NEW Data Karyawan)
 // -----------------------------------------------------------------------------
-export async function getEmployees(filters?: { search?: string }) {
+export async function getEmployees(filters?: { search?: string; status?: string }) {
   const user = await requireAuth()
   requirePermission(user, 'hr.view')
-  
-  const where: any = { status: { not: 'resign' } }
-  if (filters?.search) {
+  await ensureHrEmployeesSeeded()
+
+  const where: any = {}
+  if (filters?.status && filters.status !== 'All') {
+    where.status = filters.status
+  }
+  if (filters?.search?.trim()) {
+    const q = filters.search.trim()
     where.OR = [
-      { name: { contains: filters.search } },
-      { email: { contains: filters.search } },
-      { firstname: { contains: filters.search } },
-      { lastname: { contains: filters.search } },
+      { name: { contains: q } },
+      { full_name_ktp: { contains: q } },
+      { nickname: { contains: q } },
+      { employee_code: { contains: q } },
+      { email: { contains: q } },
+      { login_email: { contains: q } },
+      { department: { contains: q } },
+      { position: { contains: q } },
+      { phone: { contains: q } },
+      { nik: { contains: q } },
     ]
   }
-  
-  const users = await prisma.user.findMany({
+
+  const rows = await prisma.hrEmployee.findMany({
     where,
-    orderBy: { name: 'asc' },
-    include: { role: true }
+    orderBy: [{ status: 'asc' }, { id: 'asc' }],
   })
 
-  // Map users → Employee shape for the UI
-  return users.map(u => ({
-    id: u.id,
-    name: u.name || `${u.firstname} ${u.lastname}`,
-    email: u.email,
-    role: u.role?.name || 'Member',
-    department: 'General', // users table has no department column
-    status: 'Active',
-    joinDate: u.date_created?.toISOString().split('T')[0] ?? '',
-  }))
+  return rows.map(mapHrEmployee)
 }
 
-export async function createEmployee(_data: any) {
-  // Employees are managed through the user management system.
-  // Creating a user requires password hashing — not done here.
-  throw new Error('Use the User Management module to add new users.')
+export async function createEmployee(data: any) {
+  const user = await requireAuth()
+  requirePermission(user, 'hr.create')
+  const payload = buildEmployeeData(data)
+  const created = await prisma.hrEmployee.create({ data: payload })
+  await logActivity({
+    userId: user.id,
+    activityType: 'hr_employee_created',
+    description: `Menambahkan karyawan baru: ${created.name}${created.employee_code ? ` (${created.employee_code})` : ''} - ${created.department}`,
+  })
+  return mapHrEmployee(created)
 }
 
 export async function updateEmployee(id: number, data: any) {
   const user = await requireAuth()
   requirePermission(user, 'hr.update')
-  return prisma.user.update({
+  const payload = buildEmployeeData(data)
+  const updated = await prisma.hrEmployee.update({
     where: { id },
-    data: {
-      name: data.name,
-      email: data.email,
-    }
+    data: payload,
   })
+  await logActivity({
+    userId: user.id,
+    activityType: 'hr_employee_updated',
+    description: `Memperbarui data karyawan: ${updated.name}${updated.employee_code ? ` (${updated.employee_code})` : ''} [${updated.status}]`,
+  })
+  return mapHrEmployee(updated)
 }
 
-export async function deleteEmployee(_id: number) {
-  throw new Error('Use the User Management module to remove users.')
+export async function deleteEmployee(id: number) {
+  const user = await requireAuth()
+  requirePermission(user, 'hr.delete')
+  const existing = await prisma.hrEmployee.findUnique({ where: { id } })
+  if (!existing) throw new Error('Employee not found')
+  await prisma.hrEmployee.delete({ where: { id } })
+  await logActivity({
+    userId: user.id,
+    activityType: 'hr_employee_deleted',
+    description: `Menghapus data karyawan: ${existing.name}${existing.employee_code ? ` (${existing.employee_code})` : ''}`,
+  })
+  return { success: true }
+}
+
+export async function importEmployees(rows: HrEmployeeSeedRow[]) {
+  const user = await requireAuth()
+  requirePermission(user, 'hr.create')
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new Error('Tidak ada baris data karyawan untuk diimpor.')
+  }
+
+  let imported = 0
+  let updated = 0
+
+  for (const row of rows) {
+    const payload = buildEmployeeData(row)
+    if (!payload.name || payload.name === 'Unnamed') continue
+
+    if (payload.employee_code) {
+      const existing = await prisma.hrEmployee.findFirst({
+        where: { employee_code: payload.employee_code },
+      })
+      if (existing) {
+        await prisma.hrEmployee.update({ where: { id: existing.id }, data: payload })
+        updated++
+        continue
+      }
+    }
+
+    await prisma.hrEmployee.create({ data: payload })
+    imported++
+  }
+
+  await logActivity({
+    userId: user.id,
+    activityType: 'hr_employee_imported',
+    description: `Mengimpor data karyawan (${imported} baru, ${updated} diperbarui dari ${rows.length} baris)`,
+  })
+
+  return { imported, updated, total: imported + updated }
 }
 
 // -----------------------------------------------------------------------------

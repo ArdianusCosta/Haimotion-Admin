@@ -1,5 +1,6 @@
 'use client'
 
+import { createPortal } from 'react-dom'
 import { Loader2 } from 'lucide-react'
 import { useLanguage } from '@/components/language-provider'
 import { User } from '@/types/user'
@@ -21,9 +22,9 @@ export function UserStatusDialog({ open, onOpenChange, user }: UserStatusDialogP
     statusMutation.mutate(user)
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-      <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-xl animate-in zoom-in-95">
+  const modalNode = (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xl animate-in zoom-in-95">
         <h2 className="text-lg font-semibold text-foreground">{t('Change User Status?')}</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           {t('Are you sure you want to change the status for')} <strong>{user.firstname}</strong> {t('to')} <strong>{user.status === 'resign' ? t('Active') : t('Resign')}</strong>?
@@ -37,4 +38,6 @@ export function UserStatusDialog({ open, onOpenChange, user }: UserStatusDialogP
       </div>
     </div>
   )
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode
 }

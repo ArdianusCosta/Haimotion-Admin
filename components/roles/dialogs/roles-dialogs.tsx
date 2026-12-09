@@ -1,7 +1,12 @@
 'use client'
 
 import React from 'react'
+import { createPortal } from 'react-dom'
 import { X, Loader2, Search } from 'lucide-react'
+
+function ModalPortal({ children }: { children: React.ReactNode }) {
+  return typeof document !== 'undefined' ? createPortal(children, document.body) : <>{children}</>
+}
 
 // --- Types ---
 export type PermModalState = { open: boolean; mode: 'add' | 'edit'; category: string; permId?: string; name: string; desc: string }
@@ -18,8 +23,9 @@ export function PermissionModal({
 }) {
   if (!modal.open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm px-4">
-      <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+    <ModalPortal>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+      <div className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-border bg-card p-5 sm:p-6 shadow-2xl animate-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between mb-5">
           <h3 className="text-lg font-semibold">{modal.mode === 'add' ? 'Add Permission' : 'Edit Permission'}</h3>
           <button onClick={() => setModal(prev => ({ ...prev, open: false }))} className="text-muted-foreground hover:bg-muted p-1.5 rounded-lg">
@@ -69,6 +75,7 @@ export function PermissionModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }
 
@@ -81,8 +88,9 @@ export function DeletePermissionModal({
 }) {
   if (!modal.open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm px-4">
-      <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+    <ModalPortal>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+      <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-border bg-card p-5 sm:p-6 shadow-2xl animate-in zoom-in-95 duration-200">
         <h3 className="text-lg font-semibold text-foreground mb-2">Delete Permission</h3>
         <p className="text-sm text-muted-foreground mb-6">
           Are you sure you want to delete <span className="font-semibold text-foreground">"{modal.name}"</span>? This action cannot be undone and will remove it from all roles.
@@ -98,6 +106,7 @@ export function DeletePermissionModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }
 
@@ -110,8 +119,9 @@ export function RoleModal({
 }) {
   if (!modal.open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm px-4">
-      <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+    <ModalPortal>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+      <div className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-border bg-card p-5 sm:p-6 shadow-2xl animate-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between mb-5">
           <h3 className="text-lg font-semibold">{modal.mode === 'add' ? 'Create Custom Role' : 'Edit Role'}</h3>
           <button onClick={() => setModal(prev => ({ ...prev, open: false }))} className="text-muted-foreground hover:bg-muted p-1.5 rounded-lg">
@@ -152,6 +162,7 @@ export function RoleModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }
 
@@ -164,8 +175,9 @@ export function DeleteRoleModal({
 }) {
   if (!modal.open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm px-4">
-      <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+    <ModalPortal>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+      <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-border bg-card p-5 sm:p-6 shadow-2xl animate-in zoom-in-95 duration-200">
         <h3 className="text-lg font-semibold text-foreground mb-2">Delete Role</h3>
         <p className="text-sm text-muted-foreground mb-6">
           Are you sure you want to delete the role <span className="font-semibold text-foreground">"{modal.name}"</span>? 
@@ -181,6 +193,7 @@ export function DeleteRoleModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }
 
@@ -193,8 +206,9 @@ export function AddCategoryModal({
 }) {
   if (!modal.open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm px-4">
-      <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-2xl animate-in zoom-in-95 duration-200">
+    <ModalPortal>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+      <div className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-border bg-card p-5 sm:p-6 shadow-2xl animate-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between mb-5">
           <h3 className="text-lg font-semibold">Add Category</h3>
           <button onClick={() => setModal({ open: false, name: '' })} className="text-muted-foreground hover:bg-muted p-1.5 rounded-lg">
@@ -224,6 +238,7 @@ export function AddCategoryModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }
 
@@ -243,8 +258,9 @@ export function AssignUsersModal({
 }) {
   if (!modal.open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm px-4">
-      <div className="w-full max-w-lg rounded-xl border border-border bg-card p-6 shadow-2xl animate-in zoom-in-95 duration-200 flex flex-col h-[600px] max-h-[90vh]">
+    <ModalPortal>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+      <div className="w-full max-w-lg rounded-xl border border-border bg-card p-5 sm:p-6 shadow-2xl animate-in zoom-in-95 duration-200 flex flex-col h-[560px] max-h-[calc(100dvh-2rem)]">
         <div className="flex items-center justify-between mb-5 shrink-0">
           <div>
             <h3 className="text-lg font-semibold">Assign Users to {activeRole?.name}</h3>
@@ -301,5 +317,6 @@ export function AssignUsersModal({
         </div>
       </div>
     </div>
+    </ModalPortal>
   )
 }

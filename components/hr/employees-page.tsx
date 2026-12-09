@@ -1,134 +1,667 @@
-'use client'
+'use client';
 
-import { useState } from 'react';
-import { useEmployees, useUpdateEmployee } from './queries';
+import React, { useMemo, useRef, useState } from 'react';
+import * as XLSX from 'xlsx';
+import {
+  useEmployees,
+  useCreateEmployee,
+  useUpdateEmployee,
+  useDeleteEmployee,
+  useImportEmployees,
+} from './queries';
+import { Employee } from './types';
 import { HRPageHeader, EmployeeStatusBadge } from './components';
-import { EmployeeModal } from './components/modals';
-import { Search, Edit, Info } from 'lucide-react';
+import { EmployeeModal, ConfirmActionModal } from './components/modals';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  Plus,
+  Search,
+  Edit,
+  Trash2,
+  Eye,
+  Upload,
+  Download,
+  Users,
+  UserCheck,
+  UserMinus,
+  UserX,
+  Building2,
+  Phone,
+  Mail,
+  CreditCard,
+  IdCard,
+} from 'lucide-react';
+import { formatRupiah } from '@/lib/currency';
 import { toast } from 'sonner';
-import { useLanguage } from '@/components/language-provider';
+
+const STATUS_TABS = ['All', 'Active', 'Resign', 'Cut'] as const;
+
+function excelSerialToIso(val: unknown): string {
+  if (val === null || val === undefined || val === '') return '';
+  if (typeof val === 'number' && val > 20000 && val < 80000) {
+    const utcDays = Math.floor(val - 25569);
+    const d = new Date(utcDays * 86400 * 1000);
+    return isNaN(d.getTime()) ? '' : d.toISOString().split('T')[0];
+  }
+  const str = String(val).trim();
+  if (!str) return '';
+  // Try DD/MM/YYYY
+  const ddmmyyyy = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (ddmmyyyy) {
+    const [, dd, mm, yyyy] = ddmmyyyy;
+    return `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`;
+  }
+  const d = new Date(str);
+  if (!isNaN(d.getTime())) return d.toISOString().split('T')[0];
+  return '';
+}
+
+function normalizeHeader(h: string): string {
+  return h.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function parseExcelRowToEmployee(raw: Record<string, unknown>) {
+  const byNorm: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    byNorm[normalizeHeader(k)] = v;
+  }
+  const pick = (...keys: string[]) => {
+    for (const k of keys) {
+      const val = byNorm[normalizeHeader(k)];
+      if (val !== undefined && val !== null && String(val).trim() !== '') {
+        return String(val).trim();
+      }
+    }
+    return '';
+  };
+
+  const thpRaw = byNorm[normalizeHeader('THP')];
+  const thp =
+    typeof thpRaw === 'number'
+      ? thpRaw
+      : Number(String(thpRaw ?? '0').replace(/[^\d.-]/g, '')) || 0;
+
+  return {
+    source_timestamp: pick('Timestamp'),
+    nickname: pick('Nama Panggilan'),
+    thp,
+    status: pick('Status') || 'Active',
+    email: pick('Email Address'),
+    full_name_ktp: pick('Nama Lengkap (sesuai KTP)'),
+    employee_code: pick('ID Karyawan'),
+    join_date: excelSerialToIso(byNorm[normalizeHeader('Tanggal Bergabung')]),
+    end_date: excelSerialToIso(byNorm[normalizeHeader('Tanggal Akhir Kerja')]),
+    employment_status: pick('Status Karyawan'),
+    department: pick('Departemen') || 'General',
+    position: pick('Jabatan'),
+    rank_level: pick('Pangkat / Level'),
+    work_schedule: pick('Jadwal Kerja'),
+    name: pick('Nama Lengkap', 'Nama Lengkap (sesuai KTP)', 'Nama Panggilan') || 'Unnamed',
+    login_email: pick('Email Domain Login (haimotion.com)'),
+    company_gmail: pick('Email Perusahaan (Gmail.com)'),
+    role: pick('User Role') || 'Employee',
+    gender: pick('Jenis Kelamin'),
+    nationality: pick('Warga Negara') || 'WNI',
+    nik: pick('Nomor Identitas (NIK KTP)'),
+    birth_place: pick('Tempat Lahir'),
+    birth_date: excelSerialToIso(byNorm[normalizeHeader('Tanggal Lahir')]),
+    marital_status: pick('Status Perkawinan'),
+    religion: pick('Agama'),
+    education: pick('Pendidikan Terakhir'),
+    phone: pick('Nomor Telepon (aktif WhatsApp)'),
+    personal_email: pick('Email Pribadi'),
+    address: pick('Alamat Domisili Lengkap'),
+    emergency_phone: pick('Nomor Darurat (aktif WhatsApp)'),
+    bank_account: pick('Nomor Rekening / e-Wallet'),
+  };
+}
 
 export function EmployeesPage() {
-  const { t } = useLanguage();
-  const { data: employees, isLoading } = useEmployees();
-  const updateEmp = useUpdateEmployee();
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('All');
+  const { data: allEmployees = [], isLoading } = useEmployees();
+  const createMutation = useCreateEmployee();
+  const updateMutation = useUpdateEmployee();
+  const deleteMutation = useDeleteEmployee();
+  const importMutation = useImportEmployees();
 
-  const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedEmp, setSelectedEmp] = useState<any | null>(null);
+  const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
+  const [viewingEmployee, setViewingEmployee] = useState<Employee | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Employee | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const counts = useMemo(() => {
+    const list = allEmployees as Employee[];
+    return {
+      total: list.length,
+      active: list.filter(e => e.status === 'Active').length,
+      resign: list.filter(e => e.status === 'Resign').length,
+      cut: list.filter(e => e.status === 'Cut').length,
+    };
+  }, [allEmployees]);
+
+  const filteredEmployees = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return (allEmployees as Employee[]).filter(emp => {
+      if (statusFilter !== 'All' && emp.status !== statusFilter) return false;
+      if (!q) return true;
+      return [
+        emp.name,
+        emp.fullNameKtp,
+        emp.nickname,
+        emp.employeeCode,
+        emp.department,
+        emp.position,
+        emp.email,
+        emp.loginEmail,
+        emp.phone,
+        emp.nik,
+      ]
+        .filter(Boolean)
+        .some(val => String(val).toLowerCase().includes(q));
+    });
+  }, [allEmployees, searchTerm, statusFilter]);
+
+  const handleOpenAdd = () => {
+    setEditingEmployee(null);
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEdit = (employee: Employee) => {
+    setEditingEmployee(employee);
+    setIsModalOpen(true);
+  };
 
   const handleSave = (data: any) => {
-    if (selectedEmp) {
-      updateEmp.mutate({ id: selectedEmp.id, data }, {
-        onSuccess: () => {
-          toast.success(t('Employee updated successfully!'));
-          setIsModalOpen(false);
+    if (editingEmployee) {
+      updateMutation.mutate(
+        { id: Number(editingEmployee.id), data },
+        {
+          onSuccess: () => {
+            toast.success('Data karyawan berhasil diperbarui');
+            setIsModalOpen(false);
+          },
+          onError: (err: any) => toast.error(err?.message || 'Gagal memperbarui karyawan'),
         }
+      );
+    } else {
+      createMutation.mutate(data, {
+        onSuccess: () => {
+          toast.success('Karyawan baru berhasil ditambahkan');
+          setIsModalOpen(false);
+        },
+        onError: (err: any) => toast.error(err?.message || 'Gagal menambahkan karyawan'),
       });
     }
   };
 
-  const filteredEmployees = employees?.filter((e: any) => 
-    e.name?.toLowerCase().includes(search.toLowerCase()) || 
-    e.role?.toLowerCase().includes(search.toLowerCase()) ||
-    e.email?.toLowerCase().includes(search.toLowerCase())
-  );
+  const handleDeleteConfirm = () => {
+    if (!deleteTarget) return;
+    deleteMutation.mutate(Number(deleteTarget.id), {
+      onSuccess: () => {
+        toast.success(`Karyawan ${deleteTarget.name} dihapus`);
+        if (viewingEmployee?.id === deleteTarget.id) setViewingEmployee(null);
+        setDeleteTarget(null);
+      },
+      onError: (err: any) => toast.error(err?.message || 'Gagal menghapus karyawan'),
+    });
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const sheetName =
+        wb.SheetNames.find(n => n.toLowerCase().includes('karyawan')) || wb.SheetNames[0];
+      const ws = wb.Sheets[sheetName];
+      const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '' });
+      const parsed = rawRows
+        .map(parseExcelRowToEmployee)
+        .filter(r => r.name && r.name !== 'Unnamed');
+
+      if (parsed.length === 0) {
+        toast.error('Tidak ada baris data karyawan yang valid di file Excel');
+        return;
+      }
+
+      importMutation.mutate(parsed, {
+        onSuccess: res => {
+          toast.success(
+            `Import selesai: ${res.imported} baru, ${res.updated} diperbarui (total ${res.total})`
+          );
+        },
+        onError: (err: any) => toast.error(err?.message || 'Gagal mengimpor file Excel'),
+      });
+    } catch (err: any) {
+      toast.error(err?.message || 'File Excel tidak valid');
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleExportExcel = () => {
+    const rows = (filteredEmployees as Employee[]).map((emp, idx) => ({
+      'No.': idx + 1,
+      Timestamp: emp.sourceTimestamp || '',
+      'Nama Panggilan': emp.nickname || '',
+      THP: emp.thp ?? emp.salary ?? 0,
+      Status: emp.status || '',
+      'Email Address': emp.email || '',
+      'Nama Lengkap (sesuai KTP)': emp.fullNameKtp || '',
+      'ID Karyawan': emp.employeeCode || '',
+      'Tanggal Bergabung': emp.joinDate || '',
+      'Tanggal Akhir Kerja': emp.endDate || '',
+      'Status Karyawan': emp.employmentStatus || '',
+      Departemen: emp.department || '',
+      Jabatan: emp.position || '',
+      'Pangkat / Level': emp.rankLevel || '',
+      'Jadwal Kerja': emp.workSchedule || '',
+      'Nama Lengkap': emp.name || '',
+      'Email Domain Login (haimotion.com)': emp.loginEmail || '',
+      'Email Perusahaan (Gmail.com)': emp.companyGmail || '',
+      'User Role': emp.role || '',
+      'Jenis Kelamin': emp.gender || '',
+      'Warga Negara': emp.nationality || '',
+      'Nomor Identitas (NIK KTP)': emp.nik || '',
+      'Tempat Lahir': emp.birthPlace || '',
+      'Tanggal Lahir': emp.birthDate || '',
+      'Status Perkawinan': emp.maritalStatus || '',
+      Agama: emp.religion || '',
+      'Pendidikan Terakhir': emp.education || '',
+      'Nomor Telepon (aktif WhatsApp)': emp.phone || '',
+      'Email Pribadi': emp.personalEmail || '',
+      'Alamat Domisili Lengkap': emp.address || '',
+      'Nomor Darurat (aktif WhatsApp)': emp.emergencyPhone || '',
+      'Nomor Rekening / e-Wallet': emp.bankAccount || '',
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'NEW Data Karyawan');
+    XLSX.writeFile(wb, `NEW_Data_Karyawan_${new Date().toISOString().split('T')[0]}.xlsx`);
+    toast.success(`Berhasil export ${rows.length} data karyawan`);
+  };
 
   return (
-    <div className="p-8 flex-1 overflow-y-auto w-full">
-      <div className="w-full space-y-6">
-        <HRPageHeader 
-          title={t('Employees')} 
-          description={t('View your organization\'s members. To add or remove users, use User Management.')}
-        />
+    <div className="space-y-6">
+      <HRPageHeader
+        title="Data Karyawan"
+        description="Direktori lengkap karyawan PT Hai Motion Kreatif (32 kolom standar NEW Data Karyawan)."
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            className="hidden"
+            onChange={handleImportFile}
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={importMutation.isPending}
+            className="gap-1.5"
+          >
+            <Upload className="h-4 w-4" />
+            {importMutation.isPending ? 'Mengimpor...' : 'Import Excel'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportExcel}
+            disabled={filteredEmployees.length === 0}
+            className="gap-1.5"
+          >
+            <Download className="h-4 w-4" />
+            Export Excel
+          </Button>
+          <Button onClick={handleOpenAdd} size="sm" className="gap-1.5">
+            <Plus className="h-4 w-4" />
+            Add Employee
+          </Button>
+        </div>
+      </HRPageHeader>
 
-        <div className="flex items-center justify-between">
-          <div className="relative w-72">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input 
-              type="text" 
-              placeholder={`${t('Search')} ${t('Employees').toLowerCase()}...`}
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              className="pl-9 bg-transparent"
-            />
+      {/* KPI Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-xl border bg-card p-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs text-muted-foreground">Total Karyawan</p>
+            <p className="text-2xl font-bold mt-1">{counts.total}</p>
           </div>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Info className="h-3.5 w-3.5" />
-            <span>{t('Employee list is sourced from the Users database.')}</span>
+          <div className="h-9 w-9 rounded-lg bg-blue-500/15 text-blue-400 flex items-center justify-center">
+            <Users className="h-4 w-4" />
           </div>
         </div>
-
-        <div className="rounded-xl border bg-card text-card-foreground shadow-sm overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
-                  <tr>
-                    <th className="px-6 py-4 font-medium">{t('Name')}</th>
-                    <th className="px-6 py-4 font-medium">{t('Role')}</th>
-                    <th className="px-6 py-4 font-medium">{t('Department')}</th>
-                    <th className="px-6 py-4 font-medium">{t('Status')}</th>
-                    <th className="px-6 py-4 font-medium text-right">{t('Actions')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {isLoading ? (
-                    Array.from({ length: 5 }).map((_, i) => (
-                      <tr key={i} className="animate-in fade-in duration-500">
-                        <td className="px-6 py-4">
-                          <Skeleton className="h-4 w-32 mb-2" />
-                          <Skeleton className="h-3 w-48" />
-                        </td>
-                        <td className="px-6 py-4"><Skeleton className="h-4 w-24" /></td>
-                        <td className="px-6 py-4"><Skeleton className="h-4 w-32" /></td>
-                        <td className="px-6 py-4"><Skeleton className="h-6 w-20 rounded-full" /></td>
-                        <td className="px-6 py-4"><Skeleton className="h-8 w-8 ml-auto" /></td>
-                      </tr>
-                    ))
-                  ) : filteredEmployees?.map((emp: any) => (
-                    <tr key={emp.id} className="hover:bg-muted/50 transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="font-medium text-foreground">{emp.name}</div>
-                        <div className="text-xs text-muted-foreground">{emp.email}</div>
-                      </td>
-                      <td className="px-6 py-4">{emp.role}</td>
-                      <td className="px-6 py-4">{emp.department}</td>
-                      <td className="px-6 py-4">
-                        <EmployeeStatusBadge status={emp.status} />
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <Button 
-                          onClick={() => { setSelectedEmp(emp); setIsModalOpen(true); }}
-                          variant="ghost" size="icon" className="h-8 w-8"
-                          title={t('Edit')}
-                        >
-                          <Edit className="h-4 w-4 text-muted-foreground" />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredEmployees?.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">
-                        {t('No data found')}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+        <div className="rounded-xl border bg-card p-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs text-muted-foreground">Active</p>
+            <p className="text-2xl font-bold mt-1 text-emerald-400">{counts.active}</p>
+          </div>
+          <div className="h-9 w-9 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+            <UserCheck className="h-4 w-4" />
+          </div>
+        </div>
+        <div className="rounded-xl border bg-card p-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs text-muted-foreground">Resign</p>
+            <p className="text-2xl font-bold mt-1 text-rose-400">{counts.resign}</p>
+          </div>
+          <div className="h-9 w-9 rounded-lg bg-rose-500/15 text-rose-400 flex items-center justify-center">
+            <UserMinus className="h-4 w-4" />
+          </div>
+        </div>
+        <div className="rounded-xl border bg-card p-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs text-muted-foreground">Cut</p>
+            <p className="text-2xl font-bold mt-1 text-amber-400">{counts.cut}</p>
+          </div>
+          <div className="h-9 w-9 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center">
+            <UserX className="h-4 w-4" />
+          </div>
         </div>
       </div>
 
-      <EmployeeModal 
-        isOpen={isModalOpen} 
-        onClose={() => setIsModalOpen(false)} 
-        onSave={handleSave} 
-        employee={selectedEmp} 
+      {/* Filter & Search Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Cari nama, ID karyawan, NIK, departemen, jabatan..."
+            className="pl-9"
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+          />
+        </div>
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {STATUS_TABS.map(tab => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setStatusFilter(tab)}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                statusFilter === tab
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
+              }`}
+            >
+              {tab}
+              {tab === 'All' && ` (${counts.total})`}
+              {tab === 'Active' && ` (${counts.active})`}
+              {tab === 'Resign' && ` (${counts.resign})`}
+              {tab === 'Cut' && ` (${counts.cut})`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Employee Table */}
+      <div className="rounded-xl border bg-card shadow-sm overflow-hidden">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-[125px]">ID Karyawan</TableHead>
+                <TableHead>Nama & Panggilan</TableHead>
+                <TableHead>Departemen & Jabatan</TableHead>
+                <TableHead>Status & Tipe</TableHead>
+                <TableHead>THP</TableHead>
+                <TableHead>Kontak</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                    Memuat data karyawan...
+                  </TableCell>
+                </TableRow>
+              ) : filteredEmployees.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                    Tidak ada karyawan yang sesuai filter.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredEmployees.map((emp: Employee) => (
+                  <TableRow
+                    key={emp.id}
+                    className="cursor-pointer hover:bg-muted/40"
+                    onClick={() => setViewingEmployee(emp)}
+                  >
+                    <TableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
+                      {emp.employeeCode || '-'}
+                    </TableCell>
+                    <TableCell>
+                      <div className="font-medium text-foreground">{emp.name}</div>
+                      <div className="text-xs text-muted-foreground flex items-center gap-1.5">
+                        {emp.nickname && (
+                          <span className="text-primary/90 font-medium">{emp.nickname}</span>
+                        )}
+                        {emp.nickname && emp.loginEmail && <span>•</span>}
+                        {emp.loginEmail && <span>{emp.loginEmail}</span>}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm font-medium">{emp.department || '-'}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {[emp.position, emp.rankLevel, emp.workSchedule].filter(Boolean).join(' • ') || '-'}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col items-start gap-1">
+                        <EmployeeStatusBadge status={emp.status} />
+                        {emp.employmentStatus && (
+                          <span className="text-[11px] text-muted-foreground">
+                            {emp.employmentStatus}
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell className="font-medium whitespace-nowrap">
+                      {formatRupiah(emp.thp ?? emp.salary ?? 0)}
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-xs">{emp.phone || '-'}</div>
+                      <div className="text-[11px] text-muted-foreground truncate max-w-[180px]">
+                        {emp.email || emp.personalEmail || '-'}
+                      </div>
+                    </TableCell>
+                    <TableCell
+                      className="text-right whitespace-nowrap"
+                      onClick={e => e.stopPropagation()}
+                    >
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="Lihat Detail"
+                        onClick={() => setViewingEmployee(emp)}
+                      >
+                        <Eye className="h-4 w-4 text-muted-foreground" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="Edit"
+                        onClick={() => handleOpenEdit(emp)}
+                      >
+                        <Edit className="h-4 w-4 text-muted-foreground" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="Hapus"
+                        onClick={() => setDeleteTarget(emp)}
+                      >
+                        <Trash2 className="h-4 w-4 text-rose-400" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+
+      {/* Add / Edit Modal */}
+      <EmployeeModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSave={handleSave}
+        employee={editingEmployee}
       />
+
+      {/* Delete Confirmation */}
+      <ConfirmActionModal
+        isOpen={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteConfirm}
+        title="Hapus Data Karyawan"
+        description={`Yakin ingin menghapus data karyawan "${deleteTarget?.name || ''}"? Tindakan ini tidak dapat dibatalkan.`}
+      />
+
+      {/* Employee 32-Field Detail Sheet */}
+      <Sheet open={!!viewingEmployee} onOpenChange={open => !open && setViewingEmployee(null)}>
+        <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
+          {viewingEmployee && (
+            <div className="space-y-6 pb-8">
+              <SheetHeader>
+                <div className="flex items-start justify-between gap-3 pr-6">
+                  <div>
+                    <SheetTitle className="text-xl">{viewingEmployee.name}</SheetTitle>
+                    <SheetDescription className="mt-1">
+                      {[viewingEmployee.employeeCode, viewingEmployee.nickname, viewingEmployee.position]
+                        .filter(Boolean)
+                        .join(' • ')}
+                    </SheetDescription>
+                  </div>
+                  <EmployeeStatusBadge status={viewingEmployee.status} />
+                </div>
+                <div className="flex gap-2 pt-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const target = viewingEmployee;
+                      setViewingEmployee(null);
+                      handleOpenEdit(target);
+                    }}
+                    className="gap-1.5"
+                  >
+                    <Edit className="h-3.5 w-3.5" />
+                    Edit Data
+                  </Button>
+                </div>
+              </SheetHeader>
+
+              <DetailSection icon={<Building2 className="h-4 w-4" />} title="Kepegawaian">
+                <DetailItem label="ID Karyawan" value={viewingEmployee.employeeCode} />
+                <DetailItem label="Nama Panggilan" value={viewingEmployee.nickname} />
+                <DetailItem label="Nama Lengkap" value={viewingEmployee.name} />
+                <DetailItem label="Nama Sesuai KTP" value={viewingEmployee.fullNameKtp} />
+                <DetailItem label="Departemen" value={viewingEmployee.department} />
+                <DetailItem label="Jabatan" value={viewingEmployee.position} />
+                <DetailItem label="Pangkat / Level" value={viewingEmployee.rankLevel} />
+                <DetailItem label="Jadwal Kerja" value={viewingEmployee.workSchedule} />
+                <DetailItem label="Status Karyawan" value={viewingEmployee.employmentStatus} />
+                <DetailItem label="Tanggal Bergabung" value={viewingEmployee.joinDate} />
+                <DetailItem label="Tanggal Akhir Kerja" value={viewingEmployee.endDate} />
+              </DetailSection>
+
+              <DetailSection icon={<Mail className="h-4 w-4" />} title="Akun & THP">
+                <DetailItem
+                  label="THP (Take Home Pay)"
+                  value={formatRupiah(viewingEmployee.thp ?? viewingEmployee.salary ?? 0)}
+                />
+                <DetailItem label="User Role" value={viewingEmployee.role} />
+                <DetailItem label="Email Address" value={viewingEmployee.email} />
+                <DetailItem label="Email Domain Login" value={viewingEmployee.loginEmail} />
+                <DetailItem label="Email Perusahaan (Gmail)" value={viewingEmployee.companyGmail} />
+              </DetailSection>
+
+              <DetailSection icon={<IdCard className="h-4 w-4" />} title="Data Pribadi">
+                <DetailItem label="NIK KTP" value={viewingEmployee.nik} />
+                <DetailItem label="Jenis Kelamin" value={viewingEmployee.gender} />
+                <DetailItem label="Warga Negara" value={viewingEmployee.nationality} />
+                <DetailItem label="Tempat Lahir" value={viewingEmployee.birthPlace} />
+                <DetailItem label="Tanggal Lahir" value={viewingEmployee.birthDate} />
+                <DetailItem label="Status Perkawinan" value={viewingEmployee.maritalStatus} />
+                <DetailItem label="Agama" value={viewingEmployee.religion} />
+                <DetailItem label="Pendidikan Terakhir" value={viewingEmployee.education} />
+              </DetailSection>
+
+              <DetailSection icon={<Phone className="h-4 w-4" />} title="Kontak & Rekening">
+                <DetailItem label="Nomor Telepon (WA)" value={viewingEmployee.phone} />
+                <DetailItem label="Nomor Darurat (WA)" value={viewingEmployee.emergencyPhone} />
+                <DetailItem label="Email Pribadi" value={viewingEmployee.personalEmail} />
+                <DetailItem label="Rekening / e-Wallet" value={viewingEmployee.bankAccount} />
+                <DetailItem label="Alamat Domisili" value={viewingEmployee.address} fullWidth />
+              </DetailSection>
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}
+
+function DetailSection({
+  icon,
+  title,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-lg border bg-muted/20 p-4 space-y-3">
+      <div className="flex items-center gap-2 text-sm font-semibold text-foreground border-b border-border/60 pb-2">
+        <span className="text-primary">{icon}</span>
+        {title}
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{children}</div>
+    </div>
+  );
+}
+
+function DetailItem({
+  label,
+  value,
+  fullWidth = false,
+}: {
+  label: string;
+  value?: string | number | null;
+  fullWidth?: boolean;
+}) {
+  return (
+    <div className={fullWidth ? 'sm:col-span-2' : ''}>
+      <p className="text-[11px] text-muted-foreground">{label}</p>
+      <p className="text-sm font-medium text-foreground break-words mt-0.5">
+        {value !== undefined && value !== null && String(value).trim() !== '' ? String(value) : '-'}
+      </p>
     </div>
   );
 }

@@ -968,7 +968,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
         </footer>
       </main>
     </div>
-    {command && <div className="fixed inset-0 z-50 flex items-start justify-center bg-foreground/20 px-4 pt-[15vh]" onClick={() => setCommand(false)}>
+    {command && <div className="fixed inset-0 z-[90] flex items-start justify-center bg-foreground/20 px-4 pt-[15vh]" onClick={() => setCommand(false)}>
       <div className="w-full max-w-xl rounded-2xl border border-border bg-popover p-2 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center gap-3 border-b border-border px-3 py-3">
           <Search className="size-4 text-muted-foreground" />
@@ -1003,7 +1003,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
     </div>}
 
     {customizerOpen && (
-      <div className="fixed inset-0 z-50 flex justify-end bg-transparent" onClick={() => setCustomizerOpen(false)}>
+      <div className="fixed inset-0 z-[90] flex justify-end bg-transparent" onClick={() => setCustomizerOpen(false)}>
         <div className="w-[360px] bg-background border-l border-border p-6 shadow-2xl h-screen overflow-y-auto" onClick={e => e.stopPropagation()}>
           <div className="flex items-start justify-between">
             <div>
