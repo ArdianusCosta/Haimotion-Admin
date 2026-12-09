@@ -5,13 +5,13 @@ import { useLanguage } from '@/components/language-provider'
 export function FinancePageHeader({ title, description, actions }: { title: string, description?: string, actions?: React.ReactNode }) {
   const { t } = useLanguage()
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-4 mb-6">
-      <div>
+    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between border-b border-border pb-4 mb-6">
+      <div className="min-w-0">
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 shrink-0">
           {actions}
         </div>
       )}

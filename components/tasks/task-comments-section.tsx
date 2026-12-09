@@ -209,7 +209,7 @@ export function TaskCommentsSection({ taskId, enabled }: TaskCommentsSectionProp
         )}
 
         {mentionOpen && (
-          <div className="absolute bottom-[calc(100%+4px)] left-0 right-0 max-h-44 overflow-y-auto rounded-xl border border-border/80 bg-popover shadow-xl custom-scrollbar z-50 animate-in slide-in-from-bottom-2">
+          <div className="absolute bottom-[calc(100%+4px)] left-0 right-0 max-h-44 overflow-y-auto rounded-xl border border-border/80 bg-popover shadow-xl custom-scrollbar z-[120] animate-in slide-in-from-bottom-2">
             {users
               .filter((u: any) => u.name.toLowerCase().includes(mentionSearch.toLowerCase()))
               .map((u: any) => (

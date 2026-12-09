@@ -288,7 +288,7 @@ export function CrmPipelinePage() {
     .reduce((sum: number, d: any) => sum + (d.value || 0), 0)
 
   return (
-    <div className="flex-1 space-y-6 p-4 md:p-8 pt-6 h-[calc(100vh-4rem)] flex flex-col">
+    <div className="flex-1 space-y-6 h-[calc(100vh-8rem)] flex flex-col">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div>

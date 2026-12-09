@@ -492,7 +492,7 @@ export function KanbanTaskDialog() {
                 {/* Add Comment Input Form */}
                 <form onSubmit={handleAddComment} className="relative mt-auto pt-2 border-t border-border/40 shrink-0">
                   {showMentions && (
-                    <div className="absolute bottom-full left-0 z-50 mb-2 w-64 rounded-md border border-border bg-popover shadow-xl animate-in fade-in slide-in-from-bottom-2">
+                    <div className="absolute bottom-full left-0 z-[120] mb-2 w-64 rounded-md border border-border bg-popover shadow-xl animate-in fade-in slide-in-from-bottom-2">
                       <div className="p-1">
                         {users.filter((u: any) => `${u.firstname} ${u.lastname}`.toLowerCase().includes(mentionQuery.toLowerCase())).slice(0, 5).map((u: any) => (
                           <button

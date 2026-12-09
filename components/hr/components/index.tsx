@@ -2,13 +2,13 @@ import { LeaveStatus, EmploymentStatus } from '../types';
 
 export function HRPageHeader({ title, description, children }: { title: string, description: string, children?: React.ReactNode }) {
   return (
-    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
-      <div>
+    <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6">
+      <div className="min-w-0">
         <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-        <p className="text-muted-foreground">{description}</p>
+        <p className="text-sm text-muted-foreground mt-0.5">{description}</p>
       </div>
       {children && (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 shrink-0">
           {children}
         </div>
       )}

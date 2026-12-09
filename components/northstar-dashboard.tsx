@@ -595,7 +595,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
   const effectiveCollapsed = isSidebarMini && !mobileMenuOpen
 
   const asideClasses = `${mobileMenuOpen ? 'flex flex-col absolute z-50' : 'hidden'} relative overflow-hidden transition-all duration-300 md:flex md:relative md:flex-col bg-sidebar/95 hm-sidebar-glow backdrop-blur-xl shrink-0 ${sidebarStyle === 'offcanvas' ? '!hidden' : ''} ${sidebarStyle === 'floating' ? 'm-4 rounded-xl border border-sidebar-border shadow-sm h-[calc(100vh-2rem)]' : 'border-r border-sidebar-border h-screen'} ${effectiveCollapsed && !mobileMenuOpen ? 'w-20' : 'w-64'}`
-  const headerClasses = `relative flex shrink-0 items-center justify-between border-border/60 bg-background/45 px-4 backdrop-blur-xl md:px-8 z-20 ${headerStyle === 'sticky' ? 'h-16 border-b sticky top-0' : ''} ${headerStyle === 'scroll' ? 'h-16 border-b' : ''} ${headerStyle === 'inset' ? 'h-14 mx-4 mt-4 rounded-xl border sticky top-4' : ''}`
+  const headerClasses = `relative flex shrink-0 items-center justify-between border-border/60 bg-background/45 px-4 backdrop-blur-xl md:px-6 z-20 ${headerStyle === 'sticky' ? 'h-16 border-b sticky top-0' : ''} ${headerStyle === 'scroll' ? 'h-16 border-b' : ''} ${headerStyle === 'inset' ? 'h-14 mx-4 mt-4 rounded-xl border sticky top-4' : ''}`
 
   const colorPresets: Record<string, string> = useMemo(() => ({
     Zinc: 'oklch(0.4 0.02 260)',
@@ -870,7 +870,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
             </div>
           </div>
         </header>
-        <div className={`relative z-10 flex-1 p-4 md:p-8 ${contentWidth === 'centered' ? 'w-full' : 'w-full max-w-full min-w-0'}`}>
+        <div className={`relative z-10 flex-1 p-4 md:p-5 lg:p-6 ${contentWidth === 'centered' ? 'w-full' : 'w-full max-w-full min-w-0'}`}>
           <PushNotificationBanner />
           {isFiles ? (clientCanAccess(user, 'File Manager') ? <FileManager user={user} /> : <AccessDenied section="File Manager" />) : (() => {
             switch (section) {

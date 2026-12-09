@@ -235,7 +235,7 @@ export function TaskFormDialog({
                   </div>
                   
                   {showAssigneeDropdown && (
-                    <div className="absolute top-[calc(100%+4px)] left-0 z-50 max-h-48 w-full overflow-hidden rounded-xl border border-border/80 bg-popover shadow-xl flex flex-col animate-in fade-in zoom-in-95 duration-150">
+                    <div className="absolute top-[calc(100%+4px)] left-0 z-[120] max-h-48 w-full overflow-hidden rounded-xl border border-border/80 bg-popover shadow-xl flex flex-col animate-in fade-in zoom-in-95 duration-150">
                       <div className="p-2 border-b border-border/50 sticky top-0 bg-popover/95 backdrop-blur z-10">
                         <input 
                           autoFocus

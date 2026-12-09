@@ -253,7 +253,7 @@ export function CrmClientsPage() {
   const activeCount = clients?.filter((c: any) => c.status === 'Active').length || 0
 
   return (
-    <div className="flex-1 space-y-6 p-4 md:p-8 pt-6">
+    <div className="flex-1 space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>

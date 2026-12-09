@@ -307,7 +307,7 @@ export function EmployeesPage() {
         title="Data Karyawan"
         description="Direktori lengkap karyawan PT Hai Motion Kreatif (32 kolom standar NEW Data Karyawan)."
       >
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 shrink-0">
           <input
             ref={fileInputRef}
             type="file"
@@ -320,7 +320,7 @@ export function EmployeesPage() {
             size="sm"
             onClick={() => fileInputRef.current?.click()}
             disabled={importMutation.isPending}
-            className="gap-1.5"
+            className="gap-1.5 whitespace-nowrap shrink-0"
           >
             <Upload className="h-4 w-4" />
             {importMutation.isPending ? 'Mengimpor...' : 'Import Excel'}
@@ -330,12 +330,12 @@ export function EmployeesPage() {
             size="sm"
             onClick={handleExportExcel}
             disabled={filteredEmployees.length === 0}
-            className="gap-1.5"
+            className="gap-1.5 whitespace-nowrap shrink-0"
           >
             <Download className="h-4 w-4" />
             Export Excel
           </Button>
-          <Button onClick={handleOpenAdd} size="sm" className="gap-1.5">
+          <Button onClick={handleOpenAdd} size="sm" className="gap-1.5 whitespace-nowrap shrink-0">
             <Plus className="h-4 w-4" />
             Add Employee
           </Button>
@@ -383,8 +383,8 @@ export function EmployeesPage() {
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-md">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-md min-w-0">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             placeholder="Cari nama, ID karyawan, NIK, departemen, jabatan..."
@@ -393,13 +393,13 @@ export function EmployeesPage() {
             onChange={e => setSearchTerm(e.target.value)}
           />
         </div>
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap shrink-0">
           {STATUS_TABS.map(tab => (
             <button
               key={tab}
               type="button"
               onClick={() => setStatusFilter(tab)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+              className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
                 statusFilter === tab
                   ? 'bg-primary text-primary-foreground'
                   : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -421,13 +421,13 @@ export function EmployeesPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[125px]">ID Karyawan</TableHead>
-                <TableHead>Nama & Panggilan</TableHead>
-                <TableHead>Departemen & Jabatan</TableHead>
-                <TableHead>Status & Tipe</TableHead>
-                <TableHead>THP</TableHead>
-                <TableHead>Kontak</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="whitespace-nowrap px-3 text-xs">ID</TableHead>
+                <TableHead className="whitespace-nowrap px-3 text-xs">Nama & Panggilan</TableHead>
+                <TableHead className="whitespace-nowrap px-3 text-xs">Divisi & Jabatan</TableHead>
+                <TableHead className="whitespace-nowrap px-3 text-xs">Status</TableHead>
+                <TableHead className="whitespace-nowrap px-3 text-xs">THP</TableHead>
+                <TableHead className="whitespace-nowrap px-3 text-xs">Kontak</TableHead>
+                <TableHead className="whitespace-nowrap px-3 text-xs text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -450,72 +450,77 @@ export function EmployeesPage() {
                     className="cursor-pointer hover:bg-muted/40"
                     onClick={() => setViewingEmployee(emp)}
                   >
-                    <TableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
+                    <TableCell className="px-3 py-2.5 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
                       {emp.employeeCode || '-'}
                     </TableCell>
-                    <TableCell>
-                      <div className="font-medium text-foreground">{emp.name}</div>
-                      <div className="text-xs text-muted-foreground flex items-center gap-1.5">
+                    <TableCell className="px-3 py-2.5 max-w-[210px]">
+                      <div className="font-medium text-sm text-foreground truncate">{emp.name}</div>
+                      <div className="text-[11px] text-muted-foreground flex items-center gap-1 truncate">
                         {emp.nickname && (
-                          <span className="text-primary/90 font-medium">{emp.nickname}</span>
+                          <span className="text-primary/90 font-medium shrink-0">{emp.nickname}</span>
                         )}
                         {emp.nickname && emp.loginEmail && <span>•</span>}
-                        {emp.loginEmail && <span>{emp.loginEmail}</span>}
+                        {emp.loginEmail && <span className="truncate">{emp.loginEmail}</span>}
                       </div>
                     </TableCell>
-                    <TableCell>
-                      <div className="text-sm font-medium">{emp.department || '-'}</div>
-                      <div className="text-xs text-muted-foreground">
+                    <TableCell className="px-3 py-2.5 max-w-[180px]">
+                      <div className="text-xs font-medium truncate">{emp.department || '-'}</div>
+                      <div className="text-[11px] text-muted-foreground truncate">
                         {[emp.position, emp.rankLevel, emp.workSchedule].filter(Boolean).join(' • ') || '-'}
                       </div>
                     </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col items-start gap-1">
+                    <TableCell className="px-3 py-2.5 whitespace-nowrap">
+                      <div className="flex flex-col items-start gap-0.5">
                         <EmployeeStatusBadge status={emp.status} />
                         {emp.employmentStatus && (
-                          <span className="text-[11px] text-muted-foreground">
+                          <span className="text-[10px] text-muted-foreground max-w-[120px] truncate">
                             {emp.employmentStatus}
                           </span>
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="font-medium whitespace-nowrap">
+                    <TableCell className="px-3 py-2.5 text-xs font-medium whitespace-nowrap">
                       {formatRupiah(emp.thp ?? emp.salary ?? 0)}
                     </TableCell>
-                    <TableCell>
-                      <div className="text-xs">{emp.phone || '-'}</div>
-                      <div className="text-[11px] text-muted-foreground truncate max-w-[180px]">
+                    <TableCell className="px-3 py-2.5 max-w-[165px]">
+                      <div className="text-xs truncate">{emp.phone || '-'}</div>
+                      <div className="text-[11px] text-muted-foreground truncate">
                         {emp.email || emp.personalEmail || '-'}
                       </div>
                     </TableCell>
                     <TableCell
-                      className="text-right whitespace-nowrap"
+                      className="px-2 py-2.5 text-right whitespace-nowrap"
                       onClick={e => e.stopPropagation()}
                     >
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="Lihat Detail"
-                        onClick={() => setViewingEmployee(emp)}
-                      >
-                        <Eye className="h-4 w-4 text-muted-foreground" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="Edit"
-                        onClick={() => handleOpenEdit(emp)}
-                      >
-                        <Edit className="h-4 w-4 text-muted-foreground" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title="Hapus"
-                        onClick={() => setDeleteTarget(emp)}
-                      >
-                        <Trash2 className="h-4 w-4 text-rose-400" />
-                      </Button>
+                      <div className="inline-flex items-center justify-end gap-0.5">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          title="Lihat Detail"
+                          onClick={() => setViewingEmployee(emp)}
+                        >
+                          <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          title="Edit"
+                          onClick={() => handleOpenEdit(emp)}
+                        >
+                          <Edit className="h-3.5 w-3.5 text-muted-foreground" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          title="Hapus"
+                          onClick={() => setDeleteTarget(emp)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-rose-400" />
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))
