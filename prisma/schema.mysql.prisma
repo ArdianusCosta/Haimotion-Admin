@@ -649,6 +649,7 @@ model FinanceExpense {
   account_id       Int?
   account          FinanceAccount?  @relation(fields: [account_id], references: [id], onDelete: Restrict)
   notes            String?          @db.Text
+  deleted_at       DateTime?
   created_at       DateTime         @default(now())
   updated_at       DateTime         @default(now()) @updatedAt
   created_by       Int?
@@ -656,6 +657,8 @@ model FinanceExpense {
   finance_category FinanceCategory? @relation(fields: [category_id], references: [id])
 
   @@index([account_id])
+  @@index([payroll_id])
+  @@index([deleted_at])
   @@map("finance_expenses")
 }
 
@@ -726,32 +729,53 @@ model HrEmployee {
 }
 
 model HrAttendance {
-  id              Int      @id @default(autoincrement())
-  employee_id     Int
-  date            DateTime @db.Date
-  time_in         String?  @db.VarChar(10)
-  time_out        String?  @db.VarChar(10)
-  status          String   @default("Present") @db.VarChar(50)
-  approval_status String?  @default("Approved") @db.VarChar(50)
-  attachment      String?  @db.Text
-  notes           String?  @db.Text
-  created_at      DateTime @default(now())
-  updated_at      DateTime @default(now()) @updatedAt
-  employee        User     @relation("HrUserAttendance", fields: [employee_id], references: [id], onDelete: Cascade)
+  id                     Int       @id @default(autoincrement())
+  employee_id            Int?
+  hr_employee_id         Int?
+  fingerprint_user_id    String?   @db.VarChar(50)
+  employee_name          String?   @db.VarChar(200)
+  department             String?   @db.VarChar(100)
+  period                 String?   @db.VarChar(20)
+  year                   Int?
+  month                  Int?
+  date                   DateTime  @db.Date
+  time_in                String?   @db.VarChar(10)
+  time_out               String?   @db.VarChar(10)
+  late_minutes           Int?      @default(0)
+  early_leave_minutes    Int?      @default(0)
+  total_abnormal_minutes Int?      @default(0)
+  is_abnormal            Boolean   @default(false)
+  source_format          String?   @db.VarChar(50)
+  status                 String    @default("Present") @db.VarChar(50)
+  approval_status        String?   @default("Approved") @db.VarChar(50)
+  attachment             String?   @db.Text
+  notes                  String?   @db.Text
+  created_at             DateTime  @default(now())
+  updated_at             DateTime  @default(now()) @updatedAt
+  employee               User?     @relation("HrUserAttendance", fields: [employee_id], references: [id], onDelete: SetNull)
 
   @@index([employee_id], map: "hr_attendances_employee_id_fkey")
+  @@index([period])
+  @@index([date])
   @@map("hr_attendances")
 }
 
 model HrAttendanceSummary {
   id                       Int      @id @default(autoincrement())
-  employee_id              Int
+  employee_id              Int?
+  hr_employee_id           Int?
+  fingerprint_user_id      String?  @db.VarChar(50)
+  employee_name            String?  @db.VarChar(200)
   period                   String   @db.VarChar(50)
+  year                     Int?
+  month                    Int?
   department               String?  @db.VarChar(100)
   work_hours_standard      Float?
   work_hours_actual        Float?
   late_hours               Int?
   late_minutes             Int?
+  late_count               Int?     @default(0)
+  late_dates               String?  @db.VarChar(255)
   early_leave_hours        Int?
   early_leave_minutes      Int?
   overtime_normal          Float?
@@ -760,15 +784,18 @@ model HrAttendanceSummary {
   attendance_days_actual   Float?
   business_trip_days       Int?
   absent_days              Int?
+  absent_dates             String?  @db.VarChar(255)
   leave_days               Int?
   percentage               Float?
+  shift_schedule           String?  @db.Text
   status                   String?  @default("Approved") @db.VarChar(50)
   notes                    String?  @db.Text
   created_at               DateTime @default(now())
   updated_at               DateTime @default(now()) @updatedAt
-  employee                 User     @relation("HrUserAttendanceSummary", fields: [employee_id], references: [id], onDelete: Cascade)
+  employee                 User?    @relation("HrUserAttendanceSummary", fields: [employee_id], references: [id], onDelete: SetNull)
 
   @@index([employee_id], map: "hr_attendance_summaries_employee_id_fkey")
+  @@index([period])
   @@map("hr_attendance_summaries")
 }
 
@@ -790,22 +817,51 @@ model HrLeaveRequest {
 }
 
 model HrPayroll {
-  id           Int      @id @default(autoincrement())
-  employee_id  Int
-  period       String   @db.VarChar(50)
-  basic_salary Float
-  allowance    Float    @default(0)
-  deduction    Float    @default(0)
-  net_pay      Float
-  status       String    @default("Pending") @db.VarChar(50)
-  payment_proof String?   @db.Text
-  payment_date  DateTime?
-  notes         String?   @db.Text
-  created_at   DateTime  @default(now())
-  updated_at   DateTime  @default(now()) @updatedAt
-  employee     User      @relation("HrUserPayrolls", fields: [employee_id], references: [id], onDelete: Cascade)
+  id                 Int       @id @default(autoincrement())
+  employee_id        Int?
+  hr_employee_id     Int?
+  employee_code      String?   @db.VarChar(50)
+  nickname           String?   @db.VarChar(100)
+  employee_name      String?   @db.VarChar(200)
+  employment_status  String?   @db.VarChar(100)
+  division           String?   @db.VarChar(100)
+  position           String?   @db.VarChar(100)
+  birth_date         DateTime? @db.Date
+  join_date          DateTime? @db.Date
+  end_date           DateTime? @db.Date
+  payroll_start_date DateTime? @db.Date
+  payroll_end_date   DateTime? @db.Date
+  period             String    @db.VarChar(50)
+  active_days        Int       @default(22)
+  basic_salary       Float
+  prorate_rate       Float     @default(0)
+  absent_days        Int       @default(0)
+  absent_dates       String?   @db.VarChar(255)
+  absent_deduction   Float     @default(0)
+  late_count         Int       @default(0)
+  late_dates         String?   @db.VarChar(255)
+  late_deduction     Float     @default(0)
+  other_deduction    Float     @default(0)
+  bonus              Float     @default(0)
+  allowance          Float     @default(0)
+  total_deduction    Float     @default(0)
+  deduction          Float     @default(0)
+  net_pay            Float
+  bank_account       String?   @db.VarChar(255)
+  transfer_status    String    @default("Pending") @db.VarChar(50)
+  status             String    @default("Pending") @db.VarChar(50)
+  payment_proof      String?   @db.Text
+  payment_date       DateTime?
+  notes              String?   @db.Text
+  deleted_at         DateTime?
+  deleted_by         Int?
+  created_at         DateTime  @default(now())
+  updated_at         DateTime  @default(now()) @updatedAt
+  employee           User?     @relation("HrUserPayrolls", fields: [employee_id], references: [id], onDelete: SetNull)
 
   @@index([employee_id], map: "hr_payrolls_employee_id_fkey")
+  @@index([period])
+  @@index([deleted_at])
   @@map("hr_payrolls")
 }
 

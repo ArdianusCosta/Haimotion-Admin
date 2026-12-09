@@ -21,6 +21,8 @@ import {
   createPayroll,
   updatePayroll,
   deletePayroll,
+  restorePayroll,
+  importPayrolls,
   getCandidates,
   updateCandidateStatus,
   createCandidate,
@@ -28,7 +30,8 @@ import {
   createAttendanceSummary,
   updateAttendanceSummary,
   deleteAttendanceSummary,
-  importAttendanceSummaries
+  importAttendanceSummaries,
+  generatePayrollsFromAttendance
 } from '@/app/actions/hr';
 
 // Employee Queries & Mutations
@@ -153,10 +156,10 @@ export function useDeleteLeaveRequest() {
 }
 
 // Attendance Queries & Mutations
-export function useAttendances() {
+export function useAttendances(filters?: { period?: string; year?: number; month?: number; abnormalOnly?: boolean }) {
   return useQuery({
-    queryKey: ['hr-attendances'],
-    queryFn: () => getAttendances(),
+    queryKey: ['hr-attendances', filters],
+    queryFn: () => getAttendances(filters),
   });
 }
 
@@ -211,16 +214,17 @@ export function useImportAttendances() {
     mutationFn: (data: any) => importAttendances(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hr-attendances'] });
+      queryClient.invalidateQueries({ queryKey: ['hr-attendance-summaries'] });
       queryClient.invalidateQueries({ queryKey: ['hr-overview'] });
     },
   });
 }
 
 // Attendance Summary Queries & Mutations
-export function useAttendanceSummaries() {
+export function useAttendanceSummaries(filters?: { period?: string; year?: number; month?: number }) {
   return useQuery({
-    queryKey: ['hr-attendance-summaries'],
-    queryFn: () => getAttendanceSummaries(),
+    queryKey: ['hr-attendance-summaries', filters],
+    queryFn: () => getAttendanceSummaries(filters),
   });
 }
 
@@ -269,10 +273,10 @@ export function useImportAttendanceSummaries() {
 }
 
 // Payroll Queries & Mutations
-export function usePayrolls() {
+export function usePayrolls(filters?: { onlyDeleted?: boolean; period?: string }) {
   return useQuery({
-    queryKey: ['hr-payrolls'],
-    queryFn: () => getPayrolls(),
+    queryKey: ['hr-payrolls', filters],
+    queryFn: () => getPayrolls(filters),
   });
 }
 
@@ -283,6 +287,7 @@ export function useCreatePayroll() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hr-payrolls'] });
       queryClient.invalidateQueries({ queryKey: ['hr-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['finance'] });
     },
   });
 }
@@ -306,6 +311,43 @@ export function useDeletePayroll() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hr-payrolls'] });
       queryClient.invalidateQueries({ queryKey: ['hr-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['finance'] });
+    },
+  });
+}
+
+export function useRestorePayroll() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => restorePayroll(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hr-payrolls'] });
+      queryClient.invalidateQueries({ queryKey: ['hr-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['finance'] });
+    },
+  });
+}
+
+export function useImportPayrolls() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (rows: any[]) => importPayrolls(rows),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hr-payrolls'] });
+      queryClient.invalidateQueries({ queryKey: ['hr-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['finance'] });
+    },
+  });
+}
+
+export function useGeneratePayrollsFromAttendance() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (period: string) => generatePayrollsFromAttendance(period),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hr-payrolls'] });
+      queryClient.invalidateQueries({ queryKey: ['hr-overview'] });
+      queryClient.invalidateQueries({ queryKey: ['finance'] });
     },
   });
 }

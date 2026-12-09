@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { useLanguage } from '@/components/language-provider';
 import { Upload, FileText, CheckCircle, ExternalLink, Eye, Loader2, X, Trash2, CreditCard, Wallet, Calendar, ArrowUpRight, CheckCircle2, AlertCircle, RefreshCw, Download, Clock, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { getAttendanceForPayroll } from '@/app/actions/hr';
 
 
 const EMPTY_EMPLOYEE_FORM = {
@@ -504,80 +505,306 @@ export function PayrollModal({
   employees: any[];
 }) {
   const { t } = useLanguage();
+  const todayMonth = new Date().toISOString().slice(0, 7);
   const [formData, setFormData] = useState<any>({
+    hrEmployeeId: '',
     employeeId: '',
-    period: new Date().toISOString().slice(0, 7),
+    employeeCode: '',
+    nickname: '',
+    employeeName: '',
+    employmentStatus: '',
+    division: '',
+    position: '',
+    birthDate: '',
+    joinDate: '',
+    endDate: '',
+    payrollStartDate: `${todayMonth}-01`,
+    payrollEndDate: '',
+    period: todayMonth,
+    activeDays: 22,
     basicSalary: 0,
-    allowance: 0,
-    deduction: 0,
-    status: 'Pending',
+    absentDays: 0,
+    absentDates: '',
+    lateCount: 0,
+    lateDates: '',
+    otherDeduction: 0,
+    bonus: 0,
+    bankAccount: '',
+    transferStatus: 'Pending',
+    notes: '',
   });
+
+  const [attendanceSyncStatus, setAttendanceSyncStatus] = useState<'idle' | 'loading' | 'found' | 'not_found'>('idle');
+
+  const syncAttendance = async (hrId: any, userId: any, empName: string, periodStr: string) => {
+    if (!periodStr || (!hrId && !empName)) return;
+    setAttendanceSyncStatus('loading');
+    try {
+      const res: any = await getAttendanceForPayroll({
+        hrEmployeeId: hrId ? Number(hrId) : undefined,
+        employeeId: userId ? Number(userId) : undefined,
+        employeeName: empName,
+        period: periodStr,
+      });
+      if (res?.found) {
+        setFormData((prev: any) => ({
+          ...prev,
+          activeDays: res.activeDays ?? prev.activeDays,
+          absentDays: res.absentDays ?? 0,
+          absentDates: res.absentDates ?? '',
+          lateCount: res.lateCount ?? 0,
+          lateDates: res.lateDates ?? '',
+        }));
+        setAttendanceSyncStatus('found');
+      } else {
+        setAttendanceSyncStatus('not_found');
+      }
+    } catch {
+      setAttendanceSyncStatus('not_found');
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      const m = new Date().toISOString().slice(0, 7);
+      const [yy, mm] = m.split('-').map(Number);
+      const lastDay = new Date(yy, mm, 0).toISOString().slice(0, 10);
+      setAttendanceSyncStatus('idle');
+      setFormData((prev: any) => ({
+        ...prev,
+        period: m,
+        payrollStartDate: `${m}-01`,
+        payrollEndDate: lastDay,
+      }));
+    }
+  }, [isOpen]);
+
+  const handleSelectEmployee = (hrIdStr: string) => {
+    const emp = employees?.find((e: any) => String(e.id) === hrIdStr);
+    if (!emp) return;
+    setFormData((prev: any) => ({
+      ...prev,
+      hrEmployeeId: emp.id,
+      employeeId: emp.userId || '',
+      employeeCode: emp.employeeCode || '',
+      nickname: emp.nickname || '',
+      employeeName: emp.name || '',
+      employmentStatus: emp.employmentStatus || '',
+      division: emp.department || '',
+      position: emp.position || '',
+      birthDate: emp.birthDate || '',
+      joinDate: emp.joinDate || '',
+      endDate: emp.endDate || '',
+      basicSalary: Number(emp.thp ?? emp.salary ?? 0),
+      bankAccount: emp.bankAccount || '',
+    }));
+    syncAttendance(emp.id, emp.userId, emp.name || '', formData.period);
+  };
+
+  const activeDays = Math.max(1, Number(formData.activeDays) || 22);
+  const basicSalary = Math.max(0, Number(formData.basicSalary) || 0);
+  const prorateRate = Math.round(basicSalary / activeDays);
+  const absentDays = Math.max(0, Number(formData.absentDays) || 0);
+  const absentDeduction = Math.round(absentDays * (basicSalary / activeDays));
+  const lateCount = Math.max(0, Number(formData.lateCount) || 0);
+  const lateDeduction = lateCount * 5000;
+  const otherDeduction = Math.max(0, Number(formData.otherDeduction) || 0);
+  const bonus = Math.max(0, Number(formData.bonus) || 0);
+  const totalDeduction = absentDeduction + lateDeduction + otherDeduction;
+  const netPay = Math.max(0, basicSalary - totalDeduction + bonus);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSave({
       ...formData,
-      employeeId: parseInt(formData.employeeId, 10),
-      basicSalary: parseFloat(formData.basicSalary.toString()),
-      allowance: parseFloat(formData.allowance.toString()),
-      deduction: parseFloat(formData.deduction.toString()),
+      hrEmployeeId: formData.hrEmployeeId ? Number(formData.hrEmployeeId) : undefined,
+      employeeId: formData.employeeId ? Number(formData.employeeId) : undefined,
+      activeDays,
+      basicSalary,
+      absentDays,
+      lateCount,
+      otherDeduction,
+      bonus,
+      allowance: bonus,
+      deduction: totalDeduction,
+      status: formData.transferStatus === 'Done' ? 'Paid' : 'Pending',
     });
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{t('Generate Payroll')}</DialogTitle>
-          <DialogDescription>{t('Create a new payroll record for an employee.')}</DialogDescription>
+          <DialogTitle>{t('Generate Payroll')} (Standar Payroll 2026)</DialogTitle>
+          <DialogDescription>Pilih karyawan untuk mengisi otomatis THP, ID Karyawan, Divisi, dan Nomor Rekening.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="grid gap-4 py-4">
-          <div className="grid gap-2">
-            <label className="text-sm font-medium">{t('Name')}</label>
-            <select 
-              required
-              className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-              value={formData.employeeId}
-              onChange={e => setFormData({ ...formData, employeeId: e.target.value })}
-            >
-              <option value="" disabled>{t('Select Employee')}</option>
-              {employees?.map(emp => (
-                <option key={emp.id} value={emp.id}>{emp.name} ({emp.role})</option>
-              ))}
-            </select>
-          </div>
-          <div className="grid gap-2">
-            <label className="text-sm font-medium">{t('Period')} (YYYY-MM)</label>
-            <Input 
-              required type="month"
-              value={formData.period}
-              onChange={e => setFormData({ ...formData, period: e.target.value })}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="grid gap-2">
-              <label className="text-sm font-medium">{t('Basic Salary')} (IDR)</label>
-              <Input required type="number" min="0"
+        <form onSubmit={handleSubmit} className="space-y-4 py-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="grid gap-1.5 sm:col-span-2">
+              <label className="text-xs font-medium">Karyawan *</label>
+              <select
+                required
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                value={formData.hrEmployeeId}
+                onChange={e => handleSelectEmployee(e.target.value)}
+              >
+                <option value="" disabled>-- Pilih Karyawan --</option>
+                {employees?.map((emp: any) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.name} {emp.employeeCode ? `(${emp.employeeCode})` : ''} — {emp.department || emp.position || emp.role}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-medium">Periode (YYYY-MM) *</label>
+                {attendanceSyncStatus === 'loading' && (
+                  <span className="text-[10px] text-blue-400">Menarik kehadiran...</span>
+                )}
+                {attendanceSyncStatus === 'found' && (
+                  <span className="text-[10px] text-emerald-400 font-medium">✓ Kehadiran terhubung</span>
+                )}
+                {attendanceSyncStatus === 'not_found' && (
+                  <span className="text-[10px] text-muted-foreground">Belum ada log kehadiran</span>
+                )}
+              </div>
+              <Input
+                required
+                type="month"
+                value={formData.period}
+                onChange={e => {
+                  const m = e.target.value;
+                  const [yy, mm] = m.split('-').map(Number);
+                  const lastDay = yy && mm ? new Date(yy, mm, 0).toISOString().slice(0, 10) : '';
+                  setFormData({ ...formData, period: m, payrollStartDate: `${m}-01`, payrollEndDate: lastDay });
+                  if (formData.hrEmployeeId || formData.employeeName) {
+                    syncAttendance(formData.hrEmployeeId, formData.employeeId, formData.employeeName, m);
+                  }
+                }}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <label className="text-xs font-medium">Hari Aktif Kerja</label>
+              <Input
+                type="number"
+                min={1}
+                max={31}
+                value={formData.activeDays}
+                onChange={e => setFormData({ ...formData, activeDays: Number(e.target.value) || 22 })}
+              />
+            </div>
+
+            <div className="grid gap-1.5">
+              <label className="text-xs font-medium">Gaji Pokok (IDR) *</label>
+              <Input
+                required
+                type="number"
+                min={0}
                 value={formData.basicSalary}
-                onChange={e => setFormData({ ...formData, basicSalary: e.target.value })}
+                onChange={e => setFormData({ ...formData, basicSalary: Number(e.target.value) || 0 })}
+              />
+              <span className="text-[11px] text-muted-foreground">
+                Prorate/hari: Rp {prorateRate.toLocaleString('id-ID')}
+              </span>
+            </div>
+            <div className="grid gap-1.5">
+              <label className="text-xs font-medium">Bonus / Tunjangan (IDR)</label>
+              <Input
+                type="number"
+                min={0}
+                value={formData.bonus}
+                onChange={e => setFormData({ ...formData, bonus: Number(e.target.value) || 0 })}
               />
             </div>
-            <div className="grid gap-2">
-              <label className="text-sm font-medium">{t('Allowance')} (IDR)</label>
-              <Input type="number" min="0"
-                value={formData.allowance}
-                onChange={e => setFormData({ ...formData, allowance: e.target.value })}
+
+            <div className="grid gap-1.5">
+              <label className="text-xs font-medium">Pot. Tidak Masuk / Alfa (Hari)</label>
+              <Input
+                type="number"
+                min={0}
+                value={formData.absentDays}
+                onChange={e => setFormData({ ...formData, absentDays: Number(e.target.value) || 0 })}
+              />
+              <span className="text-[11px] text-rose-400">
+                Pot. Alfa: -Rp {absentDeduction.toLocaleString('id-ID')}
+              </span>
+            </div>
+            <div className="grid gap-1.5">
+              <label className="text-xs font-medium">Detail Tanggal Tidak Masuk</label>
+              <Input
+                placeholder="Contoh: 15,19,22"
+                value={formData.absentDates}
+                onChange={e => setFormData({ ...formData, absentDates: e.target.value })}
+              />
+            </div>
+
+            <div className="grid gap-1.5">
+              <label className="text-xs font-medium">Pot. Koreksi / Telat (Hari × 5k)</label>
+              <Input
+                type="number"
+                min={0}
+                value={formData.lateCount}
+                onChange={e => setFormData({ ...formData, lateCount: Number(e.target.value) || 0 })}
+              />
+              <span className="text-[11px] text-amber-400">
+                Pot. Telat: -Rp {lateDeduction.toLocaleString('id-ID')}
+              </span>
+            </div>
+            <div className="grid gap-1.5">
+              <label className="text-xs font-medium">Detail Tanggal Telat</label>
+              <Input
+                placeholder="Contoh: 2,6,11"
+                value={formData.lateDates}
+                onChange={e => setFormData({ ...formData, lateDates: e.target.value })}
+              />
+            </div>
+
+            <div className="grid gap-1.5">
+              <label className="text-xs font-medium">Potongan Lainnya / Kasbon (IDR)</label>
+              <Input
+                type="number"
+                min={0}
+                value={formData.otherDeduction}
+                onChange={e => setFormData({ ...formData, otherDeduction: Number(e.target.value) || 0 })}
+              />
+            </div>
+            <div className="grid gap-1.5">
+              <label className="text-xs font-medium">Status Transfer</label>
+              <select
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                value={formData.transferStatus}
+                onChange={e => setFormData({ ...formData, transferStatus: e.target.value })}
+              >
+                <option value="Pending">Pending (Masuk Antrean Finance)</option>
+                <option value="Done">Done (Paid &amp; Posting Jurnal)</option>
+              </select>
+            </div>
+
+            <div className="grid gap-1.5 sm:col-span-2">
+              <label className="text-xs font-medium">Nomor Rekening / e-Wallet</label>
+              <Input
+                placeholder="Mandiri : ... / BCA : ..."
+                value={formData.bankAccount}
+                onChange={e => setFormData({ ...formData, bankAccount: e.target.value })}
               />
             </div>
           </div>
-          <div className="grid gap-2">
-            <label className="text-sm font-medium">{t('Deduction')} (IDR)</label>
-            <Input type="number" min="0"
-              value={formData.deduction}
-              onChange={e => setFormData({ ...formData, deduction: e.target.value })}
-            />
+
+          <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div>
+              <span className="text-muted-foreground">Total Potongan: </span>
+              <span className="font-semibold text-rose-400">-Rp {totalDeduction.toLocaleString('id-ID')}</span>
+            </div>
+            <div>
+              <span className="text-muted-foreground">Total Gaji Bersih: </span>
+              <span className="text-base font-bold text-emerald-400">Rp {netPay.toLocaleString('id-ID')}</span>
+            </div>
           </div>
+
           <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>Batal</Button>
             <Button type="submit">{t('Generate Payroll')}</Button>
           </DialogFooter>
         </form>

@@ -158,7 +158,7 @@ export async function getFinanceSummary() {
       where: { type: 'PURCHASE', status: { not: 'Cancelled' } },
       select: { amount: true, status: true, date: true, due_date: true, payments: { select: { amount: true } } }
     }),
-    prisma.financeExpense.aggregate({ _sum: { amount: true }, where: { status: 'Paid' } }),
+    prisma.financeExpense.aggregate({ _sum: { amount: true }, where: { status: 'Paid', deleted_at: null } }),
     prisma.financeAccount.aggregate({ _sum: { balance: true }, where: { type: { in: ['Cash', 'Bank'] } } }),
     // Faktur penjualan yang belum lunas (termasuk yang sudah lewat jatuh tempo)
     prisma.financeInvoice.findMany({
@@ -177,7 +177,7 @@ export async function getFinanceSummary() {
     }),
     prisma.financeTransaction.count(),
     prisma.financeExpense.findMany({
-      where: { status: 'Paid', date: { gte: yearStart, lte: yearEnd } },
+      where: { status: 'Paid', deleted_at: null, date: { gte: yearStart, lte: yearEnd } },
       select: { amount: true, date: true }
     })
   ])
@@ -854,7 +854,7 @@ export async function getExpenses(filters?: { category?: string; search?: string
   const user = await requireAuth()
   requirePermission(user, 'finance.view')
 
-  const where: any = {}
+  const where: any = { deleted_at: null }
   if (filters?.category && filters.category !== 'All') {
     where.category = filters.category
   }
@@ -1163,7 +1163,7 @@ export async function payExpense(data: {
 export async function exportExpensesCsv() {
   const user = await requireAuth()
   requirePermission(user, 'finance.export')
-  const expenses = await prisma.financeExpense.findMany({ orderBy: { date: 'desc' } })
+  const expenses = await prisma.financeExpense.findMany({ where: { deleted_at: null }, orderBy: { date: 'desc' } })
 
   const records = expenses.map(e => ({
     Date: e.date.toISOString().split('T')[0],
@@ -1239,7 +1239,7 @@ export async function getTransactions(filters?: { search?: string; accountId?: n
   const user = await requireAuth()
   requirePermission(user, 'finance.view')
 
-  const where: any = {}
+  const where: any = { deleted_at: null }
   if (filters?.search) {
     where.OR = [
       { description: { contains: filters.search } },
@@ -1552,7 +1552,7 @@ export async function updateBankAccount(id: number, data: {
 export async function getContacts(filters?: { type?: string; search?: string }) {
   const user = await requireAuth()
   requirePermission(user, 'finance.view')
-  const where: any = {}
+  const where: any = { deleted_at: null }
   if (filters?.type && filters.type !== 'All') {
     where.type = filters.type
   }
@@ -1612,7 +1612,7 @@ export async function deleteContact(id: number) {
 export async function getProductsServices(filters?: { type?: string; search?: string }) {
   const user = await requireAuth()
   requirePermission(user, 'finance.view')
-  const where: any = {}
+  const where: any = { deleted_at: null }
   if (filters?.type && filters.type !== 'All') {
     where.type = filters.type
   }
@@ -1682,7 +1682,7 @@ export async function deleteProductService(id: number) {
 export async function getChartOfAccounts(filters?: { search?: string }) {
   const user = await requireAuth()
   requirePermission(user, 'finance.view')
-  const where: any = {}
+  const where: any = { deleted_at: null }
   if (filters?.search) {
     where.OR = [
       { name: { contains: filters.search } },
@@ -2054,7 +2054,7 @@ export async function getFinanceReport(params: {
         select: { amount: true }
       }),
       prisma.financeExpense.findMany({
-        where: { status: 'Paid', date: { gte: start, lte: end } },
+        where: { status: 'Paid', deleted_at: null, date: { gte: start, lte: end } },
         select: { amount: true, category: true }
       })
     ])
@@ -2074,7 +2074,7 @@ export async function getFinanceReport(params: {
         select: { amount: true }
       }),
       prisma.financeExpense.findMany({
-        where: { status: 'Paid', date: { gte: prevStart, lte: prevEnd } },
+        where: { status: 'Paid', deleted_at: null, date: { gte: prevStart, lte: prevEnd } },
         select: { amount: true }
       })
     ])

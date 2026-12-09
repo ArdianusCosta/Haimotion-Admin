@@ -16,6 +16,9 @@ import {
   ArrowDown,
   CheckCircle2,
   GitMerge,
+  RotateCcw,
+  ShieldCheck,
+  Database,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -354,6 +357,68 @@ export function FinanceWorkflowPage() {
               'Klik Ekspor CSV untuk pelaporan ke manajemen atau pajak.',
             ]}
           />
+        </div>
+      </div>
+
+      {/* SECTION 3: INTEGRASI HR -> PAYROLL 2026 -> FINANCE & SOFT DELETE */}
+      <div className="rounded-2xl border border-primary/30 bg-card/70 p-6 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 gap-1">
+                <Database className="size-3" /> Update Relasi Sistem Terbaru
+              </Badge>
+            </div>
+            <h2 className="text-lg font-bold">3. Alur Integrasi HR → Payroll 2026 → Finance &amp; Soft Delete</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Seluruh perubahan Payroll 2026 terhubung otomatis ke Pengeluaran Finance, Jurnal Umum, dan dilengkapi Soft Delete agar data lama tetap aman.
+            </p>
+          </div>
+          <Button onClick={() => router.push('/hr/payroll')} variant="outline" size="sm" className="gap-1.5 shrink-0">
+            <Users className="size-4" /> Buka Payroll 2026
+          </Button>
+        </div>
+
+        {/* Relational Flow Diagram */}
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 items-stretch">
+          <div className="rounded-xl border border-blue-500/30 bg-blue-500/5 p-4 space-y-1.5">
+            <div className="text-xs font-bold text-blue-400">1. Master Karyawan (HR)</div>
+            <p className="text-[11px] text-muted-foreground">
+              Data dari <strong>NEW Data Karyawan (32 Kolom)</strong> otomatis mengisi ID Karyawan, Status Karyawan, Divisi, Jabatan, THP, dan Nomor Rekening.
+            </p>
+          </div>
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-1.5">
+            <div className="text-xs font-bold text-amber-400">2. Hitung Payroll 2026</div>
+            <p className="text-[11px] text-muted-foreground">
+              Rumus otomatis: <strong>Prorate = Gaji Pokok / Hari Aktif</strong>, <strong>Pot. Alfa = Hari Alfa × Prorate</strong>, <strong>Pot. Telat = Hari Telat × Rp 5.000</strong>, dikurangi Kasbon + Bonus.
+            </p>
+          </div>
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-1.5">
+            <div className="text-xs font-bold text-emerald-400">3. Sinkron ke Finance</div>
+            <p className="text-[11px] text-muted-foreground">
+              Otomatis membuat/update <strong>FinanceExpense</strong> (<code>payroll_id</code>) &amp; memposting Jurnal Double-Entry <strong>Beban Gaji (Debit) vs Bank Mandiri (Kredit)</strong> saat status <em>Done / Paid</em>.
+            </p>
+          </div>
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 space-y-1.5">
+            <div className="text-xs font-bold text-rose-400 flex items-center gap-1.5">
+              <RotateCcw className="size-3.5" /> 4. Soft Delete &amp; Restore
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Menghapus Payroll <strong>tidak menghapus permanen</strong> (<code>deleted_at</code>). Pengeluaran Finance ikut diarsipkan &amp; Jurnal Umum otomatis membuat <strong>Jurnal Pembalik (Reversal)</strong>. Data bisa dipulihkan kapan saja dari tab Arsip.
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border bg-muted/20 p-4 flex items-start gap-3 text-xs text-muted-foreground">
+          <ShieldCheck className="size-4 text-emerald-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-semibold text-foreground">Ringkasan Relasi &amp; Sinkronisasi Aktif:</p>
+            <p>
+              • <strong>Hapus / Arsip Payroll</strong> → Otomatis menyembunyikan <code>FinanceExpense</code> terkait (<code>deleted_at</code>) &amp; membuat Reversal <code>JournalEntry</code> jika sudah berstatus Paid.<br />
+              • <strong>Pulihkan (Restore) Payroll</strong> → Otomatis mengembalikan data Payroll dan relasi <code>FinanceExpense</code> tanpa duplikasi.<br />
+              • <strong>Import Excel Payroll 2026</strong> → Mendukung multi-sheet bulanan (Maret–Desember 2026) dan langsung terhubung ke data karyawan &amp; Finance.
+            </p>
+          </div>
         </div>
       </div>
     </div>

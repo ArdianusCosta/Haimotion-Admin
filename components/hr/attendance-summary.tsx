@@ -30,9 +30,9 @@ import { toast } from 'sonner';
 import { useLanguage } from '@/components/language-provider';
 import { AttendanceSummaryModal, ConfirmDeleteDialog } from './components/modals';
 
-export function AttendanceSummary() {
+export function AttendanceSummary({ period }: { period?: string }) {
   const { t } = useLanguage();
-  const { data: summaries, isLoading } = useAttendanceSummaries();
+  const { data: summaries, isLoading } = useAttendanceSummaries(period && period !== 'ALL' ? { period } : undefined);
   const { data: employees = [] } = useEmployees();
 
   const createMutation = useCreateAttendanceSummary();
@@ -49,8 +49,9 @@ export function AttendanceSummary() {
 
   // Filtered summaries
   const filtered = summaries?.filter((sum: any) => {
+    const empName = sum.employee_name || sum.employee?.name || '';
     const matchesSearch = 
-      sum.employee?.name?.toLowerCase().includes(search.toLowerCase()) ||
+      empName.toLowerCase().includes(search.toLowerCase()) ||
       sum.department?.toLowerCase().includes(search.toLowerCase()) ||
       sum.period?.toLowerCase().includes(search.toLowerCase()) ||
       (sum.notes && sum.notes.toLowerCase().includes(search.toLowerCase()));
@@ -287,10 +288,10 @@ export function AttendanceSummary() {
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
                         <div className="size-9 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold text-xs shrink-0">
-                          {sum.employee?.name ? sum.employee.name.slice(0, 2).toUpperCase() : 'EM'}
+                          {(sum.employee_name || sum.employee?.name || 'EM').slice(0, 2).toUpperCase()}
                         </div>
                         <div>
-                          <div className="font-semibold text-foreground">{sum.employee?.name || 'Tanpa Nama'}</div>
+                          <div className="font-semibold text-foreground">{sum.employee_name || sum.employee?.name || 'Tanpa Nama'}</div>
                           <div className="text-xs text-muted-foreground">{sum.department || sum.employee?.department || '-'}</div>
                         </div>
                       </div>
@@ -318,9 +319,14 @@ export function AttendanceSummary() {
                     {/* Keterlambatan */}
                     <td className="px-5 py-4 text-center whitespace-nowrap">
                       {(sum.late_minutes ?? 0) > 0 || (sum.late_hours ?? 0) > 0 ? (
-                        <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md">
-                          {sum.late_hours ? `${sum.late_hours}j ` : ''}{sum.late_minutes || 0}m
-                        </span>
+                        <div className="flex flex-col items-center gap-0.5">
+                          <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md">
+                            {sum.late_hours ? `${sum.late_hours}j ` : ''}{sum.late_minutes || 0}m
+                          </span>
+                          {sum.late_dates && (
+                            <span className="text-[10px] text-amber-400/80">Tgl: {sum.late_dates}</span>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-xs text-muted-foreground">0m</span>
                       )}
@@ -340,9 +346,14 @@ export function AttendanceSummary() {
                     {/* Alpha */}
                     <td className="px-5 py-4 text-center whitespace-nowrap">
                       {(sum.absent_days ?? 0) > 0 ? (
-                        <span className="text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-500/15 px-2 py-0.5 rounded-md">
-                          {sum.absent_days} hari
-                        </span>
+                        <div className="flex flex-col items-center gap-0.5">
+                          <span className="text-xs font-bold text-rose-600 dark:text-rose-400 bg-rose-500/15 px-2 py-0.5 rounded-md">
+                            {sum.absent_days} hari
+                          </span>
+                          {sum.absent_dates && (
+                            <span className="text-[10px] text-rose-400/80">Tgl: {sum.absent_dates}</span>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-xs text-muted-foreground">0</span>
                       )}

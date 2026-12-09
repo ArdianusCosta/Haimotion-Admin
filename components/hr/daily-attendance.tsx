@@ -30,9 +30,9 @@ import { toast } from 'sonner';
 import { useLanguage } from '@/components/language-provider';
 import { AttendanceModal, ConfirmDeleteDialog, ProofPreviewModal } from './components/modals';
 
-export function DailyAttendance() {
+export function DailyAttendance({ period }: { period?: string }) {
   const { t, formatDate } = useLanguage();
-  const { data: attendances, isLoading } = useAttendances();
+  const { data: attendances, isLoading } = useAttendances(period && period !== 'ALL' ? { period } : undefined);
   const { data: employees = [] } = useEmployees();
 
   const createMutation = useCreateAttendance();
@@ -41,7 +41,7 @@ export function DailyAttendance() {
   const deleteMutation = useDeleteAttendance();
 
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected' | 'sick_permit'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'abnormal' | 'pending' | 'approved' | 'rejected' | 'sick_permit'>('all');
   
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -51,8 +51,10 @@ export function DailyAttendance() {
 
   // Quick filter logic
   const filtered = attendances?.filter((att: any) => {
+    const empName = att.employee_name || att.employee?.name || '';
     const matchesSearch = 
-      att.employee?.name?.toLowerCase().includes(search.toLowerCase()) ||
+      empName.toLowerCase().includes(search.toLowerCase()) ||
+      (att.department && att.department.toLowerCase().includes(search.toLowerCase())) ||
       (att.notes && att.notes.toLowerCase().includes(search.toLowerCase())) ||
       att.status?.toLowerCase().includes(search.toLowerCase());
 
@@ -61,6 +63,7 @@ export function DailyAttendance() {
     const approval = (att.approval_status || 'Approved').toLowerCase();
     const attStatus = (att.status || '').toLowerCase();
 
+    if (statusFilter === 'abnormal') return Boolean(att.is_abnormal || (att.late_minutes || 0) > 0 || (att.early_leave_minutes || 0) > 0 || attStatus === 'absent' || attStatus === 'late');
     if (statusFilter === 'pending') return approval === 'pending';
     if (statusFilter === 'approved') return approval === 'approved';
     if (statusFilter === 'rejected') return approval === 'rejected';
@@ -221,6 +224,16 @@ export function DailyAttendance() {
               Semua
             </button>
             <button
+              onClick={() => setStatusFilter('abnormal')}
+              className={`px-3 py-1.5 rounded-lg transition-all ${
+                statusFilter === 'abnormal'
+                  ? 'bg-rose-500/20 text-rose-600 dark:text-rose-400 font-semibold'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Tidak Normal
+            </button>
+            <button
               onClick={() => setStatusFilter('pending')}
               className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
                 statusFilter === 'pending'
@@ -324,11 +337,11 @@ export function DailyAttendance() {
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <div className="size-9 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center font-bold text-xs shrink-0">
-                          {att.employee?.name ? att.employee.name.slice(0, 2).toUpperCase() : 'EM'}
+                          {(att.employee_name || att.employee?.name || 'EM').slice(0, 2).toUpperCase()}
                         </div>
                         <div>
-                          <div className="font-semibold text-foreground">{att.employee?.name || 'Tanpa Nama'}</div>
-                          <div className="text-xs text-muted-foreground">{att.employee?.department || att.employee?.position || 'Karyawan'}</div>
+                          <div className="font-semibold text-foreground">{att.employee_name || att.employee?.name || 'Tanpa Nama'}</div>
+                          <div className="text-xs text-muted-foreground">{att.department || att.employee?.department || att.employee?.position || 'Karyawan'}</div>
                         </div>
                       </div>
                     </td>
