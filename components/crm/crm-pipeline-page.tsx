@@ -290,12 +290,12 @@ export function CrmPipelinePage() {
   return (
     <div className="flex-1 space-y-6 h-[calc(100vh-8rem)] flex flex-col">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0">
+        <div className="min-w-0">
           <h1 className="text-3xl font-bold tracking-tight">Pipeline</h1>
           <p className="text-muted-foreground text-sm mt-1">Manage and drag deals through your sales stages.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap md:flex-nowrap items-center gap-2 shrink-0">
           <div className="hidden lg:flex items-center gap-2 bg-sky-500/10 text-sky-600 rounded-xl px-3.5 py-2 border border-sky-500/20">
             <TrendingUp className="h-4 w-4" />
             <span className="text-sm font-semibold">{formatRupiah(activePipelineValue)}</span>

@@ -161,20 +161,20 @@ export function RolesPermissionsPage() {
   }
 
   return (
-    <div className="w-full py-6 animate-in fade-in duration-500">
+    <div className="w-full py-2 animate-in fade-in duration-500">
       
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-        <div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+        <div className="min-w-0">
           <h1 className="text-3xl font-bold tracking-tight">Roles & Permissions</h1>
           <p className="text-muted-foreground mt-1">Manage access control and security policies for your workspace.</p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap md:flex-nowrap shrink-0">
           {/* Seed Button */}
           <button
             onClick={handleSeed}
             disabled={seedStatus === 'loading'}
-            className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium border transition-all duration-200 ${
+            className={`flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg px-4 py-2 text-sm font-medium border transition-all duration-200 ${
               seedStatus === 'success'
                 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600'
                 : seedStatus === 'error'
@@ -194,7 +194,7 @@ export function RolesPermissionsPage() {
             {seedStatus === 'loading' ? 'Seeding...' : seedStatus === 'success' ? 'Seeded!' : seedStatus === 'error' ? 'Error' : 'Seed Database'}
           </button>
           {/* Create Role Button */}
-          <button onClick={() => setRoleModal({ open: true, mode: 'add', name: '', desc: '' })} className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors shadow-sm w-fit">
+          <button onClick={() => setRoleModal({ open: true, mode: 'add', name: '', desc: '' })} className="flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors shadow-sm w-fit">
             <Plus className="size-4" />
             Create Custom Role
           </button>

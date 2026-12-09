@@ -1582,11 +1582,21 @@ export function LeaveRequestModal({
   const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
   const [endDate, setEndDate] = useState(new Date().toISOString().slice(0, 10));
   const [reason, setReason] = useState('');
+  const [clinicName, setClinicName] = useState('');
+  const [permitCategory, setPermitCategory] = useState('Keperluan Keluarga Mendesak');
+  const [contactPhone, setContactPhone] = useState('');
+  const [handoverPic, setHandoverPic] = useState('');
+  const [specialCategory, setSpecialCategory] = useState('Menikah');
   const [attachment, setAttachment] = useState<string | null>(null);
   const [status, setStatus] = useState('Pending');
   const [isUploading, setIsUploading] = useState(false);
 
   useEffect(() => {
+    setClinicName('');
+    setPermitCategory('Keperluan Keluarga Mendesak');
+    setContactPhone('');
+    setHandoverPic('');
+    setSpecialCategory('Menikah');
     if (leave) {
       setEmployeeId(leave.employee_id ? String(leave.employee_id) : '');
       setType(leave.type || 'Sakit');
@@ -1639,6 +1649,52 @@ export function LeaveRequestModal({
 
   const isStatusLocked = Boolean(leave && leave.status && leave.status.toLowerCase() !== 'pending');
 
+  const durationDays = (() => {
+    if (!startDate || !endDate) return 0;
+    const s = new Date(startDate);
+    const e = new Date(endDate);
+    if (isNaN(s.getTime()) || isNaN(e.getTime()) || e < s) return 0;
+    return Math.floor((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+  })();
+
+  const typeMeta = (() => {
+    switch (type) {
+      case 'Izin':
+        return {
+          info: 'Izin — Untuk keperluan pribadi/keluarga mendesak, urusan resmi, atau izin setengah hari.',
+          reasonLabel: 'Detail Keperluan Izin',
+          reasonPlaceholder: 'Jelaskan keperluan mendesak atau alasan izin secara rinci...',
+          attachmentLabel: 'Dokumen Pendukung / Bukti Izin (Opsional)',
+          attachmentPrompt: 'Klik untuk upload bukti pendukung / surat keterangan (Maks. 8MB)',
+        };
+      case 'Cuti Tahunan':
+        return {
+          info: 'Cuti Tahunan — Pastikan tugas berjalan sudah di-handover ke rekan pengganti sebelum cuti dimulai.',
+          reasonLabel: 'Rencana Cuti & Catatan Handover',
+          reasonPlaceholder: 'Tuliskan rencana cuti dan ringkasan pekerjaan yang diserahkan...',
+          attachmentLabel: 'Dokumen Handover / Persetujuan Atasan (Opsional)',
+          attachmentPrompt: 'Klik untuk upload dokumen serah-terima tugas jika ada (Maks. 8MB)',
+        };
+      case 'Cuti Khusus':
+        return {
+          info: 'Cuti Khusus — Cuti resmi di luar kuota tahunan (Menikah, Melahirkan, Keluarga Meninggal, Ibadah).',
+          reasonLabel: 'Keterangan Cuti Khusus',
+          reasonPlaceholder: 'Jelaskan detail keperluan cuti khusus...',
+          attachmentLabel: 'Dokumen Pendukung Resmi (Disarankan)',
+          attachmentPrompt: 'Klik untuk upload undangan / surat keterangan resmi (Maks. 8MB)',
+        };
+      case 'Sakit':
+      default:
+        return {
+          info: 'Sakit — Disarankan melampirkan Surat Keterangan Dokter (wajib untuk sakit lebih dari 1 hari).',
+          reasonLabel: 'Keluhan / Diagnosa & Keterangan Sakit',
+          reasonPlaceholder: 'Jelaskan kondisi kesehatan, gejala, atau diagnosa dokter...',
+          attachmentLabel: durationDays > 1 ? 'Surat Keterangan Dokter (Wajib > 1 Hari)' : 'Surat Keterangan Dokter / Resep (Opsional)',
+          attachmentPrompt: 'Klik untuk upload surat dokter / resep (JPG, PNG, PDF maks. 8MB)',
+        };
+    }
+  })();
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!employeeId) {
@@ -1646,13 +1702,30 @@ export function LeaveRequestModal({
       return;
     }
 
+    const extraParts: string[] = [];
+    if (type === 'Sakit' && clinicName.trim()) {
+      extraParts.push(`Faskes/Dokter: ${clinicName.trim()}`);
+    } else if (type === 'Izin') {
+      if (permitCategory) extraParts.push(`Kategori: ${permitCategory}`);
+      if (contactPhone.trim()) extraParts.push(`Kontak Darurat: ${contactPhone.trim()}`);
+    } else if (type === 'Cuti Tahunan' && handoverPic.trim()) {
+      extraParts.push(`PIC Handover: ${handoverPic.trim()}`);
+    } else if (type === 'Cuti Khusus' && specialCategory) {
+      extraParts.push(`Jenis Cuti Khusus: ${specialCategory}`);
+    }
+
+    const finalReason =
+      extraParts.length > 0 && !leave
+        ? `[${extraParts.join(' | ')}]\n${reason.trim()}`
+        : reason.trim();
+
     onSave({
       id: leave?.id,
       employeeId: Number(employeeId),
       type,
       startDate,
       endDate,
-      reason,
+      reason: finalReason,
       attachment,
       status: isStatusLocked ? leave.status : status,
     });
@@ -1660,7 +1733,7 @@ export function LeaveRequestModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto p-6 md:p-8">
+      <DialogContent className="sm:max-w-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-6">
         <DialogHeader className="flex flex-row items-center gap-3.5 space-y-0 border-b pb-4">
           <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/20 shrink-0">
             <FileText className="size-6" />
@@ -1708,6 +1781,9 @@ export function LeaveRequestModal({
                 <option value="Cuti Tahunan">{t('Cuti Tahunan (Annual Leave)')}</option>
                 <option value="Cuti Khusus">{t('Cuti Khusus (Menikah, Melahirkan, Duka)')}</option>
               </select>
+              <p className="text-[11px] text-muted-foreground bg-muted/40 border border-border/60 rounded-lg px-3 py-2">
+                {typeMeta.info}
+              </p>
             </div>
 
             {/* Tanggal Mulai & Tanggal Selesai */}
@@ -1722,7 +1798,14 @@ export function LeaveRequestModal({
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-sm font-semibold text-foreground">{t('Tanggal Selesai')} <span className="text-destructive">*</span></label>
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-semibold text-foreground">{t('Tanggal Selesai')} <span className="text-destructive">*</span></label>
+                {durationDays > 0 && (
+                  <span className="text-[11px] font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                    {durationDays} Hari
+                  </span>
+                )}
+              </div>
               <Input
                 type="date"
                 required
@@ -1731,6 +1814,84 @@ export function LeaveRequestModal({
                 className="h-10 bg-background"
               />
             </div>
+
+            {/* Dynamic Type-Specific Fields */}
+            {type === 'Sakit' && (
+              <div className="space-y-1.5 md:col-span-2">
+                <label className="text-sm font-semibold text-foreground">Fasilitas Kesehatan / Nama Dokter (Opsional)</label>
+                <Input
+                  placeholder="Contoh: RS Pondok Indah / Klinik Kimia Farma / dr. Budi"
+                  value={clinicName}
+                  onChange={e => setClinicName(e.target.value)}
+                  className="h-10 bg-background"
+                />
+              </div>
+            )}
+
+            {type === 'Izin' && (
+              <>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-semibold text-foreground">Kategori Keperluan Izin</label>
+                  <select
+                    value={permitCategory}
+                    onChange={e => setPermitCategory(e.target.value)}
+                    className="flex h-10 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:border-primary/50 focus:ring-2 focus:ring-primary/20 text-foreground"
+                  >
+                    <option value="Keperluan Keluarga Mendesak">Keperluan Keluarga Mendesak</option>
+                    <option value="Urusan Administrasi / Dokumen Resmi">Urusan Administrasi / Dokumen Resmi</option>
+                    <option value="Izin Setengah Hari / Terlambat">Izin Setengah Hari / Terlambat</option>
+                    <option value="Lainnya">Lainnya</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-semibold text-foreground">Kontak Darurat (WhatsApp, Opsional)</label>
+                  <Input
+                    placeholder="08..."
+                    value={contactPhone}
+                    onChange={e => setContactPhone(e.target.value)}
+                    className="h-10 bg-background"
+                  />
+                </div>
+              </>
+            )}
+
+            {type === 'Cuti Tahunan' && (
+              <div className="space-y-1.5 md:col-span-2">
+                <label className="text-sm font-semibold text-foreground">PIC Pengganti / Handover Tugas</label>
+                <select
+                  value={handoverPic}
+                  onChange={e => setHandoverPic(e.target.value)}
+                  className="flex h-10 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:border-primary/50 focus:ring-2 focus:ring-primary/20 text-foreground"
+                >
+                  <option value="">-- Pilih Rekan Pengganti (Opsional) --</option>
+                  {employees
+                    .filter(emp => String(emp.id) !== String(employeeId))
+                    .map(emp => (
+                      <option key={emp.id} value={emp.name}>
+                        {emp.name}{emp.position ? ` (${emp.position})` : ''}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
+
+            {type === 'Cuti Khusus' && (
+              <div className="space-y-1.5 md:col-span-2">
+                <label className="text-sm font-semibold text-foreground">Kategori Cuti Khusus</label>
+                <select
+                  value={specialCategory}
+                  onChange={e => setSpecialCategory(e.target.value)}
+                  className="flex h-10 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:border-primary/50 focus:ring-2 focus:ring-primary/20 text-foreground"
+                >
+                  <option value="Menikah">Menikah</option>
+                  <option value="Melahirkan / Istri Melahirkan">Melahirkan / Istri Melahirkan</option>
+                  <option value="Keluarga Inti Meninggal Dunia">Keluarga Inti Meninggal Dunia</option>
+                  <option value="Baptis / Khitanan Anak">Baptis / Khitanan Anak</option>
+                  <option value="Ibadah Keagamaan">Ibadah Keagamaan</option>
+                  <option value="Lainnya">Lainnya</option>
+                </select>
+              </div>
+            )}
 
             {/* Status Approval Persetujuan HRD */}
             {isStatusLocked ? (
@@ -1804,11 +1965,11 @@ export function LeaveRequestModal({
 
             {/* Alasan / Keperluan */}
             <div className="space-y-1.5 md:col-span-2">
-              <label className="text-sm font-semibold text-foreground">{t('Alasan / Keterangan')} <span className="text-destructive">*</span></label>
+              <label className="text-sm font-semibold text-foreground">{typeMeta.reasonLabel} <span className="text-destructive">*</span></label>
               <textarea
                 required
                 rows={3}
-                placeholder={t('Jelaskan alasan izin / sakit secara rinci...')}
+                placeholder={typeMeta.reasonPlaceholder}
                 value={reason}
                 onChange={e => setReason(e.target.value)}
                 className="w-full rounded-lg border border-border bg-background p-3 text-sm focus:border-primary/50 focus:ring-2 focus:ring-primary/20 text-foreground outline-none resize-none"
@@ -1819,7 +1980,7 @@ export function LeaveRequestModal({
             <div className="space-y-1.5 md:col-span-2">
               <div className="flex items-center justify-between">
                 <label className="text-sm font-semibold text-foreground">
-                  {t('Surat Dokter / Dokumen Pendukung (Opsional)')}
+                  {typeMeta.attachmentLabel}
                 </label>
                 {attachment && (
                   <button
@@ -1861,7 +2022,7 @@ export function LeaveRequestModal({
                   ) : (
                     <div className="flex items-center gap-2 text-muted-foreground">
                       <Upload className="size-4 text-primary" />
-                      <span className="text-xs font-medium text-foreground">{t('Klik untuk upload surat dokter / dokumen bukti (Maks. 8MB)')}</span>
+                      <span className="text-xs font-medium text-foreground">{typeMeta.attachmentPrompt}</span>
                     </div>
                   )}
                 </div>

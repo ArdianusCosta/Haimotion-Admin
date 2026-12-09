@@ -26,8 +26,8 @@ export function FileManagerHeader({
 }: FileManagerHeaderProps) {
   return (
     <>
-      <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
+      <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <div className="min-w-0">
           <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
             <span>Workspace</span>
             {folderHistory.map((h, i) => (
@@ -66,11 +66,11 @@ export function FileManagerHeader({
             Organize and access your team&apos;s shared files.
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setCreateFolderOpen(true)} className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+          <Button variant="outline" onClick={() => setCreateFolderOpen(true)} className="flex items-center gap-2 whitespace-nowrap shrink-0">
             <Plus className="size-4" />New folder
           </Button>
-          <Button onClick={() => setUploadOpen(true)} className="flex items-center gap-2">
+          <Button onClick={() => setUploadOpen(true)} className="flex items-center gap-2 whitespace-nowrap shrink-0">
             <Plus className="size-4" />Upload files
           </Button>
         </div>

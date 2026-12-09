@@ -26,9 +26,9 @@ export function PermissionsPanel({
   if (!activeRole) return null
 
   return (
-    <div className="flex-1 rounded-xl border border-border bg-card shadow-sm flex flex-col h-[calc(100vh-12rem)] min-h-[500px]">
-      <div className="p-5 border-b border-border flex items-center justify-between shrink-0">
-        <div>
+    <div className="flex-1 min-w-0 rounded-xl border border-border bg-card shadow-sm flex flex-col h-[calc(100vh-12rem)] min-h-[500px]">
+      <div className="p-5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+        <div className="min-w-0">
           <h2 className="text-xl font-bold flex items-center gap-3">
             {activeRole.name}
             {activeRole.name !== 'Administrator' && (
@@ -44,13 +44,13 @@ export function PermissionsPanel({
           </h2>
           <p className="text-sm text-muted-foreground mt-1">{activeRole.description}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <button onClick={() => setAssignUsersModal({ open: true })} className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted transition-colors shadow-sm">
-            <Users className="size-3.5" />
+        <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+          <button onClick={() => setAssignUsersModal({ open: true })} className="flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-muted transition-colors shadow-sm">
+            <Users className="size-3.5 shrink-0" />
             Assign Users
           </button>
-          <button onClick={() => setAddCategoryModal({ open: true, name: '' })} className="flex items-center gap-2 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors shadow-sm">
-            <Plus className="size-3.5" />
+          <button onClick={() => setAddCategoryModal({ open: true, name: '' })} className="flex items-center gap-2 whitespace-nowrap shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 transition-colors shadow-sm">
+            <Plus className="size-3.5 shrink-0" />
             Add Category
           </button>
         </div>
