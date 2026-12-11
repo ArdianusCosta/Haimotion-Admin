@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Filter, Search } from 'lucide-react'
+import { AssigneePicker } from '@/components/ui/assignee-picker'
 import { useKanban } from './kanban-provider'
 
 export function KanbanHeader() {
@@ -52,33 +53,19 @@ export function KanbanHeader() {
             </button>
             
             {showFilterDropdown && (
-              <div className="absolute right-0 top-full z-50 mt-1 w-56 rounded-md border border-border bg-popover p-2 shadow-md animate-in fade-in zoom-in-95">
+              <div className="absolute right-0 top-full z-50 mt-1 w-72 rounded-md border border-border bg-popover p-2.5 shadow-md animate-in fade-in zoom-in-95">
                 <h4 className="mb-2 text-xs font-semibold text-muted-foreground px-1">Filter by Assignee</h4>
-                <div className="flex flex-col gap-1 max-h-48 overflow-y-auto pr-1">
-                  {users.map((u: any) => {
-                    const isSelected = filterAssignees.includes(u.id)
-                    return (
-                      <div 
-                        key={u.id}
-                        className={`flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-muted ${isSelected ? 'bg-muted/50' : ''}`}
-                        onClick={() => {
-                          if (isSelected) {
-                            setFilterAssignees(filterAssignees.filter(id => id !== u.id))
-                          } else {
-                            setFilterAssignees([...filterAssignees, u.id])
-                          }
-                        }}
-                      >
-                        <div className={`flex size-4 items-center justify-center rounded border ${isSelected ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-background'}`}>
-                           {isSelected && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="size-2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>}
-                        </div>
-                        <span>{u.firstname} {u.lastname}</span>
-                      </div>
-                    )
-                  })}
-                </div>
+                <AssigneePicker
+                  users={users || []}
+                  selectedIds={filterAssignees}
+                  onChange={setFilterAssignees}
+                  searchPlaceholder="Cari assignee..."
+                  maxHeightClass="max-h-48"
+                  showSelectedChips={false}
+                />
                 {filterAssignees.length > 0 && (
                   <button 
+                    type="button"
                     onClick={() => setFilterAssignees([])}
                     className="mt-2 w-full rounded-sm bg-muted px-2 py-1.5 text-xs font-medium hover:bg-destructive/10 hover:text-destructive"
                   >

@@ -1,12 +1,11 @@
 'use client'
 
-import { useState } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import { Loader2, X, CalendarIcon, FolderDot, Link2, ExternalLink } from 'lucide-react'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Loader2, CalendarIcon, FolderDot, Link2, ExternalLink } from 'lucide-react'
+import { AssigneePicker } from '@/components/ui/assignee-picker'
 import { TASK_STATUS_MAP } from '@/types/tasks'
 import { useTasks } from '../tasks-provider'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -37,8 +36,6 @@ export function TaskFormDialog({
   saveTaskMutation: any
 }) {
   const { taskDialogOpen, setTaskDialogOpen, projects, users } = useTasks()
-  const [showAssigneeDropdown, setShowAssigneeDropdown] = useState(false)
-  const [assigneeSearchQuery, setAssigneeSearchQuery] = useState('')
   const todayStr = new Date().toISOString().split('T')[0]
 
   const selectedProject = projects.find((p: any) => Number(p.id) === Number(formData.projectId))
@@ -209,72 +206,29 @@ export function TaskFormDialog({
                   <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground/90">Assignment</h3>
                 </div>
 
-                <div className="flex flex-col gap-2 relative assignee-dropdown-container">
-                  <Label className="text-xs font-semibold text-muted-foreground">Assignees</Label>
-                  <div 
-                    className="flex min-h-10 w-full flex-wrap items-center gap-1.5 rounded-lg border border-border/60 bg-card/50 px-3 py-1.5 text-xs shadow-xs transition-colors hover:bg-card hover:border-primary/50 cursor-pointer"
-                    onClick={() => setShowAssigneeDropdown(!showAssigneeDropdown)}
-                  >
-                    {formData.assignees.length === 0 && <span className="text-muted-foreground">Select team members...</span>}
-                    {formData.assignees.map((id: number) => {
-                      const u = users.find((u: any) => Number(u.id) === Number(id))
-                      if (!u) return null
-                      return (
-                        <span key={id} className="flex items-center gap-1.5 rounded-md bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary border border-primary/20 shadow-xs">
-                          <Avatar className="size-4">
-                            <AvatarFallback className="bg-transparent text-[8px] font-bold">{u.name[0]}</AvatarFallback>
-                          </Avatar>
-                          {u.name}
-                          <button type="button" onClick={(e) => {
-                            e.stopPropagation();
-                            setFormData({...formData, assignees: formData.assignees.filter((a: number) => Number(a) !== Number(id))})
-                          }} className="ml-1 hover:text-destructive transition-colors"><X className="size-3" /></button>
-                        </span>
-                      )
-                    })}
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold text-muted-foreground">
+                      Assignees ({(formData.assignees || []).length} dipilih)
+                    </Label>
+                    {(formData.assignees || []).length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, assignees: [] })}
+                        className="text-[11px] font-medium text-muted-foreground hover:text-destructive transition-colors"
+                      >
+                        Hapus Semua
+                      </button>
+                    )}
                   </div>
-                  
-                  {showAssigneeDropdown && (
-                    <div className="absolute top-[calc(100%+4px)] left-0 z-[120] max-h-48 w-full overflow-hidden rounded-xl border border-border/80 bg-popover shadow-xl flex flex-col animate-in fade-in zoom-in-95 duration-150">
-                      <div className="p-2 border-b border-border/50 sticky top-0 bg-popover/95 backdrop-blur z-10">
-                        <input 
-                          autoFocus
-                          placeholder="Search team members..." 
-                          value={assigneeSearchQuery}
-                          onChange={(e) => setAssigneeSearchQuery(e.target.value)}
-                          className="w-full rounded-md bg-muted/50 py-1.5 px-3 text-xs outline-none transition-colors focus:bg-background focus:ring-1 focus:ring-primary"
-                        />
-                      </div>
-                      <div className="overflow-y-auto p-1 max-h-36 custom-scrollbar">
-                        {availableAssignees.filter((u: any) => u.name.toLowerCase().includes(assigneeSearchQuery.toLowerCase())).map((u: any) => {
-                          const isSelected = formData.assignees.some((id: number) => Number(id) === Number(u.id))
-                          return (
-                            <div 
-                              key={u.id}
-                              className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs transition-colors hover:bg-muted ${isSelected ? 'bg-muted/70 font-medium' : ''}`}
-                              onClick={() => {
-                                if (isSelected) {
-                                  setFormData({...formData, assignees: formData.assignees.filter((id: number) => Number(id) !== Number(u.id))})
-                                } else {
-                                  setFormData({...formData, assignees: [...formData.assignees, Number(u.id)]})
-                                }
-                                setShowAssigneeDropdown(false)
-                                setAssigneeSearchQuery('')
-                              }}
-                            >
-                              <div className={`flex size-4 shrink-0 items-center justify-center rounded-[4px] border ${isSelected ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-background/50'}`}>
-                                 {isSelected && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="size-2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>}
-                              </div>
-                              <Avatar className="size-5 border border-border/50">
-                                  <AvatarFallback className="bg-primary/10 text-[8px] font-bold text-primary">{u.name[0]}</AvatarFallback>
-                              </Avatar>
-                              <span className="truncate">{u.name}</span>
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )}
+                  <AssigneePicker
+                    users={availableAssignees || []}
+                    selectedIds={formData.assignees || []}
+                    onChange={(ids) => setFormData({ ...formData, assignees: ids })}
+                    searchPlaceholder="Cari anggota tim..."
+                    emptyText="Tidak ada member tersedia"
+                    maxHeightClass="max-h-40"
+                  />
                 </div>
               </div>
 

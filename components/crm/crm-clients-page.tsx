@@ -26,6 +26,7 @@ import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { SingleAssigneeSelect } from '@/components/ui/assignee-picker'
 import { Card, CardContent } from '@/components/ui/card'
 import { ConfirmDeleteDialog } from '@/components/ui/confirm-delete-dialog'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
@@ -504,16 +505,12 @@ export function CrmClientsPage() {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Assigned Sales / PIC</Label>
-                <Select value={editFormData.assigned_user_id || ''} onValueChange={v => setEditFormData({ ...editFormData, assigned_user_id: v || '' })}>
-                  <SelectTrigger><SelectValue placeholder="Select member" /></SelectTrigger>
-                  <SelectContent>
-                    {users?.map((u: any) => (
-                      <SelectItem key={u.id} value={String(u.id)}>
-                        {u.firstname} {u.lastname || ''}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <SingleAssigneeSelect
+                  users={users || []}
+                  value={editFormData.assigned_user_id || ''}
+                  onChange={v => setEditFormData({ ...editFormData, assigned_user_id: v })}
+                  placeholder="Select member"
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Industry</Label>

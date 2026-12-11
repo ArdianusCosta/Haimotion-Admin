@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { AssigneePicker } from '@/components/ui/assignee-picker'
 import { createTask, updateTask, deleteTask } from '@/app/actions/tasks'
 import { getProjectById } from '@/app/actions/projects'
 import { cleanHtmlText } from '@/components/calendar/dialogs/event-detail-dialog'
@@ -282,12 +283,6 @@ export function ProjectTaskTable({
     } else {
       createMutation.mutate(payload)
     }
-  }
-
-  const toggleAssignee = (userId: number) => {
-    setTaskAssignees(prev => 
-      prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]
-    )
   }
 
   const isSaving = createMutation.isPending || updateMutation.isPending
@@ -612,34 +607,24 @@ export function ProjectTaskTable({
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-foreground flex items-center justify-between">
                 <span>Pilih Assignee ({taskAssignees.length} dipilih)</span>
-              </label>
-              <div className="max-h-36 overflow-y-auto rounded-md border border-border p-2 space-y-1 bg-muted/20">
-                {(!Array.isArray(assignableUsers) || assignableUsers.length === 0) ? (
-                  <p className="text-xs text-muted-foreground text-center py-2">Tidak ada member di project ini</p>
-                ) : (
-                  assignableUsers.map((u) => {
-                    const isSelected = taskAssignees.includes(u.id)
-                    return (
-                      <div
-                        key={u.id}
-                        onClick={() => toggleAssignee(u.id)}
-                        className={`flex items-center justify-between p-1.5 rounded-md cursor-pointer transition-colors text-xs ${
-                          isSelected ? 'bg-primary/10 border border-primary/30' : 'hover:bg-muted'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <Avatar className="size-6">
-                            <AvatarImage src={getAvatarUrl(u.avatar)} />
-                            <AvatarFallback className="text-[10px]">{getInitials(u.firstname, u.lastname)}</AvatarFallback>
-                          </Avatar>
-                          <span className="font-medium text-foreground">{u.firstname} {u.lastname}</span>
-                        </div>
-                        {isSelected && <span className="text-[10px] font-bold text-primary">✓</span>}
-                      </div>
-                    )
-                  })
+                {taskAssignees.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setTaskAssignees([])}
+                    className="text-[11px] font-medium text-muted-foreground hover:text-destructive transition-colors"
+                  >
+                    Hapus Semua
+                  </button>
                 )}
-              </div>
+              </label>
+              <AssigneePicker
+                users={Array.isArray(assignableUsers) ? assignableUsers : []}
+                selectedIds={taskAssignees}
+                onChange={setTaskAssignees}
+                searchPlaceholder="Cari nama assignee..."
+                emptyText="Tidak ada member di project ini"
+                maxHeightClass="max-h-40"
+              />
             </div>
 
             <DialogFooter className="pt-2 gap-2">
