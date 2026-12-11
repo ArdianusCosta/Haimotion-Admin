@@ -42,6 +42,7 @@ import { ReportsPage } from '@/components/finance/reports/reports-page'
 import { HROverviewPage } from '@/components/hr/hr-overview-page'
 import { EmployeesPage } from '@/components/hr/employees-page'
 import { AttendancePage } from '@/components/hr/attendance-page'
+import { SmartAttendancePage } from '@/components/hr/smart-attendance-page'
 import { PayrollPage } from '@/components/hr/payroll-page'
 import { PayslipPage } from '@/components/hr/payslip-page'
 
@@ -92,6 +93,7 @@ const workMenu: MenuItem[] = [
 const apps: MenuItem[] = [
   { label: 'Meetings', icon: Video },
   { label: 'Slip Gaji', icon: Receipt },
+  { label: 'Smart Attendance', icon: CalendarDays },
 ]
 
 const financeMenu = [
@@ -216,7 +218,7 @@ const sectionPermissionMap: Record<string, string> = {
 }
 
 function clientCanAccess(user: any, sectionLabel: string): boolean {
-  if (sectionLabel === 'Account Settings') return true
+  if (sectionLabel === 'Account Settings' || sectionLabel === 'Smart Attendance') return true
   const permId = sectionPermissionMap[sectionLabel]
   if (!permId) return false
   return clientHasPermission(user, permId)
@@ -957,6 +959,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
               )
               case 'Meetings': return clientCanAccess(user, 'Meetings') ? <MeetingsPage slug={slug} /> : <AccessDenied section="Meetings" />
               case 'Slip Gaji': return clientCanAccess(user, 'Slip Gaji') ? <PayslipPage user={user} /> : <AccessDenied section="Slip Gaji" />
+              case 'Smart Attendance': return <SmartAttendancePage />
               default: return clientCanAccess(user, 'Dashboard') ? <MainDashboard user={user} /> : <AccessDenied section="Dashboard" />
             }
           })()}

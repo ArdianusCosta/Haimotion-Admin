@@ -1,0 +1,17 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { requireAuth, requirePermission } from '@/lib/auth/authorization';
+import { handleAttendanceApiError } from '@/lib/attendance/api-helpers';
+import { getAdminLiveMonitoring } from '@/lib/attendance/admin-service';
+
+export async function GET(req: NextRequest) {
+  try {
+    const user = await requireAuth();
+    requirePermission(user, 'hr.view');
+    const { searchParams } = new URL(req.url);
+    const limit = Number(searchParams.get('limit') || 25);
+    const items = await getAdminLiveMonitoring(user.id, limit);
+    return NextResponse.json({ items, serverTime: new Date().toISOString() });
+  } catch (err) {
+    return handleAttendanceApiError(err);
+  }
+}

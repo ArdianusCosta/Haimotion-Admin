@@ -57,6 +57,8 @@ model User {
   calendar_participants   CalendarParticipant[]
   push_subscriptions      PushSubscription[]
   notifications           Notification[]
+  face_profiles           EmployeeFaceProfile[]
+  attendance_events       AttendanceEvent[]        @relation("UserAttendanceEvents")
 
   // CRM Relations
   crm_clients_assigned CrmClient[]       @relation("AssignedClients")
@@ -721,6 +723,8 @@ model HrEmployee {
   hr_position       HrPosition?      @relation(fields: [position_id], references: [id])
   work_schedules    HrWorkSchedule[]
   overtimes         HrOvertime[]
+  face_profiles     EmployeeFaceProfile[]
+  attendance_events AttendanceEvent[]        @relation("EmployeeAttendanceEvents")
 
   @@index([employee_code])
   @@index([email])
@@ -752,7 +756,8 @@ model HrAttendance {
   notes                  String?   @db.Text
   created_at             DateTime  @default(now())
   updated_at             DateTime  @default(now()) @updatedAt
-  employee               User?     @relation("HrUserAttendance", fields: [employee_id], references: [id], onDelete: SetNull)
+  employee               User?             @relation("HrUserAttendance", fields: [employee_id], references: [id], onDelete: SetNull)
+  smart_events           AttendanceEvent[] @relation("HrAttendanceSmartEvents")
 
   @@index([employee_id], map: "hr_attendances_employee_id_fkey")
   @@index([period])
@@ -1660,4 +1665,184 @@ model FinanceRefund {
   @@index([payment_id])
   @@index([account_id])
   @@map("finance_refunds")
+}
+
+// ============ SMART PHOTO ATTENDANCE (GPS + LIVENESS + FACE MATCHING) ============
+
+model AttendanceOfficeLocation {
+  id                   Int               @id @default(autoincrement())
+  name                 String            @db.VarChar(150)
+  address              String            @db.Text
+  latitude             Float
+  longitude            Float
+  geofence_radius_m    Int               @default(50)
+  max_accuracy_m       Int               @default(20)
+  max_location_age_sec Int               @default(60)
+  gps_timeout_sec      Int               @default(30)
+  is_active            Boolean           @default(true)
+  floor_notes          String?           @db.Text
+  created_by           Int?
+  created_at           DateTime          @default(now())
+  updated_at           DateTime          @default(now()) @updatedAt
+  attendance_events    AttendanceEvent[]
+
+  @@index([is_active])
+  @@map("attendance_office_locations")
+}
+
+model AttendancePolicySetting {
+  id                        Int      @id @default(autoincrement())
+  require_liveness          Boolean  @default(true)
+  require_face_match        Boolean  @default(true)
+  face_match_threshold      Float    @default(0.75)
+  liveness_threshold        Float    @default(0.75)
+  block_mock_location       Boolean  @default(true)
+  allow_review_on_soft_fail Boolean  @default(true)
+  evidence_retention_days   Int      @default(180)
+  work_start_time           String   @default("09:00") @db.VarChar(10)
+  work_end_time             String   @default("17:00") @db.VarChar(10)
+  late_grace_minutes        Int      @default(15)
+  updated_by                Int?
+  created_at                DateTime @default(now())
+  updated_at                DateTime @default(now()) @updatedAt
+
+  @@map("attendance_policy_settings")
+}
+
+model EmployeeFaceProfile {
+  id                  Int        @id @default(autoincrement())
+  employee_id         Int
+  user_id             Int
+  provider_name       String     @db.VarChar(50)
+  provider_subject_id String     @db.VarChar(255)
+  enrollment_status   String     @default("Active") @db.VarChar(30)
+  liveness_passed     Boolean    @default(false)
+  quality_score       Float?
+  reference_photo_key String?    @db.VarChar(500)
+  registered_platform String     @db.VarChar(20)
+  registered_ip       String?    @db.VarChar(64)
+  consent_accepted_at DateTime?
+  registered_at       DateTime   @default(now())
+  revoked_at          DateTime?
+  revoked_by          Int?
+  created_at          DateTime   @default(now())
+  updated_at          DateTime   @default(now()) @updatedAt
+
+  employee HrEmployee @relation(fields: [employee_id], references: [id], onDelete: Cascade)
+  user     User       @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([employee_id, enrollment_status])
+  @@index([user_id])
+  @@map("employee_face_profiles")
+}
+
+model AttendanceEvent {
+  id                         Int                       @id @default(autoincrement())
+  reference_number           String                    @unique @db.VarChar(64)
+  idempotency_key            String                    @unique @db.VarChar(128)
+  employee_id                Int
+  user_id                    Int
+  hr_attendance_id           Int?
+  office_id                  Int?
+  event_type                 String                    @db.VarChar(20)
+  attendance_date            DateTime                  @db.Date
+  server_timestamp           DateTime                  @default(now())
+  platform                   String                    @db.VarChar(20)
+  ip_address                 String?                   @db.VarChar(64)
+  user_agent                 String?                   @db.Text
+  device_id                  String?                   @db.VarChar(128)
+  device_model               String?                   @db.VarChar(150)
+  os_version                 String?                   @db.VarChar(64)
+  app_version                String?                   @db.VarChar(32)
+  latitude                   Float
+  longitude                  Float
+  gps_accuracy_m             Float
+  location_timestamp         DateTime
+  distance_from_office_m     Float
+  geofence_valid             Boolean
+  is_mock_location_suspected Boolean                   @default(false)
+  risk_score                 Int                       @default(0)
+  risk_signals_json          String?                   @db.Text
+  liveness_status            String                    @db.VarChar(30)
+  face_match_status          String                    @db.VarChar(30)
+  verification_status        String                    @db.VarChar(30)
+  review_status              String                    @default("None") @db.VarChar(30)
+  reviewed_by                Int?
+  reviewed_at                DateTime?
+  review_notes               String?                   @db.Text
+  created_at                 DateTime                  @default(now())
+  updated_at                 DateTime                  @default(now()) @updatedAt
+
+  employee          HrEmployee                  @relation("EmployeeAttendanceEvents", fields: [employee_id], references: [id], onDelete: Cascade)
+  user              User                        @relation("UserAttendanceEvents", fields: [user_id], references: [id], onDelete: Cascade)
+  hr_attendance     HrAttendance?               @relation("HrAttendanceSmartEvents", fields: [hr_attendance_id], references: [id], onDelete: SetNull)
+  office            AttendanceOfficeLocation?   @relation(fields: [office_id], references: [id], onDelete: SetNull)
+  evidence          AttendanceEvidence?
+  verification_logs AttendanceVerificationLog[]
+
+  @@index([employee_id, attendance_date])
+  @@index([user_id, attendance_date])
+  @@index([verification_status, review_status])
+  @@index([server_timestamp])
+  @@map("attendance_events")
+}
+
+model AttendanceEvidence {
+  id                      Int       @id @default(autoincrement())
+  event_id                Int       @unique
+  original_storage_key    String    @db.VarChar(500)
+  watermarked_storage_key String    @db.VarChar(500)
+  mime_type               String    @db.VarChar(100)
+  original_size_bytes     Int
+  watermarked_size_bytes  Int
+  sha256_original         String    @db.VarChar(64)
+  capture_timestamp       DateTime
+  metadata_json           String?   @db.Text
+  retention_until         DateTime?
+  deleted_at              DateTime?
+  created_at              DateTime  @default(now())
+  updated_at              DateTime  @default(now()) @updatedAt
+
+  event AttendanceEvent @relation(fields: [event_id], references: [id], onDelete: Cascade)
+
+  @@index([retention_until])
+  @@map("attendance_evidences")
+}
+
+model AttendanceVerificationLog {
+  id                  Int      @id @default(autoincrement())
+  event_id            Int?
+  employee_id         Int
+  user_id             Int
+  step                String   @db.VarChar(50)
+  provider_name       String?  @db.VarChar(50)
+  provider_request_id String?  @db.VarChar(128)
+  outcome             String   @db.VarChar(30)
+  confidence_score    Float?
+  error_code          String?  @db.VarChar(64)
+  safe_message        String?  @db.VarChar(255)
+  latency_ms          Int?
+  created_at          DateTime @default(now())
+
+  event AttendanceEvent? @relation(fields: [event_id], references: [id], onDelete: SetNull)
+
+  @@index([event_id])
+  @@index([employee_id, created_at])
+  @@map("attendance_verification_logs")
+}
+
+model AttendanceAuditLog {
+  id                 Int      @id @default(autoincrement())
+  actor_user_id      Int?
+  target_employee_id Int?
+  event_id           Int?
+  action             String   @db.VarChar(80)
+  details_json       String?  @db.Text
+  ip_address         String?  @db.VarChar(64)
+  platform           String?  @db.VarChar(20)
+  created_at         DateTime @default(now())
+
+  @@index([target_employee_id, created_at])
+  @@index([action])
+  @@map("attendance_audit_logs")
 }

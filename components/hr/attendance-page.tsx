@@ -6,6 +6,7 @@ import { useLanguage } from '@/components/language-provider';
 import { LeaveRequests } from './leave-requests';
 import { AttendanceSummary } from './attendance-summary';
 import { DailyAttendance } from './daily-attendance';
+import { SmartAttendanceAdmin } from './smart-attendance-admin';
 import { useImportAttendanceSummaries, useImportAttendances } from './queries';
 import { parseAttendanceExcelBuffer } from '@/lib/hr/attendance-excel-parser';
 import { Button } from '@/components/ui/button';
@@ -41,7 +42,7 @@ export function AttendancePage() {
   const [selectedYear, setSelectedYear] = useState<string>(String(now.getFullYear()));
   const [selectedMonth, setSelectedMonth] = useState<string>(String(now.getMonth() + 1).padStart(2, '0'));
   const [showAllPeriods, setShowAllPeriods] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'summary' | 'daily' | 'leaves'>('summary');
+  const [activeTab, setActiveTab] = useState<'summary' | 'daily' | 'leaves' | 'smart_admin'>('summary');
   const [isImporting, setIsImporting] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -171,10 +172,22 @@ export function AttendancePage() {
               <ClipboardList className="size-3.5" />
               <span>{t('Pengajuan Cuti & Izin')}</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('smart_admin')}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+                activeTab === 'smart_admin'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <BarChart3 className="size-3.5" />
+              <span>{t('Smart Attendance Admin')}</span>
+            </button>
           </div>
 
           {/* Month & Year Picker */}
-          {activeTab !== 'leaves' && (
+          {activeTab !== 'leaves' && activeTab !== 'smart_admin' && (
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground mr-1">
                 <Calendar className="size-3.5" />
@@ -220,7 +233,7 @@ export function AttendancePage() {
         </div>
 
         {/* Supported Format Info Banner */}
-        {activeTab !== 'leaves' && (
+        {activeTab !== 'leaves' && activeTab !== 'smart_admin' && (
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground bg-muted/20 border border-border/50 rounded-xl px-4 py-2.5">
             <FileSpreadsheet className="size-4 text-emerald-500 shrink-0" />
             <span>
@@ -236,6 +249,7 @@ export function AttendancePage() {
           {activeTab === 'summary' && <AttendanceSummary period={activePeriod} />}
           {activeTab === 'daily' && <DailyAttendance period={activePeriod} />}
           {activeTab === 'leaves' && <LeaveRequests />}
+          {activeTab === 'smart_admin' && <SmartAttendanceAdmin />}
         </div>
       </div>
     </div>
