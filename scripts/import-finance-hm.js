@@ -142,12 +142,16 @@ async function main() {
   const catMap = {};
   for (const c of catNames) catMap[c] = await ensureCategory(c, 'EXPENSE', `Kategori ${c} PT Hai Motion Kreatif`);
 
+  // Normalize previously imported contact types to uppercase ('CUSTOMER' / 'VENDOR')
+  await prisma.financeContact.updateMany({ where: { type: 'Customer' }, data: { type: 'CUSTOMER' } });
+  await prisma.financeContact.updateMany({ where: { type: 'Vendor' }, data: { type: 'VENDOR' } });
+
   const contactMap = {};
   for (const name of ['RDC', 'Pandora', 'Sevenseas', 'VVIP Client', 'Klien PT Hai Motion Kreatif']) {
-    contactMap[name] = await ensureContact(name, 'Customer');
+    contactMap[name] = await ensureContact(name, 'CUSTOMER');
   }
-  const vendorGoogle = await ensureContact('Google YouTube', 'Vendor');
-  const vendorGeneral = await ensureContact('Vendor Operasional', 'Vendor');
+  const vendorGoogle = await ensureContact('Google YouTube', 'VENDOR');
+  const vendorGeneral = await ensureContact('Vendor Operasional', 'VENDOR');
 
   const createdSalesInvs = [];
   for (const t of DATA.salesInvs) {
@@ -294,13 +298,20 @@ async function main() {
     }
   }
 
+  // Remove cumulative duplicate budget if present from previous run so totals equal Rp 200.000.000
+  await prisma.financeBudget.deleteMany({
+    where: { name: 'Modal Kerja Awal PT Hai Motion Kreatif (Kumulatif s.d. 18 Feb 2026)' }
+  });
+
   const budgets = [
-    { name: 'Modal Kerja Awal PT Hai Motion Kreatif (Kumulatif s.d. 18 Feb 2026)', amount: 200000000, spent: 136961939, period: '2024-2026', start_date: new Date('2024-01-01T00:00:00.000Z'), end_date: new Date('2026-02-18T00:00:00.000Z') },
-    { name: 'Realisasi Modal Kerja 2024 - 2025', amount: 200000000, spent: 78681087, period: '2024-2025', start_date: new Date('2024-01-01T00:00:00.000Z'), end_date: new Date('2025-12-31T00:00:00.000Z') },
+    { name: 'Realisasi Modal Kerja 2024 - 2025', amount: 78681087, spent: 78681087, period: '2024-2025', start_date: new Date('2024-01-01T00:00:00.000Z'), end_date: new Date('2025-12-31T00:00:00.000Z') },
     { name: 'Realisasi Anggaran Operasional Jan - 18 Feb 2026', amount: 121318913, spent: 58280852, period: '2026-Q1', start_date: new Date('2026-01-01T00:00:00.000Z'), end_date: new Date('2026-02-18T00:00:00.000Z') }
   ];
   for (const b of budgets) {
-    if (!(await prisma.financeBudget.findFirst({ where: { name: b.name } }))) {
+    const existingBudget = await prisma.financeBudget.findFirst({ where: { name: b.name } });
+    if (existingBudget) {
+      await prisma.financeBudget.update({ where: { id: existingBudget.id }, data: { amount: b.amount, spent: b.spent } });
+    } else {
       await prisma.financeBudget.create({ data: b });
     }
   }
