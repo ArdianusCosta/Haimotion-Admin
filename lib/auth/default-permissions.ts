@@ -58,6 +58,12 @@ export const DEFAULT_SYSTEM_PERMISSIONS: SystemPermissionDef[] = [
   { id: 'hr.update', category: 'Human Resources', name: 'Update HR Records', description: 'Can edit HR records, approve leave, and update payroll status' },
   { id: 'hr.delete', category: 'Human Resources', name: 'Delete HR Records', description: 'Can delete attendance, leave requests, and payroll entries' },
   { id: 'hr.export', category: 'Human Resources', name: 'Export HR Data', description: 'Can export payroll and attendance data' },
+  // Smart Attendance
+  { id: 'attendance.view', category: 'Smart Attendance', name: 'View Smart Attendance', description: 'Can access employee Smart Attendance check-in/out and personal history' },
+  { id: 'attendance.checkin', category: 'Smart Attendance', name: 'Submit Check-In / Check-Out', description: 'Can submit live selfie + GPS attendance and register face profile' },
+  { id: 'attendance.admin.view', category: 'Smart Attendance', name: 'View Attendance Monitoring', description: 'Can view admin attendance overview, live monitoring, and verification records' },
+  { id: 'attendance.admin.review', category: 'Smart Attendance', name: 'Review Attendance Verification', description: 'Can approve or reject flagged attendance events and view original evidence' },
+  { id: 'attendance.admin.settings', category: 'Smart Attendance', name: 'Manage Geofence & Settings', description: 'Can configure office locations, geofence radius, and verification policy' },
   // CRM
   { id: 'crm.view', category: 'CRM', name: 'View CRM', description: 'Can view CRM overview, leads, clients, and pipeline' },
   { id: 'crm.create', category: 'CRM', name: 'Create CRM Records', description: 'Can create new leads, clients, deals, and follow-ups' },

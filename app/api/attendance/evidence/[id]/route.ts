@@ -40,7 +40,11 @@ export async function GET(
       return NextResponse.json({ error: 'Evidence not found' }, { status: 404 });
     }
 
-    const isHrAdmin = hasPermission(user, 'hr.view') || hasPermission(user, 'hr.update');
+    const isHrAdmin =
+      hasPermission(user, 'attendance.admin.view') ||
+      hasPermission(user, 'attendance.admin.review') ||
+      hasPermission(user, 'hr.view') ||
+      hasPermission(user, 'hr.update');
     if (event.user_id !== userId && !isHrAdmin) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }

@@ -1,4 +1,10 @@
 import { NextResponse } from 'next/server';
+import { hasPermission } from '@/lib/auth/authorization';
+
+export function requireAnyPermission(user: any, permissions: string[]) {
+  if (permissions.some((p) => hasPermission(user, p))) return;
+  throw new Error(`Forbidden: Missing one of permissions [${permissions.join(', ')}]`);
+}
 
 export function handleAttendanceApiError(err: any) {
   const msg = String(err?.message || 'Internal Server Error');

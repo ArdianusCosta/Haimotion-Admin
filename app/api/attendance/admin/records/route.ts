@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth, requirePermission } from '@/lib/auth/authorization';
-import { handleAttendanceApiError } from '@/lib/attendance/api-helpers';
+import { requireAuth } from '@/lib/auth/authorization';
+import { handleAttendanceApiError, requireAnyPermission } from '@/lib/attendance/api-helpers';
 import { getAdminAttendanceRecords } from '@/lib/attendance/admin-service';
 
 export async function GET(req: NextRequest) {
   try {
     const user = await requireAuth();
-    requirePermission(user, 'hr.view');
+    requireAnyPermission(user, ['attendance.admin.view', 'hr.view']);
     const { searchParams } = new URL(req.url);
 
     const data = await getAdminAttendanceRecords({

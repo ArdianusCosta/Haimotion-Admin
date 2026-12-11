@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/authorization';
-import { handleAttendanceApiError, parsePlatform } from '@/lib/attendance/api-helpers';
+import { handleAttendanceApiError, parsePlatform, requireAnyPermission } from '@/lib/attendance/api-helpers';
 import { extractTrustedClientIp } from '@/lib/attendance/security';
 import { submitAttendanceEvent } from '@/lib/attendance/service';
 
@@ -49,6 +49,7 @@ async function parseAttendanceForm(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireAuth();
+    requireAnyPermission(user, ['attendance.checkin', 'attendance.view', 'hr.create']);
     const parsed = await parseAttendanceForm(req);
     const ipAddress = extractTrustedClientIp(req);
     const userAgent = req.headers.get('user-agent') || '';

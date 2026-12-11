@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth, requirePermission } from '@/lib/auth/authorization';
-import { handleAttendanceApiError } from '@/lib/attendance/api-helpers';
+import { requireAuth } from '@/lib/auth/authorization';
+import { handleAttendanceApiError, requireAnyPermission } from '@/lib/attendance/api-helpers';
 import { upsertOfficeLocation } from '@/lib/attendance/admin-service';
 
 async function handleUpsert(req: NextRequest) {
   const user = await requireAuth();
-  requirePermission(user, 'settings.update');
+  requireAnyPermission(user, ['attendance.admin.settings', 'settings.update']);
   const body = await req.json();
 
   if (!body?.name || !body?.address || !Number.isFinite(Number(body?.latitude)) || !Number.isFinite(Number(body?.longitude))) {

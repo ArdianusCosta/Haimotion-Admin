@@ -15,6 +15,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { HRPageHeader } from './components';
 import {
   useAdminAttendanceOverview,
   useAdminAttendanceRecords,
@@ -45,11 +46,17 @@ import { Textarea } from '@/components/ui/textarea';
 
 type AdminSubTab = 'overview' | 'records' | 'settings';
 
-export function SmartAttendanceAdmin() {
-  const [subTab, setSubTab] = useState<AdminSubTab>('overview');
+export function SmartAttendanceAdmin({
+  initialTab = 'overview',
+  standalone = false,
+}: {
+  initialTab?: AdminSubTab;
+  standalone?: boolean;
+} = {}) {
+  const [subTab, setSubTab] = useState<AdminSubTab>(initialTab);
   const [reviewEventId, setReviewEventId] = useState<number | null>(null);
 
-  return (
+  const content = (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2 bg-muted/40 p-1.5 rounded-xl border border-border/60 w-fit">
         <button
@@ -98,6 +105,20 @@ export function SmartAttendanceAdmin() {
         eventId={reviewEventId}
         onClose={() => setReviewEventId(null)}
       />
+    </div>
+  );
+
+  if (!standalone) return content;
+
+  return (
+    <div className="p-4 sm:p-6 md:p-8 flex-1 overflow-y-auto w-full min-w-0 max-w-full">
+      <div className="w-full space-y-6 min-w-0 max-w-full">
+        <HRPageHeader
+          title="Monitoring & Pengaturan Smart Attendance"
+          description="Pantau kehadiran live, review bukti verifikasi foto/GPS, dan kelola lokasi geofence kantor."
+        />
+        {content}
+      </div>
     </div>
   );
 }

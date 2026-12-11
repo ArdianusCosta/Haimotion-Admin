@@ -43,6 +43,7 @@ import { HROverviewPage } from '@/components/hr/hr-overview-page'
 import { EmployeesPage } from '@/components/hr/employees-page'
 import { AttendancePage } from '@/components/hr/attendance-page'
 import { SmartAttendancePage } from '@/components/hr/smart-attendance-page'
+import { SmartAttendanceAdmin } from '@/components/hr/smart-attendance-admin'
 import { PayrollPage } from '@/components/hr/payroll-page'
 import { PayslipPage } from '@/components/hr/payslip-page'
 
@@ -93,7 +94,6 @@ const workMenu: MenuItem[] = [
 const apps: MenuItem[] = [
   { label: 'Meetings', icon: Video },
   { label: 'Slip Gaji', icon: Receipt },
-  { label: 'Smart Attendance', icon: CalendarDays },
 ]
 
 const financeMenu = [
@@ -124,6 +124,12 @@ const hrMenu = [
   { label: 'Employees', icon: Users },
   { label: 'Attendance & Leave', icon: CalendarDays },
   { label: 'Payroll', icon: Receipt },
+]
+
+const attendanceMenu = [
+  { label: 'Smart Attendance', icon: CalendarDays },
+  { label: 'Attendance Monitoring', icon: Activity },
+  { label: 'Attendance Settings', icon: Settings },
 ]
 
 const crmMenu = [
@@ -203,6 +209,10 @@ const sectionPermissionMap: Record<string, string> = {
   'Employees': 'hr.view',
   'Attendance & Leave': 'hr.view',
   'Payroll': 'hr.view',
+  // Smart Attendance
+  'Smart Attendance': 'attendance.view',
+  'Attendance Monitoring': 'attendance.admin.view',
+  'Attendance Settings': 'attendance.admin.settings',
   // CRM
   'CRM Overview': 'crm.view',
   'Leads': 'crm.view',
@@ -218,7 +228,7 @@ const sectionPermissionMap: Record<string, string> = {
 }
 
 function clientCanAccess(user: any, sectionLabel: string): boolean {
-  if (sectionLabel === 'Account Settings' || sectionLabel === 'Smart Attendance') return true
+  if (sectionLabel === 'Account Settings') return true
   const permId = sectionPermissionMap[sectionLabel]
   if (!permId) return false
   return clientHasPermission(user, permId)
@@ -442,6 +452,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
       ...apps,
       ...financeMenu,
       ...hrMenu,
+      ...attendanceMenu,
       ...crmMenu,
       ...administration,
       { label: 'Settings', icon: Settings },
@@ -766,6 +777,12 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
               {hrMenu.map(({ label, icon }) => <button key={label} onClick={() => handleNavigate(label)} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${section === label ? 'hm-nav-active font-semibold rounded-xl' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'}`}><Icon icon={icon} className="size-4 shrink-0" />{!effectiveCollapsed && <span className="flex-1 text-left">{t(label)}</span>}</button>)}
             </div>
             )}
+            {/* Smart Attendance menu group */}
+            {attendanceMenu.some(({ label }) => clientCanAccess(user, label)) && (
+            <div className="flex flex-col gap-1"><p className={`px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground ${effectiveCollapsed ? 'sr-only' : ''}`}>{t('Smart Attendance')}</p>
+              {attendanceMenu.filter(({ label }) => clientCanAccess(user, label)).map(({ label, icon }) => <button key={label} onClick={() => handleNavigate(label)} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors ${section === label ? 'hm-nav-active font-semibold rounded-xl' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground'}`}><Icon icon={icon} className="size-4 shrink-0" />{!effectiveCollapsed && <span className="flex-1 text-left">{t(label)}</span>}</button>)}
+            </div>
+            )}
             {/* CRM menu - hide if no crm.view permission */}
             {clientCanAccess(user, 'CRM Overview') && (
             <div className="flex flex-col gap-1"><p className={`px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground ${effectiveCollapsed ? 'sr-only' : ''}`}>{t('CRM')}</p>
@@ -959,7 +976,9 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
               )
               case 'Meetings': return clientCanAccess(user, 'Meetings') ? <MeetingsPage slug={slug} /> : <AccessDenied section="Meetings" />
               case 'Slip Gaji': return clientCanAccess(user, 'Slip Gaji') ? <PayslipPage user={user} /> : <AccessDenied section="Slip Gaji" />
-              case 'Smart Attendance': return <SmartAttendancePage />
+              case 'Smart Attendance': return clientCanAccess(user, 'Smart Attendance') ? <SmartAttendancePage /> : <AccessDenied section="Smart Attendance" />
+              case 'Attendance Monitoring': return clientCanAccess(user, 'Attendance Monitoring') ? <SmartAttendanceAdmin initialTab="overview" standalone /> : <AccessDenied section="Attendance Monitoring" />
+              case 'Attendance Settings': return clientCanAccess(user, 'Attendance Settings') ? <SmartAttendanceAdmin initialTab="settings" standalone /> : <AccessDenied section="Attendance Settings" />
               default: return clientCanAccess(user, 'Dashboard') ? <MainDashboard user={user} /> : <AccessDenied section="Dashboard" />
             }
           })()}

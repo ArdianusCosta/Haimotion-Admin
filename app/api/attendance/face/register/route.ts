@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/authorization';
-import { handleAttendanceApiError, parsePlatform } from '@/lib/attendance/api-helpers';
+import { handleAttendanceApiError, parsePlatform, requireAnyPermission } from '@/lib/attendance/api-helpers';
 import { extractTrustedClientIp } from '@/lib/attendance/security';
 import { registerEmployeeFace } from '@/lib/attendance/service';
 
 export async function POST(req: NextRequest) {
   try {
     const user = await requireAuth();
+    requireAnyPermission(user, ['attendance.checkin', 'attendance.view', 'hr.create']);
     const form = await req.formData();
     const photo = form.get('photo');
     if (!(photo instanceof File)) {

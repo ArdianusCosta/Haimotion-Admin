@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth, requirePermission } from '@/lib/auth/authorization';
-import { handleAttendanceApiError } from '@/lib/attendance/api-helpers';
+import { requireAuth } from '@/lib/auth/authorization';
+import { handleAttendanceApiError, requireAnyPermission } from '@/lib/attendance/api-helpers';
 import {
   getAdminEventReviewDetail,
   reviewAttendanceEvent,
@@ -13,7 +13,7 @@ export async function GET(
 ) {
   try {
     const user = await requireAuth();
-    requirePermission(user, 'hr.view');
+    requireAnyPermission(user, ['attendance.admin.view', 'attendance.admin.review', 'hr.view']);
     const { id } = await context.params;
     const eventId = Number(id);
     const detail = await getAdminEventReviewDetail(eventId, Number(user.id));
@@ -32,7 +32,7 @@ export async function POST(
 ) {
   try {
     const user = await requireAuth();
-    requirePermission(user, 'hr.update');
+    requireAnyPermission(user, ['attendance.admin.review', 'hr.update']);
     const { id } = await context.params;
     const eventId = Number(id);
     const body = await req.json();
