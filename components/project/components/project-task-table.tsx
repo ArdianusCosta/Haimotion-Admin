@@ -539,7 +539,7 @@ export function ProjectTaskTable({
 
       {/* ═══════════════════ CREATE / EDIT TASK DIALOG ═══════════════════ */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[500px] p-6">
+        <DialogContent className="sm:max-w-[540px] p-5 sm:p-6 overflow-x-hidden">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold">
               {editingTask ? 'Edit Task' : 'Tambah Task Baru'}
@@ -549,7 +549,7 @@ export function ProjectTaskTable({
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSubmit} className="space-y-4 py-2">
+          <form onSubmit={handleSubmit} className="space-y-3.5 py-1 min-w-0">
             {/* Task Title */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-foreground">
@@ -604,14 +604,14 @@ export function ProjectTaskTable({
             </div>
 
             {/* Assignees Selection */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground flex items-center justify-between">
+            <div className="space-y-1.5 min-w-0">
+              <label className="text-xs font-semibold text-foreground flex items-center justify-between gap-2">
                 <span>Pilih Assignee ({taskAssignees.length} dipilih)</span>
                 {taskAssignees.length > 0 && (
                   <button
                     type="button"
                     onClick={() => setTaskAssignees([])}
-                    className="text-[11px] font-medium text-muted-foreground hover:text-destructive transition-colors"
+                    className="shrink-0 text-[11px] font-medium text-muted-foreground hover:text-destructive transition-colors"
                   >
                     Hapus Semua
                   </button>
@@ -623,7 +623,7 @@ export function ProjectTaskTable({
                 onChange={setTaskAssignees}
                 searchPlaceholder="Cari nama assignee..."
                 emptyText="Tidak ada member di project ini"
-                maxHeightClass="max-h-40"
+                maxHeightClass="max-h-36"
               />
             </div>
 

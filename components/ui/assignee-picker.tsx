@@ -120,29 +120,29 @@ export function AssigneePicker({
   }
 
   return (
-    <div className={cn('space-y-2', className)}>
+    <div className={cn('w-full min-w-0 max-w-full space-y-2', className)}>
       {showSelectedChips && selectedUsers.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5 w-full min-w-0 max-h-20 overflow-y-auto pr-0.5">
           {selectedUsers.map((u) => {
             const name = getDisplayName(u)
             return (
               <Badge
                 key={u.id}
                 variant="secondary"
-                className="gap-1.5 pr-1 py-0.5 text-xs font-medium border border-primary/25 bg-primary/10 text-foreground"
+                className="max-w-full min-w-0 gap-1.5 pr-1 py-0.5 text-xs font-medium border border-primary/25 bg-primary/10 text-foreground"
               >
-                <Avatar className="size-4">
+                <Avatar className="size-4 shrink-0">
                   <AvatarImage src={getAvatarUrl(u.avatar)} />
                   <AvatarFallback className="text-[8px] font-bold">
                     {getInitials(u)}
                   </AvatarFallback>
                 </Avatar>
-                <span className="max-w-[180px] truncate">{name}</span>
+                <span className="max-w-[140px] truncate">{name}</span>
                 <button
                   type="button"
                   onClick={() => toggleUser(u.id)}
                   aria-label={`Hapus ${name}`}
-                  className="rounded-full p-0.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive transition-colors"
+                  className="shrink-0 rounded-full p-0.5 text-muted-foreground hover:bg-destructive/15 hover:text-destructive transition-colors"
                 >
                   <X className="size-3" />
                 </button>
@@ -175,7 +175,7 @@ export function AssigneePicker({
 
       <div
         className={cn(
-          'overflow-y-auto rounded-md border border-border p-1.5 space-y-1 bg-muted/20',
+          'w-full min-w-0 overflow-y-auto overflow-x-hidden rounded-md border border-border p-1.5 space-y-1 bg-muted/20',
           maxHeightClass
         )}
       >
@@ -196,7 +196,7 @@ export function AssigneePicker({
                 aria-checked={isSelected}
                 onClick={() => toggleUser(uid)}
                 className={cn(
-                  'w-full flex items-center justify-between gap-2.5 p-1.5 rounded-md text-left transition-colors text-xs cursor-pointer',
+                  'w-full min-w-0 overflow-hidden flex items-center justify-between gap-2 p-1.5 rounded-md text-left transition-colors text-xs cursor-pointer',
                   isSelected
                     ? 'bg-primary/15 border border-primary/40 text-foreground'
                     : 'border border-transparent hover:bg-muted/70 text-foreground'
