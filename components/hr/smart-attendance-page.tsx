@@ -88,6 +88,7 @@ export function SmartAttendancePage() {
 
   // Local Camera state
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const enrollVideoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -107,8 +108,20 @@ export function SmartAttendancePage() {
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
+    if (enrollVideoRef.current) {
+      enrollVideoRef.current.srcObject = null;
+    }
     setCameraActive(false);
   }, []);
+
+  useEffect(() => {
+    if (!cameraActive || !streamRef.current) return;
+    const targetVideo = enrollOpen ? enrollVideoRef.current : videoRef.current;
+    if (targetVideo) {
+      targetVideo.srcObject = streamRef.current;
+      targetVideo.play().catch(() => {});
+    }
+  }, [cameraActive, enrollOpen]);
 
   useEffect(() => {
     return () => {
@@ -120,34 +133,48 @@ export function SmartAttendancePage() {
   const startCamera = useCallback(async () => {
     setCameraError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Browser Anda tidak mendukung akses kamera langsung.');
+      setCameraError('Browser Anda tidak mendukung akses kamera langsung (pastikan menggunakan HTTPS).');
       return;
     }
     try {
       stopCamera();
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } },
-        audio: false,
-      });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 720 } },
+          audio: false,
+        });
+      } catch {
+        // Fallback for desktop webcams that reject facingMode/resolution constraints
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false,
+        });
+      }
       streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => {});
+      const targetVideo = enrollOpen ? enrollVideoRef.current : videoRef.current;
+      if (targetVideo) {
+        targetVideo.srcObject = stream;
+        await targetVideo.play().catch(() => {});
       }
       setCameraActive(true);
     } catch (err: any) {
       if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
         setCameraError('Izin kamera ditolak. Mohon aktifkan izin kamera di browser.');
+      } else if (err?.name === 'NotReadableError' || err?.name === 'TrackStartError') {
+        setCameraError('Kamera sedang digunakan oleh tab atau aplikasi lain. Tutup aplikasi lain lalu coba lagi.');
+      } else if (err?.name === 'NotFoundError' || err?.name === 'DevicesNotFoundError') {
+        setCameraError('Perangkat kamera tidak ditemukan di perangkat ini.');
       } else {
-        setCameraError('Kamera tidak tersedia atau gagal diinisialisasi.');
+        setCameraError(`Kamera gagal diinisialisasi (${err?.name || 'Error'}).`);
       }
       setCameraActive(false);
     }
-  }, [stopCamera]);
+  }, [stopCamera, enrollOpen]);
 
   const captureSelfie = useCallback(() => {
-    if (!videoRef.current || !cameraActive) return;
-    const video = videoRef.current;
+    const video = enrollOpen ? enrollVideoRef.current : videoRef.current;
+    if (!video || !cameraActive) return;
     const canvas = document.createElement('canvas');
     canvas.width = video.videoWidth || 720;
     canvas.height = video.videoHeight || 540;
@@ -165,7 +192,7 @@ export function SmartAttendancePage() {
       'image/jpeg',
       0.9,
     );
-  }, [cameraActive, capturedPreviewUrl, stopCamera]);
+  }, [cameraActive, capturedPreviewUrl, stopCamera, enrollOpen]);
 
   const retakeSelfie = useCallback(() => {
     if (capturedPreviewUrl) URL.revokeObjectURL(capturedPreviewUrl);
@@ -781,7 +808,7 @@ export function SmartAttendancePage() {
                 {capturedPreviewUrl ? (
                   <img src={capturedPreviewUrl} alt="Enroll Preview" className="h-full w-full object-cover" />
                 ) : (
-                  <video ref={videoRef} playsInline muted className="h-full w-full object-cover" />
+                  <video ref={enrollVideoRef} playsInline muted className="h-full w-full object-cover" />
                 )}
               </div>
               <div className="flex gap-2">
