@@ -1552,7 +1552,7 @@ export async function updateBankAccount(id: number, data: {
 export async function getContacts(filters?: { type?: string; search?: string }) {
   const user = await requireAuth()
   requirePermission(user, 'finance.view')
-  const where: any = { deleted_at: null }
+  const where: any = {}
   if (filters?.type && filters.type !== 'All') {
     where.type = filters.type
   }
@@ -1612,7 +1612,7 @@ export async function deleteContact(id: number) {
 export async function getProductsServices(filters?: { type?: string; search?: string }) {
   const user = await requireAuth()
   requirePermission(user, 'finance.view')
-  const where: any = { deleted_at: null }
+  const where: any = {}
   if (filters?.type && filters.type !== 'All') {
     where.type = filters.type
   }

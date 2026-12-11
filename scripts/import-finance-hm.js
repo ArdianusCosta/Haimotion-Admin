@@ -142,16 +142,16 @@ async function main() {
   const catMap = {};
   for (const c of catNames) catMap[c] = await ensureCategory(c, 'EXPENSE', `Kategori ${c} PT Hai Motion Kreatif`);
 
-  // Normalize previously imported contact types to uppercase ('CUSTOMER' / 'VENDOR')
+  // Normalize previously imported contact types to match UI ('CUSTOMER' / 'SUPPLIER')
   await prisma.financeContact.updateMany({ where: { type: 'Customer' }, data: { type: 'CUSTOMER' } });
-  await prisma.financeContact.updateMany({ where: { type: 'Vendor' }, data: { type: 'VENDOR' } });
+  await prisma.financeContact.updateMany({ where: { type: { in: ['Vendor', 'VENDOR'] } }, data: { type: 'SUPPLIER' } });
 
   const contactMap = {};
   for (const name of ['RDC', 'Pandora', 'Sevenseas', 'VVIP Client', 'Klien PT Hai Motion Kreatif']) {
     contactMap[name] = await ensureContact(name, 'CUSTOMER');
   }
-  const vendorGoogle = await ensureContact('Google YouTube', 'VENDOR');
-  const vendorGeneral = await ensureContact('Vendor Operasional', 'VENDOR');
+  const vendorGoogle = await ensureContact('Google YouTube', 'SUPPLIER');
+  const vendorGeneral = await ensureContact('Vendor Operasional', 'SUPPLIER');
 
   const createdSalesInvs = [];
   for (const t of DATA.salesInvs) {
