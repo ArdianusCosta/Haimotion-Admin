@@ -26,7 +26,7 @@ export function PermissionsPanel({
   if (!activeRole) return null
 
   return (
-    <div className="flex-1 min-w-0 rounded-xl border border-border bg-card shadow-sm flex flex-col h-[calc(100vh-12rem)] min-h-[500px]">
+    <div className="flex-1 min-w-0 rounded-xl border border-border bg-card shadow-sm flex flex-col min-h-[500px] md:self-stretch">
       <div className="p-5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
         <div className="min-w-0">
           <h2 className="text-xl font-bold flex items-center gap-3">
@@ -56,7 +56,7 @@ export function PermissionsPanel({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-5">
+      <div className="flex-1 p-5">
         <div className="space-y-8">
           {isLoading ? (
             Array.from({ length: 3 }).map((_, i) => (

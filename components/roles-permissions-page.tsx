@@ -208,7 +208,7 @@ export function RolesPermissionsPage() {
         </div>
       )}
 
-      <div className="flex flex-col md:flex-row gap-6">
+      <div className="flex flex-col md:flex-row md:items-stretch gap-6">
         <RolesSidebar 
           roles={roles}
           isLoading={rolesLoading}
