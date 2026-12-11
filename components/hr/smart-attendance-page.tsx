@@ -114,14 +114,12 @@ export function SmartAttendancePage() {
     setCameraActive(false);
   }, []);
 
-  useEffect(() => {
-    if (!cameraActive || !streamRef.current) return;
-    const targetVideo = enrollOpen ? enrollVideoRef.current : videoRef.current;
-    if (targetVideo) {
-      targetVideo.srcObject = streamRef.current;
-      targetVideo.play().catch(() => {});
+  const attachStreamToVideo = useCallback((el: HTMLVideoElement | null) => {
+    if (el && streamRef.current && el.srcObject !== streamRef.current) {
+      el.srcObject = streamRef.current;
+      el.play().catch(() => {});
     }
-  }, [cameraActive, enrollOpen]);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -592,7 +590,11 @@ export function SmartAttendancePage() {
                 ) : (
                   <>
                     <video
-                      ref={videoRef}
+                      ref={(el) => {
+                        videoRef.current = el;
+                        attachStreamToVideo(el);
+                      }}
+                      autoPlay
                       playsInline
                       muted
                       className={`h-full w-full object-cover ${cameraActive ? 'block' : 'hidden'}`}
@@ -804,11 +806,30 @@ export function SmartAttendancePage() {
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3">
+              {cameraError && (
+                <Alert variant="destructive">
+                  <AlertDescription className="flex items-center justify-between gap-2">
+                    <span>{cameraError}</span>
+                    <Button type="button" size="sm" variant="outline" onClick={startCamera}>
+                      Coba Lagi
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              )}
               <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border bg-black/80 flex items-center justify-center">
                 {capturedPreviewUrl ? (
                   <img src={capturedPreviewUrl} alt="Enroll Preview" className="h-full w-full object-cover" />
                 ) : (
-                  <video ref={enrollVideoRef} playsInline muted className="h-full w-full object-cover" />
+                  <video
+                    ref={(el) => {
+                      enrollVideoRef.current = el;
+                      attachStreamToVideo(el);
+                    }}
+                    autoPlay
+                    playsInline
+                    muted
+                    className="h-full w-full object-cover"
+                  />
                 )}
               </div>
               <div className="flex gap-2">
