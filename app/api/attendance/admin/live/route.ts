@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
     requirePermission(user, 'hr.view');
     const { searchParams } = new URL(req.url);
     const limit = Number(searchParams.get('limit') || 25);
-    const items = await getAdminLiveMonitoring(user.id, limit);
+    const items = await getAdminLiveMonitoring(Number(user.id), limit);
     return NextResponse.json({ items, serverTime: new Date().toISOString() });
   } catch (err) {
     return handleAttendanceApiError(err);

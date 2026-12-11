@@ -16,7 +16,7 @@ export async function GET(
     requirePermission(user, 'hr.view');
     const { id } = await context.params;
     const eventId = Number(id);
-    const detail = await getAdminEventReviewDetail(eventId, user.id);
+    const detail = await getAdminEventReviewDetail(eventId, Number(user.id));
     if (!detail) {
       return NextResponse.json({ error: 'Attendance event not found' }, { status: 404 });
     }
@@ -43,7 +43,7 @@ export async function POST(
 
     const updated = await reviewAttendanceEvent({
       eventId,
-      reviewerUserId: user.id,
+      reviewerUserId: Number(user.id),
       decision,
       notes: typeof body?.notes === 'string' ? body.notes : undefined,
       ipAddress: extractTrustedClientIp(req),

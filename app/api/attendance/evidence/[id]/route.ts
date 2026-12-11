@@ -26,7 +26,8 @@ export async function GET(
     const exp = Number(searchParams.get('exp'));
     const sig = searchParams.get('sig') || '';
 
-    if (uid !== user.id || !verifySignedEvidenceToken(eventId, variant, uid, exp, sig)) {
+    const userId = Number(user.id);
+    if (uid !== userId || !verifySignedEvidenceToken(eventId, variant, uid, exp, sig)) {
       return NextResponse.json({ error: 'Invalid or expired evidence token' }, { status: 403 });
     }
 
@@ -40,7 +41,7 @@ export async function GET(
     }
 
     const isHrAdmin = hasPermission(user, 'hr.view') || hasPermission(user, 'hr.update');
-    if (event.user_id !== user.id && !isHrAdmin) {
+    if (event.user_id !== userId && !isHrAdmin) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 

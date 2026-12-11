@@ -45,7 +45,7 @@ export async function PUT(req: NextRequest) {
     if (typeof body?.work_start_time === 'string') allowed.work_start_time = body.work_start_time.slice(0, 10);
     if (typeof body?.work_end_time === 'string') allowed.work_end_time = body.work_end_time.slice(0, 10);
 
-    const updated = await updateAdminPolicySettings(user.id, allowed);
+    const updated = await updateAdminPolicySettings(Number(user.id), allowed);
     return NextResponse.json({ settings: updated });
   } catch (err) {
     return handleAttendanceApiError(err);

@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
     const userAgent = req.headers.get('user-agent') || '';
 
     const result = await submitAttendanceEvent({
-      user: { id: user.id, email: user.email },
+      user: { id: Number(user.id), email: user.email },
       eventType: 'CHECK_IN',
       idempotencyKey: parsed.idempotencyKey,
       gps: parsed.gps,

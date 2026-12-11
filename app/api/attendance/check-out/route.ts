@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
 
     const imageBuffer = Buffer.from(await photo.arrayBuffer());
     const result = await submitAttendanceEvent({
-      user: { id: user.id, email: user.email },
+      user: { id: Number(user.id), email: user.email },
       eventType: 'CHECK_OUT',
       idempotencyKey: String(form.get('idempotencyKey') || ''),
       gps: {

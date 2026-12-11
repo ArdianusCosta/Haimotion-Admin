@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
 
     const data = await getAdminAttendanceRecords({
-      viewerUserId: user.id,
+      viewerUserId: Number(user.id),
       search: searchParams.get('search') || undefined,
       department: searchParams.get('department') || undefined,
       eventType: searchParams.get('eventType') || undefined,

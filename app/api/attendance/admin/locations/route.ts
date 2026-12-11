@@ -15,7 +15,7 @@ async function handleUpsert(req: NextRequest) {
     );
   }
 
-  const location = await upsertOfficeLocation(user.id, {
+  const location = await upsertOfficeLocation(Number(user.id), {
     id: body.id ? Number(body.id) : undefined,
     name: String(body.name).trim(),
     address: String(body.address).trim(),

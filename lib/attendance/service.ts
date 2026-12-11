@@ -34,9 +34,10 @@ function generateReferenceNumber(eventType: AttendanceEventType): string {
   return `${prefix}-${datePart}-${rand}`;
 }
 
-export async function resolveActiveEmployeeForUser(user: { id: number; email: string }) {
+export async function resolveActiveEmployeeForUser(user: { id: number | string; email: string }) {
+  const uid = Number(user.id);
   let employee = await prisma.hrEmployee.findFirst({
-    where: { user_id: user.id },
+    where: { user_id: uid },
   });
 
   if (!employee && user.email) {
@@ -48,7 +49,7 @@ export async function resolveActiveEmployeeForUser(user: { id: number; email: st
     if (employee && !employee.user_id) {
       employee = await prisma.hrEmployee.update({
         where: { id: employee.id },
-        data: { user_id: user.id },
+        data: { user_id: uid },
       });
     }
   }

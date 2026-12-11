@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
     const page = Number(searchParams.get('page') || 1);
     const pageSize = Number(searchParams.get('pageSize') || 20);
     const data = await getEmployeeAttendanceHistory(
-      { id: user.id, email: user.email },
+      { id: Number(user.id), email: user.email },
       page,
       pageSize,
     );
