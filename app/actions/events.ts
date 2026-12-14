@@ -1,24 +1,73 @@
 'use server'
 
 import prisma from '@/lib/prisma'
-import { requireAuth, requirePermission } from '@/lib/auth/authorization'
+import { requireAuth, requirePermission, hasPermission, canAccessProject } from '@/lib/auth/authorization'
 import { logActivity } from '@/lib/activity-log'
+
+async function getUserAccessibleProjectIds(uid: number): Promise<number[]> {
+  const [memberProjects, taskProjects] = await Promise.all([
+    prisma.project_list.findMany({
+      where: {
+        is_archived: false,
+        OR: [
+          { manager_id: uid },
+          { members: { some: { user_id: uid } } },
+        ],
+      },
+      select: { id: true },
+    }),
+    prisma.task_list.findMany({
+      where: {
+        OR: [
+          { user_id: uid },
+          { assignees: { some: { user_id: uid } } },
+        ],
+      },
+      select: { project_id: true },
+      distinct: ['project_id'],
+    }),
+  ]);
+
+  const ids = new Set<number>();
+  memberProjects.forEach((p) => ids.add(p.id));
+  taskProjects.forEach((t) => {
+    if (t.project_id) ids.add(t.project_id);
+  });
+  return Array.from(ids);
+}
 
 export async function getEvents() {
   try {
     const user = await requireAuth();
     requirePermission(user, "calendar.view");
+
+    const uid = Number(user.id);
+    const roleNameLower = (user.role?.name || '').toLowerCase();
+    const isAdmin = Boolean(user.role_id === 1 || roleNameLower.includes('admin'));
+    const isClient = roleNameLower.includes('client');
+    const canViewHr = hasPermission(user, 'hr.view');
+
+    const accessibleProjectIds = isAdmin ? [] : await getUserAccessibleProjectIds(uid);
     
     // Safely query all sources with Promise.allSettled
     const [eventsRes, projectsRes, tasksRes, meetingsRes, leavesRes] = await Promise.allSettled([
-      // 1. Regular Events
+      // 1. Regular Events (scoped to accessible projects for non-admin/client)
       prisma.events.findMany({
+        where: isAdmin
+          ? undefined
+          : accessibleProjectIds.length > 0
+            ? { project_id: { in: accessibleProjectIds } }
+            : { id: -1 },
         orderBy: { start_event: 'asc' }
       }),
 
       // 2. Projects (Timeline & Deadlines)
       prisma.project_list.findMany({
-        where: { is_archived: false },
+        where: isAdmin
+          ? { is_archived: false }
+          : accessibleProjectIds.length > 0
+            ? { is_archived: false, id: { in: accessibleProjectIds } }
+            : { id: -1 },
         select: {
           id: true,
           name: true,
@@ -31,7 +80,21 @@ export async function getEvents() {
 
       // 3. Task Deadlines
       prisma.task_list.findMany({
-        where: { end_date: { not: null } },
+        where: isAdmin
+          ? { end_date: { not: null } }
+          : isClient
+            ? accessibleProjectIds.length > 0
+              ? { end_date: { not: null }, project_id: { in: accessibleProjectIds } }
+              : { id: -1 }
+            : {
+                end_date: { not: null },
+                OR: [
+                  { user_id: uid },
+                  { created_by: uid },
+                  { assignees: { some: { user_id: uid } } },
+                  ...(accessibleProjectIds.length > 0 ? [{ project_id: { in: accessibleProjectIds } }] : []),
+                ],
+              },
         select: {
           id: true,
           task: true,
@@ -42,19 +105,31 @@ export async function getEvents() {
         }
       }),
 
-      // 4. Meetings
+      // 4. Meetings (scoped to organizer, participant, or accessible project)
       prisma.meeting.findMany({
+        where: isAdmin
+          ? undefined
+          : {
+              OR: [
+                { organizer_id: uid },
+                { participants: { some: { user_id: uid } } },
+                ...(accessibleProjectIds.length > 0 ? [{ project_id: { in: accessibleProjectIds } }] : []),
+              ],
+            },
         include: {
           organizer: { select: { name: true, firstname: true, lastname: true } }
         }
       }),
 
-      // 5. HR Leaves
-      prisma.hrLeaveRequest.findMany({
-        include: {
-          employee: { select: { name: true, firstname: true, lastname: true } }
-        }
-      })
+      // 5. HR Leaves (never visible to CLIENT; non-HR staff only see their own)
+      isClient
+        ? Promise.resolve([])
+        : prisma.hrLeaveRequest.findMany({
+            where: isAdmin || canViewHr ? undefined : { employee_id: uid },
+            include: {
+              employee: { select: { name: true, firstname: true, lastname: true } }
+            }
+          })
     ]);
 
     const events = eventsRes.status === 'fulfilled' ? eventsRes.value : [];
@@ -158,10 +233,27 @@ export async function createEvent(data: {
   end_event: string
   color?: string
   description?: string
+  project_id?: number
 }) {
   try {
     const user = await requireAuth();
     requirePermission(user, "calendar.create");
+    const uid = Number(user.id);
+    const roleNameLower = (user.role?.name || '').toLowerCase();
+    const isAdmin = Boolean(user.role_id === 1 || roleNameLower.includes('admin'));
+
+    let resolvedProjectId = data.project_id ? Number(data.project_id) : null;
+    if (!isAdmin) {
+      const accessible = await getUserAccessibleProjectIds(uid);
+      if (resolvedProjectId) {
+        if (!accessible.includes(resolvedProjectId)) {
+          throw new Error('Forbidden: You do not have access to this project calendar.');
+        }
+      } else if (accessible.length > 0) {
+        resolvedProjectId = accessible[0];
+      }
+    }
+
     const newEvent = await prisma.events.create({
       data: {
         title: data.title,
@@ -169,6 +261,7 @@ export async function createEvent(data: {
         end_event: new Date(data.end_event),
         color: data.color || 'bg-primary',
         description: data.description,
+        project_id: resolvedProjectId,
       }
     })
     
@@ -195,6 +288,14 @@ export async function updateEvent(id: number, data: {
   try {
     const user = await requireAuth();
     requirePermission(user, "calendar.update");
+    const roleNameLower = (user.role?.name || '').toLowerCase();
+    const isAdmin = Boolean(user.role_id === 1 || roleNameLower.includes('admin'));
+    if (!isAdmin) {
+      const existing = await prisma.events.findUnique({ where: { id }, select: { project_id: true } });
+      if (!existing?.project_id || !(await canAccessProject(user, existing.project_id, 'editor'))) {
+        throw new Error('Forbidden: You do not have permission to update this event.');
+      }
+    }
     const updatedEvent = await prisma.events.update({
       where: { id },
       data: {
@@ -223,6 +324,14 @@ export async function deleteEvent(id: number) {
   try {
     const user = await requireAuth();
     requirePermission(user, "calendar.delete");
+    const roleNameLower = (user.role?.name || '').toLowerCase();
+    const isAdmin = Boolean(user.role_id === 1 || roleNameLower.includes('admin'));
+    if (!isAdmin) {
+      const existing = await prisma.events.findUnique({ where: { id }, select: { project_id: true } });
+      if (!existing?.project_id || !(await canAccessProject(user, existing.project_id, 'editor'))) {
+        throw new Error('Forbidden: You do not have permission to delete this event.');
+      }
+    }
     await prisma.events.delete({
       where: { id }
     })
