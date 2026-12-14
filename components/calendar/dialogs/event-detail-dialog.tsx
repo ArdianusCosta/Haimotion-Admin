@@ -173,7 +173,7 @@ export function EventDetailDialog({
     <Sheet open={isOpen} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-[540px] p-0 overflow-hidden flex flex-col border-l border-border/60 bg-background/95 backdrop-blur-xl shadow-2xl z-[60]"
+        className="w-full sm:max-w-[540px] p-0 overflow-hidden flex flex-col border-l border-border/60 bg-background/95 backdrop-blur-xl shadow-2xl z-[101]"
       >
         {/* Header Section */}
         <div className="p-6 pb-4 bg-muted/20 border-b border-border/50 shrink-0">
