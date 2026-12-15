@@ -589,20 +589,22 @@ export function CrmLeadsPage() {
                     {SOURCES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                   </SelectContent>
                 </Select>
-                {formData.source === 'Other' && (
-                  <Input
-                    value={customSource}
-                    onChange={e => setCustomSource(e.target.value)}
-                    placeholder="Ketik sumber lead lainnya..."
-                    className="mt-1.5"
-                    required
-                  />
-                )}
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Estimated Value (IDR)</Label>
                 <Input type="number" value={formData.estimated_value} onChange={e => setFormData({ ...formData, estimated_value: e.target.value })} placeholder="50000000" />
               </div>
+              {formData.source === 'Other' && (
+                <div className="space-y-1.5 col-span-2">
+                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Custom Source *</Label>
+                  <Input
+                    value={customSource}
+                    onChange={e => setCustomSource(e.target.value)}
+                    placeholder="Ketik sumber lead lainnya..."
+                    required
+                  />
+                </div>
+              )}
               <div className="space-y-1.5 col-span-2">
                 <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Assigned Sales / PIC</Label>
                 <LeadAssigneePicker
@@ -661,7 +663,6 @@ export function CrmLeadsPage() {
                   <SelectContent>
                     <SelectItem value="New">New</SelectItem>
                     <SelectItem value="In Progress">In Progress</SelectItem>
-                    <SelectItem value="Converted">Converted</SelectItem>
                     <SelectItem value="Lost">Lost</SelectItem>
                   </SelectContent>
                 </Select>
@@ -674,16 +675,18 @@ export function CrmLeadsPage() {
                     {SOURCES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                   </SelectContent>
                 </Select>
-                {editFormData.source === 'Other' && (
+              </div>
+              {editFormData.source === 'Other' && (
+                <div className="space-y-1.5 col-span-2">
+                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Custom Source *</Label>
                   <Input
                     value={editCustomSource}
                     onChange={e => setEditCustomSource(e.target.value)}
                     placeholder="Ketik sumber lead lainnya..."
-                    className="mt-1.5"
                     required
                   />
-                )}
-              </div>
+                </div>
+              )}
               <div className="space-y-1.5 col-span-2">
                 <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Estimated Value (IDR)</Label>
                 <Input type="number" value={editFormData.estimated_value} onChange={e => setEditFormData({ ...editFormData, estimated_value: e.target.value })} />
@@ -843,29 +846,35 @@ export function CrmLeadsPage() {
                       </span>
                     </div>
 
-                    <div className="flex items-start justify-between gap-3 text-xs py-1">
-                      <span className="text-muted-foreground flex items-center gap-2 shrink-0">
-                        <div className="h-7 w-7 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center">
-                          <User className="h-3.5 w-3.5" />
-                        </div>
-                        Assigned To
-                      </span>
+                    <div className="flex flex-col gap-2.5 text-xs py-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground flex items-center gap-2 shrink-0">
+                          <div className="h-7 w-7 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center">
+                            <User className="h-3.5 w-3.5" />
+                          </div>
+                          Assigned To
+                        </span>
+                        {getLeadAssignedUsers(leadDetails).length === 0 && (
+                          <span className="text-muted-foreground italic">Unassigned</span>
+                        )}
+                      </div>
                       {(() => {
                         const assignedList = getLeadAssignedUsers(leadDetails)
-                        if (assignedList.length === 0) {
-                          return <span className="text-muted-foreground italic">Unassigned</span>
-                        }
+                        if (assignedList.length === 0) return null
                         return (
-                          <div className="flex flex-wrap justify-end gap-1.5">
+                          <div className="flex flex-col gap-1.5 pl-9">
                             {assignedList.map((u: any) => (
-                              <div key={u.id} className="flex items-center gap-1.5 bg-muted/40 px-2.5 py-1 rounded-full border border-border/50">
-                                <Avatar className="h-5 w-5">
+                              <div
+                                key={u.id}
+                                className="flex items-center gap-2 bg-muted/40 px-3 py-1.5 rounded-lg border border-border/50"
+                              >
+                                <Avatar className="h-5 w-5 shrink-0">
                                   <AvatarImage src={u.avatar || ''} />
                                   <AvatarFallback className="text-[10px] bg-primary/20 text-primary">
                                     {u.firstname?.[0]}
                                   </AvatarFallback>
                                 </Avatar>
-                                <span className="font-medium text-foreground text-xs">
+                                <span className="font-medium text-foreground text-xs truncate">
                                   {u.firstname} {u.lastname}
                                 </span>
                               </div>
