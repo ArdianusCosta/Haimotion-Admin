@@ -1,7 +1,7 @@
 'use server'
 
 import prisma from '@/lib/prisma'
-import { requireAuth, requirePermission, canAccessProject } from '@/lib/auth/authorization'
+import { requireAuth, requirePermission, hasPermission, canAccessProject } from '@/lib/auth/authorization'
 import { logActivity } from '@/lib/activity-log'
 
 export async function getProjects() {
@@ -10,7 +10,11 @@ export async function getProjects() {
     requirePermission(user, "projects.view");
     const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
     const roleNameLower = (user.role?.name || '').toLowerCase();
-    const isAdmin = Boolean(user.role_id === 1 || roleNameLower.includes('admin'));
+    const isAdmin = Boolean(
+      user.role_id === 1 ||
+      roleNameLower.includes('admin') ||
+      hasPermission(user, 'projects.delete')
+    );
 
     let projectWhere: any = undefined;
     if (!isAdmin) {
@@ -254,6 +258,13 @@ export async function createProject(data: {
       if (matchedClient) resolvedClientId = matchedClient.id;
     }
 
+    const creatorId = Number(user.id);
+    const managerId = Number(data.manager_id);
+    const memberIdSet = new Set<number>(data.user_ids.map(Number));
+    if (creatorId && creatorId !== managerId) {
+      memberIdSet.add(creatorId);
+    }
+
     const project = await prisma.project_list.create({
       data: {
         name: data.name,
@@ -261,12 +272,13 @@ export async function createProject(data: {
         status: data.status,
         start_date: new Date(data.start_date),
         end_date: new Date(data.end_date),
-        manager_id: data.manager_id,
+        manager_id: managerId,
+        is_archived: false,
         client_name: resolvedClientName,
         client_id: resolvedClientId || null,
         members: {
-          create: data.user_ids.map(uid => ({
-            user_id: Number(uid)
+          create: Array.from(memberIdSet).map(uid => ({
+            user_id: uid
           }))
         }
       }

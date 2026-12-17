@@ -215,11 +215,16 @@ export function CreateProjectPage({ onBack, users: initialUsers = [] }: CreatePr
       }
       return createProject(payload)
     },
-    onSuccess: (res) => {
+    onSuccess: async (res) => {
       if (res.success) {
         toast.success('Project created successfully!')
-        queryClient.invalidateQueries({ queryKey: ['projects'] })
-        queryClient.invalidateQueries({ queryKey: ['crmClients'] })
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['projects'] }),
+          queryClient.invalidateQueries({ queryKey: ['tasksData'] }),
+          queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] }),
+          queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+          queryClient.invalidateQueries({ queryKey: ['crmClients'] }),
+        ])
         onBack()
       } else {
         toast.error(res.error || 'Failed to create project')
