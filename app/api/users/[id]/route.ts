@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs'
 import { requireAuth, requirePermission } from '@/lib/auth/authorization'
 import { logActivity } from '@/lib/activity-log'
 import { cleanUserName, hasResignTag } from '@/lib/utils'
+import { syncUserWithEmployee } from '@/lib/hr/sync-user-employee'
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -68,6 +69,17 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       data: updateData
     })
     
+    await syncUserWithEmployee({
+      id: updatedUser.id,
+      email: updatedUser.email,
+      firstname: updatedUser.firstname,
+      lastname: updatedUser.lastname,
+      jabatan: updatedUser.jabatan,
+      status: updatedUser.status,
+      nik: updatedUser.nik,
+      address: updatedUser.address,
+    }).catch((e) => console.warn('syncUserWithEmployee failed:', e))
+
     await logActivity({
       userId: currentUserId,
       activityType: 'update',
@@ -95,6 +107,17 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       where: { id }
     })
     
+    await syncUserWithEmployee({
+      id: updatedUser.id,
+      email: updatedUser.email,
+      firstname: updatedUser.firstname,
+      lastname: updatedUser.lastname,
+      jabatan: updatedUser.jabatan,
+      status: updatedUser.status,
+      nik: updatedUser.nik,
+      address: updatedUser.address,
+    }).catch((e) => console.warn('syncUserWithEmployee failed:', e))
+
     await logActivity({
       userId: user.id,
       activityType: 'delete',

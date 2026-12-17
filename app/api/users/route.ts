@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs'
 import { requireAuth, requirePermission } from '@/lib/auth/authorization'
 import { logActivity } from '@/lib/activity-log'
 import { cleanUserName, hasResignTag } from '@/lib/utils'
+import { syncUserWithEmployee } from '@/lib/hr/sync-user-employee'
 
 export async function GET(request: Request) {
   try {
@@ -136,6 +137,17 @@ export async function POST(request: Request) {
         updatedAt: new Date(),
       }
     });
+
+    await syncUserWithEmployee({
+      id: newUser.id,
+      email: newUser.email,
+      firstname: newUser.firstname,
+      lastname: newUser.lastname,
+      jabatan: newUser.jabatan,
+      status: newUser.status,
+      nik: newUser.nik,
+      address: newUser.address,
+    }).catch((e) => console.warn('syncUserWithEmployee failed:', e))
 
     await logActivity({
       userId: user.id,

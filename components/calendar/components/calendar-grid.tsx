@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { cleanHtmlText } from '../dialogs/event-detail-dialog'
+import { getIndonesianHoliday, isSundayDateStr } from '../holidays-id'
 
 type CalendarGridProps = {
   view: 'Month' | 'Week' | 'Day'
@@ -99,7 +100,7 @@ export function CalendarGrid({
         {/* Days of Week Header */}
         <div className={`grid border-b border-border bg-muted/30 ${view === 'Day' ? 'grid-cols-1' : 'grid-cols-7'}`}>
           {['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'].filter((_, i) => view === 'Day' ? i === currentDate.getDay() : true).map((day) => (
-            <div key={day} className="border-r border-border py-2.5 text-center text-xs font-semibold text-muted-foreground last:border-0 select-none">
+            <div key={day} className={`border-r border-border py-2.5 text-center text-xs font-semibold last:border-0 select-none ${day === 'Minggu' ? 'text-rose-500' : 'text-muted-foreground'}`}>
               <span className="hidden sm:inline">{day}</span>
               <span className="sm:hidden">{day.substring(0, 3)}</span>
             </div>
@@ -117,23 +118,50 @@ export function CalendarGrid({
             const maxVisible = view === 'Month' ? (totalEvents <= 3 ? 3 : 2) : 10
             const visibleEvents = day.events?.slice(0, maxVisible) || []
             const hiddenCount = totalEvents > maxVisible ? totalEvents - maxVisible : 0
+            const holidayName = day.isCurrentMonth ? getIndonesianHoliday(day.dateStr) : null
+            const isSunday = day.isCurrentMonth && isSundayDateStr(day.dateStr)
+            const isRedDate = Boolean(holidayName || isSunday)
 
             return (
               <div 
                 key={day.id} 
                 onDragOver={handleDragOver}
                 onDrop={(e) => day.isCurrentMonth && day.dateStr && handleDrop(e, day.dateStr)}
-                className={`bg-card p-1.5 sm:p-2 transition-colors group relative flex flex-col ${
+                className={`p-1.5 sm:p-2 transition-colors group relative flex flex-col ${
                   view === 'Month' ? 'min-h-[110px]' : 'min-h-[400px]'
-                } ${!day.isCurrentMonth ? 'bg-muted/20 opacity-60' : 'hover:bg-muted/10'}`}
+                } ${
+                  !day.isCurrentMonth
+                    ? 'bg-muted/20 opacity-60'
+                    : holidayName
+                      ? 'bg-rose-500/15 hover:bg-rose-500/20'
+                      : isSunday
+                        ? 'bg-rose-500/[0.06] hover:bg-rose-500/10'
+                        : 'bg-card hover:bg-muted/10'
+                }`}
               >
                 {/* Day Header (Number & Add Button) */}
-                <div className="flex items-center justify-between mb-1 select-none">
-                  <span className={`flex size-6 items-center justify-center rounded-full text-xs font-semibold transition-all
-                    ${day.isToday ? 'bg-primary text-primary-foreground shadow-xs' : !day.isCurrentMonth ? 'text-muted-foreground/60' : 'text-foreground'}`}
-                  >
-                    {day.number}
-                  </span>
+                <div className="flex items-center justify-between mb-1 select-none gap-1">
+                  <div className="flex items-center gap-1 min-w-0">
+                    <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-all
+                      ${day.isToday
+                        ? (isRedDate ? 'bg-rose-600 text-white shadow-xs' : 'bg-primary text-primary-foreground shadow-xs')
+                        : !day.isCurrentMonth
+                          ? 'text-muted-foreground/60'
+                          : isRedDate
+                            ? 'text-rose-500 font-bold'
+                            : 'text-foreground'}`}
+                    >
+                      {day.number}
+                    </span>
+                    {holidayName && (
+                      <span
+                        title={holidayName}
+                        className="truncate rounded px-1.5 py-0.5 text-[9px] font-semibold bg-rose-500/20 text-rose-500 border border-rose-500/30"
+                      >
+                        {holidayName}
+                      </span>
+                    )}
+                  </div>
                   {day.isCurrentMonth && day.dateStr && (
                     <button 
                       onClick={(e) => { e.stopPropagation(); openEventDialog(undefined, day.dateStr!); }}

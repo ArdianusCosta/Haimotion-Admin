@@ -46,6 +46,9 @@ import {
   Mail,
   CreditCard,
   IdCard,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import { formatRupiah } from '@/lib/currency';
 import { toast } from 'sonner';
@@ -135,6 +138,8 @@ function parseExcelRowToEmployee(raw: Record<string, unknown>) {
 export function EmployeesPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [sortBy, setSortBy] = useState<'name' | 'department' | 'position' | 'status' | 'employeeCode' | 'thp'>('name');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
   const { data: allEmployees = [], isLoading } = useEmployees();
   const createMutation = useCreateEmployee();
   const updateMutation = useUpdateEmployee();
@@ -159,7 +164,7 @@ export function EmployeesPage() {
 
   const filteredEmployees = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return (allEmployees as Employee[]).filter(emp => {
+    const list = (allEmployees as Employee[]).filter(emp => {
       if (statusFilter !== 'All' && emp.status !== statusFilter) return false;
       if (!q) return true;
       return [
@@ -177,7 +182,32 @@ export function EmployeesPage() {
         .filter(Boolean)
         .some(val => String(val).toLowerCase().includes(q));
     });
-  }, [allEmployees, searchTerm, statusFilter]);
+
+    return [...list].sort((a, b) => {
+      if (sortBy === 'thp') {
+        const diff = (Number(a.thp) || 0) - (Number(b.thp) || 0);
+        return sortDir === 'asc' ? diff : -diff;
+      }
+      const valA = String(a[sortBy] || '').toLowerCase();
+      const valB = String(b[sortBy] || '').toLowerCase();
+      const cmp = valA.localeCompare(valB, 'id');
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+  }, [allEmployees, searchTerm, statusFilter, sortBy, sortDir]);
+
+  const toggleSort = (col: typeof sortBy) => {
+    if (sortBy === col) {
+      setSortDir(prev => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(col);
+      setSortDir('asc');
+    }
+  };
+
+  const renderSortIcon = (col: typeof sortBy) => {
+    if (sortBy !== col) return <ArrowUpDown className="h-3 w-3 opacity-40" />;
+    return sortDir === 'asc' ? <ArrowUp className="h-3 w-3 text-primary" /> : <ArrowDown className="h-3 w-3 text-primary" />;
+  };
 
   const handleOpenAdd = () => {
     setEditingEmployee(null);
@@ -394,6 +424,24 @@ export function EmployeesPage() {
           />
         </div>
         <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+          <select
+            value={`${sortBy}:${sortDir}`}
+            onChange={e => {
+              const [col, dir] = e.target.value.split(':') as [typeof sortBy, 'asc' | 'desc'];
+              setSortBy(col);
+              setSortDir(dir);
+            }}
+            className="h-8 rounded-full border border-border bg-card px-3 text-xs font-medium text-foreground"
+          >
+            <option value="name:asc">Sort: Nama (A-Z)</option>
+            <option value="name:desc">Sort: Nama (Z-A)</option>
+            <option value="department:asc">Sort: Divisi (A-Z)</option>
+            <option value="position:asc">Sort: Jabatan (A-Z)</option>
+            <option value="status:asc">Sort: Status (A-Z)</option>
+            <option value="employeeCode:asc">Sort: ID Karyawan (A-Z)</option>
+            <option value="thp:desc">Sort: THP Tertinggi</option>
+            <option value="thp:asc">Sort: THP Terendah</option>
+          </select>
           {STATUS_TABS.map(tab => (
             <button
               key={tab}
@@ -421,11 +469,21 @@ export function EmployeesPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="whitespace-nowrap px-3 text-xs">ID</TableHead>
-                <TableHead className="whitespace-nowrap px-3 text-xs">Nama & Panggilan</TableHead>
-                <TableHead className="whitespace-nowrap px-3 text-xs">Divisi & Jabatan</TableHead>
-                <TableHead className="whitespace-nowrap px-3 text-xs">Status</TableHead>
-                <TableHead className="whitespace-nowrap px-3 text-xs">THP</TableHead>
+                <TableHead className="whitespace-nowrap px-3 text-xs cursor-pointer select-none" onClick={() => toggleSort('employeeCode')}>
+                  <span className="inline-flex items-center gap-1">ID {renderSortIcon('employeeCode')}</span>
+                </TableHead>
+                <TableHead className="whitespace-nowrap px-3 text-xs cursor-pointer select-none" onClick={() => toggleSort('name')}>
+                  <span className="inline-flex items-center gap-1">Nama & Panggilan {renderSortIcon('name')}</span>
+                </TableHead>
+                <TableHead className="whitespace-nowrap px-3 text-xs cursor-pointer select-none" onClick={() => toggleSort('department')}>
+                  <span className="inline-flex items-center gap-1">Divisi & Jabatan {renderSortIcon('department')}</span>
+                </TableHead>
+                <TableHead className="whitespace-nowrap px-3 text-xs cursor-pointer select-none" onClick={() => toggleSort('status')}>
+                  <span className="inline-flex items-center gap-1">Status {renderSortIcon('status')}</span>
+                </TableHead>
+                <TableHead className="whitespace-nowrap px-3 text-xs cursor-pointer select-none" onClick={() => toggleSort('thp')}>
+                  <span className="inline-flex items-center gap-1">THP {renderSortIcon('thp')}</span>
+                </TableHead>
                 <TableHead className="whitespace-nowrap px-3 text-xs">Kontak</TableHead>
                 <TableHead className="whitespace-nowrap px-3 text-xs text-right">Actions</TableHead>
               </TableRow>

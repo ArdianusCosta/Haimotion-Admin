@@ -1,7 +1,9 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Search, Plus, Users as UsersIcon, UserCheck, UserMinus, UserX } from 'lucide-react'
+import { Search, Plus, RefreshCw, Users as UsersIcon, UserCheck, UserMinus, UserX } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { useLanguage } from '@/components/language-provider'
 import { User } from '@/types/user'
 import { useUsers, useRoles } from '@/hooks/use-users'
@@ -12,6 +14,8 @@ import { UserStatusDialog } from '@/components/users/dialogs/user-status-dialog'
 
 export function UsersPage() {
   const { t } = useLanguage()
+  const queryClient = useQueryClient()
+  const [isSyncing, setIsSyncing] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [roleFilter, setRoleFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -76,13 +80,37 @@ export function UsersPage() {
           <h1 className="text-xl font-semibold tracking-tight text-foreground">{t('User Management')}</h1>
           <p className="text-sm text-muted-foreground">{t('Manage all registered users from the database.')}</p>
         </div>
-        <button 
-          onClick={openAddModal}
-          className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-        >
-          <Plus className="size-4" />
-          {t('Add User')}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={isSyncing}
+            onClick={async () => {
+              setIsSyncing(true)
+              try {
+                const res = await fetch('/api/users/sync-employees', { method: 'POST' })
+                const json = await res.json()
+                if (!res.ok) throw new Error(json?.error || 'Sync failed')
+                queryClient.invalidateQueries({ queryKey: ['users'] })
+                toast.success(`Sync selesai: ${json.linkedCount} akun terhubung, ${json.updatedUsersCount} profil diperbarui.`)
+              } catch (err: any) {
+                toast.error(err?.message || 'Gagal sinkronisasi employee')
+              } finally {
+                setIsSyncing(false)
+              }
+            }}
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-border bg-background px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+          >
+            <RefreshCw className={`size-4 ${isSyncing ? 'animate-spin' : ''}`} />
+            {isSyncing ? 'Syncing...' : 'Sync Employees'}
+          </button>
+          <button 
+            onClick={openAddModal}
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            <Plus className="size-4" />
+            {t('Add User')}
+          </button>
+        </div>
       </header>
 
       <div className="flex-1 overflow-auto p-6">

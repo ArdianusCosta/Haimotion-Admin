@@ -245,9 +245,26 @@ export function KanbanTaskDialog() {
         {selectedTask && (
           <>
             <DialogHeader className="shrink-0 pb-3 border-b border-border/50">
-              <div className="flex items-center justify-between pr-8">
-                <span className={`rounded-md px-2.5 py-0.5 text-[10px] font-medium ${selectedTask.tagColor}`}>{selectedTask.tag}</span>
-                <span className="text-xs text-muted-foreground">Created {selectedTask.date}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`rounded-md px-2.5 py-0.5 text-[10px] font-medium ${selectedTask.tagColor}`}>{selectedTask.tag}</span>
+                  {(selectedTask as any).projectName && (
+                    <span className="rounded-md bg-muted px-2.5 py-0.5 text-[10px] font-medium text-foreground">
+                      {(selectedTask as any).projectName}
+                    </span>
+                  )}
+                  {(selectedTask as any).priority && (
+                    <span className="rounded-md bg-amber-500/15 text-amber-500 px-2.5 py-0.5 text-[10px] font-medium">
+                      {(selectedTask as any).priority}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                  {(selectedTask as any).endDate && (
+                    <span>Due: {new Date((selectedTask as any).endDate).toLocaleDateString('id-ID')}</span>
+                  )}
+                  <span>Created {selectedTask.date}</span>
+                </div>
               </div>
               <DialogTitle className="text-xl font-bold tracking-tight mt-1.5">{selectedTask.title}</DialogTitle>
             </DialogHeader>
@@ -256,10 +273,10 @@ export function KanbanTaskDialog() {
               {/* LEFT COLUMN: Description + Attachments + (Status & Assignees at bottom) */}
               <div className="flex flex-col gap-4 h-full min-h-0 overflow-y-auto pr-1">
                 {/* Description */}
-                <div className="flex flex-col gap-1.5 shrink-0">
+                <div className="flex flex-col gap-1.5 shrink-0 min-w-0">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Description</h3>
-                  <div className="rounded-xl border border-border/50 bg-muted/20 p-3 max-h-[140px] overflow-y-auto">
-                    <p className="text-xs leading-relaxed text-foreground/90 whitespace-pre-wrap select-text">
+                  <div className="rounded-xl border border-border/50 bg-muted/20 p-3 max-h-[140px] overflow-y-auto overflow-x-hidden">
+                    <p className="text-xs leading-relaxed text-foreground/90 whitespace-pre-wrap break-words [overflow-wrap:anywhere] select-text">
                       {selectedTask.description || <span className="text-muted-foreground italic">No description provided.</span>}
                     </p>
                   </div>

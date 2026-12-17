@@ -60,13 +60,16 @@ export async function POST(req: Request) {
     if (threadId && messages.length > 0) {
       const latestMessage = messages[messages.length - 1];
       if (latestMessage.role === 'user') {
+        const attachmentNote = Array.isArray(latestMessage.attachments) && latestMessage.attachments.length > 0
+          ? `\n[Attachments: ${latestMessage.attachments.map((a: any) => a.name).join(', ')}]`
+          : '';
         try {
           await prisma.ai_chat_history.create({
             data: {
               thread_id: threadId,
               user_id: uid,
               role: 'user',
-              content: latestMessage.content
+              content: `${latestMessage.content || ''}${attachmentNote}`.trim()
             }
           });
         } catch(e) {
@@ -75,10 +78,29 @@ export async function POST(req: Request) {
       }
     }
 
-    const contents = messages.map((msg: any) => ({
-      role: msg.role === 'user' ? 'user' : 'model',
-      parts: [{ text: msg.content }]
-    }));
+    const TEXT_EXT_RE = /\.(txt|csv|json|md|ts|tsx|js|jsx|py|sql|log|xml|yaml|yml|html|css)$/i;
+    const contents = messages.map((msg: any) => {
+      const parts: any[] = [{ text: msg.content || '' }];
+      if (Array.isArray(msg.attachments)) {
+        for (const att of msg.attachments) {
+          if (!att?.base64 || !att?.mimeType) continue;
+          if (att.mimeType.startsWith('text/') || att.mimeType === 'application/json' || TEXT_EXT_RE.test(att.name || '')) {
+            try {
+              const decoded = Buffer.from(att.base64, 'base64').toString('utf8');
+              parts.push({ text: `\n\n[Attached File: ${att.name}]\n${decoded.slice(0, 60000)}` });
+            } catch {
+              parts.push({ inline_data: { mime_type: att.mimeType, data: att.base64 } });
+            }
+          } else {
+            parts.push({ inline_data: { mime_type: att.mimeType, data: att.base64 } });
+          }
+        }
+      }
+      return {
+        role: msg.role === 'user' ? 'user' : 'model',
+        parts,
+      };
+    });
 
     let userContext = "the user";
     if (user.firstname) {

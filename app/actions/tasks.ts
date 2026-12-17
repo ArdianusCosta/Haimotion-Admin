@@ -95,8 +95,9 @@ export async function getTasksData() {
 
     const projects = await prisma.project_list.findMany({
       where: isAdmin
-        ? undefined
+        ? { is_archived: false }
         : {
+            is_archived: false,
             OR: [
               { manager_id: uid },
               { members: { some: { user_id: uid } } },
@@ -106,6 +107,9 @@ export async function getTasksData() {
       orderBy: { date_created: 'desc' },
       include: { members: true }
     })
+
+    const activeProjectIds = new Set(projects.map(p => p.id))
+    const visibleTasks = tasks.filter(t => activeProjectIds.has(t.project_id))
     
     const users = await prisma.user.findMany({
       where: { status: { not: 'resign' } },
@@ -162,7 +166,7 @@ export async function getTasksData() {
       }
     })
 
-    const formattedTasks = tasks.map(task => {
+    const formattedTasks = visibleTasks.map(task => {
       const assignedIds = Array.from(new Set([
         ...task.assignees.map(a => a.user_id),
         ...(task.user_id ? [task.user_id] : [])

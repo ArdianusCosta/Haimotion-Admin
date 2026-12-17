@@ -38,7 +38,15 @@ function stripHtml(html: string | null) {
 
 export async function getKanbanTasks() {
   try {
+    const activeProjects = await prisma.project_list.findMany({
+      where: { is_archived: false },
+      select: { id: true, name: true },
+    })
+    const activeProjectMap = new Map(activeProjects.map(p => [p.id, p.name]))
+    const activeProjectIds = activeProjects.map(p => p.id)
+
     const tasks = await prisma.task_list.findMany({
+      where: activeProjectIds.length > 0 ? { project_id: { in: activeProjectIds } } : { id: -1 },
       orderBy: { date_created: 'desc' },
       include: { assignees: true }
     })
@@ -59,8 +67,11 @@ export async function getKanbanTasks() {
     })
     
     const formattedTasks = tasks.map(task => {
-      const assignedIds = task.assignees.map(a => a.user_id)
-      const assignees = users.filter(u => assignedIds.includes(u.id))
+      const assignedIds = Array.from(new Set([
+        ...task.assignees.map(a => a.user_id),
+        ...(task.user_id ? [task.user_id] : [])
+      ]))
+      const assignees = users.filter(u => assignedIds.includes(Number(u.id)))
       
       const comments = commentsCount.find(c => c.task_id === task.id)?._count.id || 0
       const attachments = attachmentsCount.find(c => c.task_id === task.id)?._count.id || 0
@@ -68,15 +79,23 @@ export async function getKanbanTasks() {
       return {
         id: task.id.toString(),
         dbId: task.id,
+        projectId: task.project_id,
+        projectName: activeProjectMap.get(task.project_id) || 'Unknown Project',
         title: task.task,
         description: stripHtml(task.description),
         status: task.status ?? 1,
+        priority: task.priority || null,
+        platform: task.platform || null,
+        contentPillar: task.content_pillar || null,
+        link: task.link || null,
+        startDate: task.start_date ? task.start_date.toISOString() : null,
+        endDate: task.end_date ? task.end_date.toISOString() : null,
         tag: task.content_pillar || task.platform || 'General',
         tagColor: getTagColor(task.content_pillar || task.platform),
         assignees: assignees.map(a => ({
-          name: `${a.firstname} ${a.lastname}`,
-          initials: `${a.firstname[0] || ''}${a.lastname[0] || ''}`.toUpperCase(),
-          id: a.id,
+          name: `${a.firstname} ${a.lastname || ''}`.trim(),
+          initials: `${a.firstname?.[0] || ''}${a.lastname?.[0] || ''}`.toUpperCase(),
+          id: Number(a.id),
           avatar: a.avatar
         })),
         comments,

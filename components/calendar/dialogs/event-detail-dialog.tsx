@@ -238,8 +238,8 @@ export function EventDetailDialog({
               Deskripsi & Catatan
             </div>
             {cleanedDesc ? (
-              <div className="rounded-lg bg-background/60 border border-border/40 p-3 max-h-[360px] overflow-y-auto custom-scrollbar">
-                <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap break-words">
+              <div className="rounded-lg bg-background/60 border border-border/40 p-3 max-h-[360px] overflow-y-auto overflow-x-hidden custom-scrollbar">
+                <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                   {cleanedDesc}
                 </p>
               </div>

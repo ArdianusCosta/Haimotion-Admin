@@ -162,9 +162,18 @@ function renderMarkdown(content: string, onImageClick?: (src: string) => void) {
   })
 }
 
+type AiAttachment = {
+  name: string
+  mimeType: string
+  size: number
+  base64: string
+  previewUrl?: string
+}
+
 function useChat() {
-  const [messages, setMessages] = useState<{role: 'user' | 'assistant', content: string}[]>([])
+  const [messages, setMessages] = useState<{role: 'user' | 'assistant', content: string, attachments?: AiAttachment[]}[]>([])
   const [input, setInput] = useState('')
+  const [attachments, setAttachments] = useState<AiAttachment[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [adminData, setAdminData] = useState<any>(null)
   const [customApiKey, setCustomApiKey] = useState('')
@@ -260,13 +269,20 @@ function useChat() {
 
   const handleSubmit = async (e?: any, overrideInput?: string) => {
     if (e) e.preventDefault()
-    const textToSend = overrideInput !== undefined ? overrideInput : input;
-    if (!textToSend.trim()) return
+    const rawText = overrideInput !== undefined ? overrideInput : input;
+    const currentAttachments = overrideInput !== undefined ? [] : attachments;
+    if (!rawText.trim() && currentAttachments.length === 0) return
 
-    const userMessage = { role: 'user' as const, content: textToSend }
+    const textToSend = rawText.trim() || 'Tolong analisis file yang saya lampirkan.';
+    const userMessage = {
+      role: 'user' as const,
+      content: textToSend,
+      attachments: currentAttachments.length > 0 ? currentAttachments : undefined,
+    }
     const newMessages = [...messages, userMessage]
     setMessages(newMessages)
     setInput('')
+    setAttachments([])
     setIsLoading(true)
 
     let currentThreadId = activeThreadId;
@@ -373,11 +389,12 @@ function useChat() {
     setMessages([])
   }
 
-  return { messages, input, handleInputChange, handleSubmit, isLoading, setMessages, setInput, stop, clearChat, threads, activeThreadId, loadThread, createNewChat, updateThread, deleteThread, customApiKey, setCustomApiKey }
+  return { messages, input, attachments, setAttachments, handleInputChange, handleSubmit, isLoading, setMessages, setInput, stop, clearChat, threads, activeThreadId, loadThread, createNewChat, updateThread, deleteThread, customApiKey, setCustomApiKey }
 }
 
 export function AiPage() {
-  const { messages, input, handleInputChange, handleSubmit, isLoading, setMessages, setInput, stop, clearChat, threads, activeThreadId, loadThread, createNewChat, updateThread, deleteThread, customApiKey, setCustomApiKey } = useChat()
+  const { messages, input, attachments, setAttachments, handleInputChange, handleSubmit, isLoading, setMessages, setInput, stop, clearChat, threads, activeThreadId, loadThread, createNewChat, updateThread, deleteThread, customApiKey, setCustomApiKey } = useChat()
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const isTyping = isLoading;
 
@@ -411,9 +428,50 @@ export function AiPage() {
     return () => document.removeEventListener('click', handleClickOutside);
   }, []);
 
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    const maxBytes = 10 * 1024 * 1024; // 10 MB per file
+    const added: AiAttachment[] = [];
+
+    for (const file of files.slice(0, 4 - attachments.length)) {
+      if (file.size > maxBytes) continue;
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || '');
+          resolve(result.includes(',') ? result.split(',')[1] : result);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      added.push({
+        name: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        size: file.size,
+        base64,
+        previewUrl: file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined,
+      });
+    }
+
+    if (added.length > 0) {
+      setAttachments((prev) => [...prev, ...added].slice(0, 4));
+    }
+    e.target.value = '';
+  };
+
+  const removeAttachment = (index: number) => {
+    setAttachments((prev) => {
+      const target = prev[index];
+      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((_, idx) => idx !== index);
+    });
+  };
+
   const handleSend = (e?: React.FormEvent) => {
     if (e) e.preventDefault()
-    if (!input.trim()) return
+    if (!input.trim() && attachments.length === 0) return
     handleSubmit(e as any)
   }
 
@@ -693,8 +751,46 @@ export function AiPage() {
         {/* Input Area */}
         <div className="border-t border-border bg-background p-4 sm:p-6">
           <form onSubmit={handleSend} className="mx-auto max-w-3xl">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept="image/*,.pdf,.txt,.csv,.json,.md,.ts,.tsx,.js,.jsx,.py,.sql,.log"
+              className="hidden"
+              onChange={handleFileChange}
+            />
+            {attachments.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-2">
+                {attachments.map((att, idx) => (
+                  <div
+                    key={`${att.name}-${idx}`}
+                    className="flex items-center gap-2 rounded-xl border border-border bg-card px-2.5 py-1.5 text-xs"
+                  >
+                    {att.previewUrl ? (
+                      <img src={att.previewUrl} alt={att.name} className="size-6 rounded object-cover" />
+                    ) : (
+                      <FileText className="size-4 text-primary shrink-0" />
+                    )}
+                    <span className="max-w-[160px] truncate text-foreground">{att.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => removeAttachment(idx)}
+                      className="text-muted-foreground hover:text-destructive"
+                      title="Hapus lampiran"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="relative flex items-center overflow-hidden rounded-2xl border border-border bg-card shadow-sm focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50">
-              <button type="button" className="flex h-12 w-12 items-center justify-center text-muted-foreground hover:text-foreground">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                title="Lampirkan file atau gambar"
+                className="flex h-12 w-12 items-center justify-center text-muted-foreground hover:text-foreground"
+              >
                 <Paperclip className="size-5" />
               </button>
               
@@ -713,7 +809,7 @@ export function AiPage() {
               ) : (
                 <button 
                   type="submit"
-                  disabled={!input.trim()}
+                  disabled={!input.trim() && attachments.length === 0}
                   className="mr-2 flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-opacity disabled:opacity-50"
                 >
                   <Send className="size-4" />
