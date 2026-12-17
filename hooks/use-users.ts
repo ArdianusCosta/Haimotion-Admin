@@ -38,7 +38,10 @@ export function useSaveUser(editingUserId?: number, onSuccess?: () => void) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       })
-      if (!res.ok) throw new Error('Failed to save')
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData?.error || 'Failed to save')
+      }
       return res.json()
     },
     onSuccess: () => {

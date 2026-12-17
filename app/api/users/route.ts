@@ -1,3 +1,4 @@
+import crypto from 'crypto'
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
@@ -83,6 +84,15 @@ export async function POST(request: Request) {
     requirePermission(user, 'users.create');
     
     const data = await request.json()
+    const email = String(data.email || '').trim().toLowerCase()
+    if (!email || !data.firstname?.trim()) {
+      return NextResponse.json({ error: 'First name and email are required' }, { status: 400 })
+    }
+
+    const existingUser = await prisma.user.findUnique({ where: { email }, select: { id: true } })
+    if (existingUser) {
+      return NextResponse.json({ error: `Email ${email} is already registered` }, { status: 409 })
+    }
     
     // Default password if not provided
     const password = data.password || 'password123'
@@ -94,17 +104,19 @@ export async function POST(request: Request) {
     const hasResign = hasResignTag(data.firstname) || hasResignTag(data.lastname)
     const cleanedFirstname = cleanUserName(data.firstname)
     const cleanedLastname = cleanUserName(data.lastname || '')
+    const fullName = `${cleanedFirstname} ${cleanedLastname}`.trim()
     const userStatus = data.status || (hasResign ? 'resign' : 'active')
     
     const newUser = await prisma.user.create({
       data: {
         firstname: cleanedFirstname,
         lastname: cleanedLastname,
+        name: fullName,
         jabatan: data.jabatan?.trim() || null,
-        email: data.email,
+        email,
         notification_email: data.notification_email || null,
         password: hashedPassword,
-        role_id: data.role_id ? parseInt(data.role_id) : null,
+        role_id: data.role_id ? parseInt(data.role_id, 10) : null,
         avatar: avatar,
         nik: data.nik || null,
         address: data.address || null,
@@ -116,9 +128,9 @@ export async function POST(request: Request) {
     await prisma.account.create({
       data: {
         id: crypto.randomUUID(),
-        accountId: newUser.id.toString(),
+        accountId: String(newUser.id),
         providerId: 'credential',
-        userId: newUser.id,
+        userId: Number(newUser.id),
         password: hashedPassword,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -132,8 +144,18 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json(newUser, { status: 201 })
-  } catch (error) {
+  } catch (error: any) {
     console.error('Error creating user:', error)
-    return NextResponse.json({ error: 'Failed to create user' }, { status: 500 })
+    const msg = String(error?.message || '')
+    if (msg.includes('Unauthorized')) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (msg.includes('Forbidden')) {
+      return NextResponse.json({ error: msg }, { status: 403 })
+    }
+    if (error?.code === 'P2002') {
+      return NextResponse.json({ error: 'Email already exists' }, { status: 409 })
+    }
+    return NextResponse.json({ error: msg || 'Failed to create user' }, { status: 500 })
   }
 }
