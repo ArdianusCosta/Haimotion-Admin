@@ -299,7 +299,7 @@ export function ProjectDetailInspector({ project }: ProjectDetailInspectorProps)
 
                   return (
                     <div key={m.id} className="flex items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2 truncate">
+                      <div className="flex items-center gap-2 min-w-0 pl-0.5">
                         <Avatar className="size-6 shrink-0 ring-1 ring-border">
                           <AvatarImage src={m.avatar} alt={m.name} />
                           <AvatarFallback className="text-[9px] bg-primary/10 text-primary font-bold">

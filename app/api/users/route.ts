@@ -24,6 +24,7 @@ export async function GET(request: Request) {
       whereClause.OR = [
         { firstname: { contains: search } },
         { lastname: { contains: search } },
+        { jabatan: { contains: search } },
         { email: { contains: search } }
       ]
     }
@@ -99,6 +100,7 @@ export async function POST(request: Request) {
       data: {
         firstname: cleanedFirstname,
         lastname: cleanedLastname,
+        jabatan: data.jabatan?.trim() || null,
         email: data.email,
         notification_email: data.notification_email || null,
         password: hashedPassword,

@@ -211,7 +211,13 @@ export function TasksProvider({ children, mode = 'all' }: { children: React.Reac
       queryClient.setQueryData(['tasksData'], context?.previousData)
       toast.error('Failed to update status')
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['tasksData'] })
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['tasksData'] })
+      queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
+      queryClient.invalidateQueries({ queryKey: ['projects'] })
+      queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    }
   })
 
   const changeStatusMutation = useMutation({
@@ -243,7 +249,13 @@ export function TasksProvider({ children, mode = 'all' }: { children: React.Reac
       queryClient.setQueryData(['tasksData'], context?.previousData)
       toast.error('Failed to update status')
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['tasksData'] })
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['tasksData'] })
+      queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
+      queryClient.invalidateQueries({ queryKey: ['projects'] })
+      queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    }
   })
 
   const saveTaskMutation = useMutation({
@@ -257,6 +269,10 @@ export function TasksProvider({ children, mode = 'all' }: { children: React.Reac
         toast.success(res.isUpdate ? 'Task updated' : 'Task created')
         setTaskDialogOpen(false)
         queryClient.refetchQueries({ queryKey: ['tasksData'] })
+        queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
+        queryClient.invalidateQueries({ queryKey: ['projects'] })
+        queryClient.invalidateQueries({ queryKey: ['calendar'] })
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       } else {
         toast.error(res.error || 'Failed to save task')
       }
@@ -271,6 +287,10 @@ export function TasksProvider({ children, mode = 'all' }: { children: React.Reac
         toast.success('Task deleted')
         setTaskDetailsOpen(false)
         queryClient.invalidateQueries({ queryKey: ['tasksData'] })
+        queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
+        queryClient.invalidateQueries({ queryKey: ['projects'] })
+        queryClient.invalidateQueries({ queryKey: ['calendar'] })
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       } else {
         toast.error(res.error || 'Failed to delete task')
       }

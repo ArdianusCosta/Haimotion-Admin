@@ -31,6 +31,7 @@ function TasksContent() {
     status: 1,
     projectId: 0,
     assignees: [] as number[],
+    startDate: '',
     dueDate: '',
     referenceLinks: ''
   })
@@ -43,6 +44,7 @@ function TasksContent() {
       status: 1,
       projectId: selectedProjectId || projects[0]?.id || 0,
       assignees: mode === 'my-tasks' && currentUserId > 0 ? [currentUserId] : [],
+      startDate: new Date().toLocaleDateString('en-CA'),
       dueDate: '',
       referenceLinks: ''
     })
@@ -59,6 +61,7 @@ function TasksContent() {
         status: res.task.status,
         projectId: res.task.projectId,
         assignees: res.task.assignees,
+        startDate: res.task.startDate || '',
         dueDate: res.task.dueDate,
         referenceLinks: res.task.referenceLinks || ''
       })
@@ -71,6 +74,7 @@ function TasksContent() {
         status: task.status,
         projectId: task.projectId,
         assignees: assigneeIds,
+        startDate: task.startDate ? task.startDate.split('T')[0] : '',
         dueDate: task.dueDate ? task.dueDate.split('T')[0] : '',
         referenceLinks: task.referenceLinks || ''
       })
@@ -84,6 +88,10 @@ function TasksContent() {
       toast.error("Please select a project")
       return
     }
+    if (formData.startDate && formData.dueDate && formData.startDate > formData.dueDate) {
+      toast.error("Start date cannot be after due date")
+      return
+    }
     
     saveTaskMutation.mutate({
       id: formData.id || undefined,
@@ -92,6 +100,7 @@ function TasksContent() {
       status: formData.status,
       assignees: formData.assignees,
       projectId: formData.projectId,
+      startDate: formData.startDate,
       dueDate: formData.dueDate,
       referenceLinks: formData.referenceLinks
     })

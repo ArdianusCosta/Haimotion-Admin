@@ -43,6 +43,10 @@ export function useSaveUser(editingUserId?: number, onSuccess?: () => void) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
+      queryClient.invalidateQueries({ queryKey: ['tasksData'] })
+      queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
+      queryClient.invalidateQueries({ queryKey: ['projects'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       if (onSuccess) onSuccess()
       toast.success(editingUserId ? t("User updated successfully!") : t("User created successfully!"))
     },
@@ -64,6 +68,10 @@ export function useDeleteUser(onSuccess?: () => void) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
+      queryClient.invalidateQueries({ queryKey: ['tasksData'] })
+      queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
+      queryClient.invalidateQueries({ queryKey: ['projects'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       if (onSuccess) onSuccess()
       toast.success(t("User deleted successfully!"))
     },
@@ -90,6 +98,10 @@ export function useUpdateUserStatus(onSuccess?: () => void) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
+      queryClient.invalidateQueries({ queryKey: ['tasksData'] })
+      queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
+      queryClient.invalidateQueries({ queryKey: ['projects'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
       if (onSuccess) onSuccess()
       toast.success(t("User status updated successfully!"))
     },

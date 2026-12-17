@@ -19,6 +19,7 @@ export interface Task {
   referenceLinks?: string | null;
   commentCount?: number;
   assignees: TaskAssignee[];
+  startDate?: string | null;
   dueDate?: string | null;
   tag?: string;
   tagColor?: string;

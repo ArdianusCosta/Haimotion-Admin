@@ -82,7 +82,12 @@ export function UserTable({ users, isLoading, pagination, page, setPage, onEdit,
                 return (
                   <tr key={user.id} className="transition-colors hover:bg-muted/50 group">
                     <td className="px-5 py-3 text-muted-foreground">{(page - 1) * pagination.limit + index + 1}</td>
-                    <td className="px-5 py-3 font-medium text-foreground">{user.firstname} {user.lastname}</td>
+                    <td className="px-5 py-3 font-medium text-foreground">
+                      <div>{[user.firstname, user.lastname].filter(Boolean).join(' ')}</div>
+                      {user.jabatan && (
+                        <div className="text-xs font-normal text-muted-foreground">{user.jabatan}</div>
+                      )}
+                    </td>
                     <td className="px-5 py-3 text-muted-foreground">{user.email}</td>
                     <td className="px-5 py-3">
                       <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${roleColor.bg} ${roleColor.text}`}>

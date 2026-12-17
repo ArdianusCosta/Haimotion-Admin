@@ -33,6 +33,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       }
       updateData.lastname = cleanUserName(data.lastname)
     }
+    if (data.jabatan !== undefined) updateData.jabatan = data.jabatan?.trim() || null
     if (data.email !== undefined) updateData.email = data.email
     if (data.notification_email !== undefined) updateData.notification_email = data.notification_email
     if (data.password) {

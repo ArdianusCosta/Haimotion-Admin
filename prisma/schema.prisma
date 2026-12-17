@@ -12,6 +12,7 @@ model User {
   id                      Int                      @id @default(autoincrement())
   firstname               String                   @db.VarChar(200)
   lastname                String                   @db.VarChar(200)
+  jabatan                 String?                  @db.VarChar(200)
   email                   String                   @unique @db.VarChar(200)
   notification_email      String?                  @db.VarChar(255)
   password                String                   @db.Text

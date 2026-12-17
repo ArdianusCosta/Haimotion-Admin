@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import { Loader2, CalendarIcon, FolderDot, Link2, ExternalLink } from 'lucide-react'
+import { Loader2, FolderDot, Link2, ExternalLink } from 'lucide-react'
 import { AssigneePicker } from '@/components/ui/assignee-picker'
 import { TASK_STATUS_MAP } from '@/types/tasks'
 import { useTasks } from '../tasks-provider'
@@ -36,7 +36,6 @@ export function TaskFormDialog({
   saveTaskMutation: any
 }) {
   const { taskDialogOpen, setTaskDialogOpen, projects, users } = useTasks()
-  const todayStr = new Date().toISOString().split('T')[0]
 
   const selectedProject = projects.find((p: any) => Number(p.id) === Number(formData.projectId))
   const availableAssignees =
@@ -178,10 +177,15 @@ export function TaskFormDialog({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
                   <div className="flex flex-col gap-2 min-w-0">
-                    <Label className="text-xs font-semibold text-muted-foreground">Start Date</Label>
+                    <Label htmlFor="startDate" className="text-xs font-semibold text-muted-foreground">Start Date</Label>
                     <div className="relative">
-                       <CalendarIcon className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-                       <Input disabled value={todayStr} type="text" className="pl-9 h-10 opacity-60 cursor-not-allowed bg-muted/20 border-border/50 text-xs sm:text-sm rounded-lg" title="Auto-generated start date" />
+                      <Input 
+                        id="startDate" 
+                        type="date"
+                        value={formData.startDate || ''} 
+                        onChange={e => setFormData({...formData, startDate: e.target.value})} 
+                        className="h-10 bg-card/50 border-border/60 text-xs sm:text-sm rounded-lg shadow-xs transition-colors focus:bg-background"
+                      />
                     </div>
                   </div>
                   <div className="flex flex-col gap-2 min-w-0">

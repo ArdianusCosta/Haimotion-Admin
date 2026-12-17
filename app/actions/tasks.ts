@@ -193,6 +193,7 @@ export async function getTasksData() {
         attachments,
         date: task.date_created.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
         fullDate: task.date_created.toISOString(),
+        startDate: task.start_date ? task.start_date.toISOString() : null,
         dueDate: task.end_date ? task.end_date.toISOString() : null,
       }
     })
@@ -204,7 +205,7 @@ export async function getTasksData() {
   }
 }
 
-export async function createTask(data: { title: string, description: string, status: number, assignees: number[], projectId: number, dueDate?: string, referenceLinks?: string }) {
+export async function createTask(data: { title: string, description: string, status: number, assignees: number[], projectId: number, startDate?: string, dueDate?: string, referenceLinks?: string }) {
   try {
     const user = await requireAuth();
     requirePermission(user, "tasks.create");
@@ -219,6 +220,7 @@ export async function createTask(data: { title: string, description: string, sta
         created_by: uid,
         user_id: uniqueAssignees[0] ?? uid,
         reference_links: data.referenceLinks?.trim() || null,
+        start_date: data.startDate ? new Date(data.startDate) : null,
         end_date: data.dueDate ? new Date(data.dueDate) : null,
         assignees: {
           create: uniqueAssignees.map(assigneeId => ({ user_id: assigneeId }))
@@ -254,7 +256,7 @@ export async function createTask(data: { title: string, description: string, sta
   }
 }
 
-export async function updateTask(id: number, data: { title: string, description: string, status: number, assignees: number[], projectId: number, dueDate?: string, referenceLinks?: string }) {
+export async function updateTask(id: number, data: { title: string, description: string, status: number, assignees: number[], projectId: number, startDate?: string, dueDate?: string, referenceLinks?: string }) {
   try {
     const user = await requireAuth();
     const hasAccess = await canAccessTask(user, id, 'editor');
@@ -279,6 +281,7 @@ export async function updateTask(id: number, data: { title: string, description:
           project_id: Number(data.projectId),
           user_id: uniqueAssignees[0] ?? null,
           ...(data.referenceLinks !== undefined ? { reference_links: data.referenceLinks?.trim() || null } : {}),
+          start_date: data.startDate ? new Date(data.startDate) : null,
           end_date: data.dueDate ? new Date(data.dueDate) : null,
           date_updated: new Date(),
           assignees: {
@@ -443,6 +446,7 @@ export async function getTaskForEdit(taskId: number) {
           ...task.assignees.map(a => Number(a.user_id)),
           ...(task.user_id ? [Number(task.user_id)] : [])
         ])),
+        startDate: task.start_date ? task.start_date.toISOString().split('T')[0] : '',
         dueDate: task.end_date ? task.end_date.toISOString().split('T')[0] : '',
         referenceLinks: task.reference_links || ''
       }

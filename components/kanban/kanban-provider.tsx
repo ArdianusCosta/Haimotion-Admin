@@ -137,6 +137,10 @@ export function KanbanProvider({ children, user }: { children: React.ReactNode, 
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
+      queryClient.invalidateQueries({ queryKey: ['tasksData'] })
+      queryClient.invalidateQueries({ queryKey: ['projects'] })
+      queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
     }
   })
 
@@ -195,6 +199,7 @@ export function KanbanProvider({ children, user }: { children: React.ReactNode, 
       toast.success('File uploaded')
       queryClient.invalidateQueries({ queryKey: ['taskDetails', selectedTask?.dbId] })
       queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
+      queryClient.invalidateQueries({ queryKey: ['tasksData'] })
     },
     onError: (err: any) => toast.error(err.message || 'Upload failed')
   })
@@ -207,6 +212,7 @@ export function KanbanProvider({ children, user }: { children: React.ReactNode, 
       toast.success('Lampiran berhasil dihapus')
       queryClient.invalidateQueries({ queryKey: ['taskDetails', selectedTask?.dbId] })
       queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
+      queryClient.invalidateQueries({ queryKey: ['tasksData'] })
     },
     onError: (err: any) => toast.error(err.message || 'Gagal menghapus lampiran')
   })

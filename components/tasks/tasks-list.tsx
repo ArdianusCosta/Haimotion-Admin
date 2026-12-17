@@ -234,13 +234,6 @@ export function TasksList({ onEditTask }: { onEditTask: (task: Task) => void }) 
                         Edit Task
                       </DropdownMenuItem>
                       <div className="h-px bg-border/40 my-1" />
-                      <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEditTask(task); }}>
-                        Change Status
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEditTask(task); }}>
-                        Assign to...
-                      </DropdownMenuItem>
-                      <div className="h-px bg-border/40 my-1" />
                       <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive" onClick={(e) => { 
                         e.stopPropagation(); 
                         setSelectedTask(task);

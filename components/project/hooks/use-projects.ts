@@ -37,6 +37,9 @@ export function useProjects() {
       if (res?.success) {
         toast.success('Project archived successfully')
         queryClient.invalidateQueries({ queryKey: ['projects'] })
+        queryClient.invalidateQueries({ queryKey: ['tasksData'] })
+        queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] })
         setShowArchived(true)
         setSelectedProjectId(null)
       } else {
@@ -54,6 +57,9 @@ export function useProjects() {
       if (res?.success) {
         toast.success('Project restored from archive')
         queryClient.invalidateQueries({ queryKey: ['projects'] })
+        queryClient.invalidateQueries({ queryKey: ['tasksData'] })
+        queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] })
         setShowArchived(false)
       } else {
         toast.error(res?.error || 'Failed to restore project')
@@ -70,6 +76,9 @@ export function useProjects() {
       if(res.success && res.data) {
         toast.success('Project duplicated successfully')
         queryClient.invalidateQueries({ queryKey: ['projects'] })
+        queryClient.invalidateQueries({ queryKey: ['tasksData'] })
+        queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] })
         setSelectedProjectId(res.data.id)
       } else toast.error('Failed to duplicate')
     }
@@ -96,6 +105,9 @@ export function useProjects() {
       if (res.success) {
         toast.success('Project deleted successfully')
         queryClient.invalidateQueries({ queryKey: ['projects'] })
+        queryClient.invalidateQueries({ queryKey: ['tasksData'] })
+        queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
+        queryClient.invalidateQueries({ queryKey: ['dashboard'] })
         setSelectedProjectId(null)
         setIsDeleteDialogOpen(false)
       } else {

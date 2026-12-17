@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
 import { Globe, Search, Calendar, AlertCircle, CheckCircle2, Server, Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
@@ -13,77 +14,63 @@ interface DomainData {
 
 export function ProjectDomainChecker({ defaultDomain = '' }: { defaultDomain?: string }) {
   const [domain, setDomain] = useState(defaultDomain)
-  const [isLoading, setIsLoading] = useState(false)
-  const [result, setResult] = useState<DomainData | null>(null)
-  const [error, setError] = useState<string | null>(null)
 
-  const handleCheck = async () => {
-    if (!domain) return;
-    
-    setIsLoading(true)
-    setError(null)
-    setResult(null)
-    
-    try {
-      const cleanDomain = domain.replace(/^https?:\/\//, '').replace(/\/$/, '')
+  const checkDomainMutation = useMutation<DomainData, Error, string>({
+    mutationFn: async (targetDomain: string) => {
+      const cleanDomain = targetDomain.replace(/^https?:\/\//, '').replace(/\/$/, '')
       const response = await fetch(`/api/whois?domain=${encodeURIComponent(cleanDomain)}`)
       const data = await response.json()
-      
+
       if (!response.ok) {
         throw new Error(data.error || 'Failed to fetch domain info')
       }
 
-      // Try to find expiration date from common WHOIS json keys
-      const expiresAt = data.registryExpiryDate || 
+      const expiresAt = data.registryExpiryDate ||
                         data.registrarRegistrationExpirationDate ||
-                        data.expires || 
-                        data.expirationDate || 
-                        null;
-                        
-      const createdAt = data.creationDate || 
-                        data.created || 
-                        data.registered || 
-                        data.registrationTime || 
-                        null;
+                        data.expires ||
+                        data.expirationDate ||
+                        null
 
-      let registrar = data.registrar || data.sponsoringRegistrar || null;
-      
-      // Alias common registrars for Indonesian users
+      const createdAt = data.creationDate ||
+                        data.created ||
+                        data.registered ||
+                        data.registrationTime ||
+                        null
+
+      let registrar = data.registrar || data.sponsoringRegistrar || null
       if (registrar) {
-        const rLow = registrar.toLowerCase();
+        const rLow = registrar.toLowerCase()
         if (rLow.includes('neva angkasa') || rLow.includes('digital registra') || rLow.includes('karyacipta mandiri')) {
-          registrar = 'Domainesia';
+          registrar = 'Domainesia'
         } else if (rLow.includes('niagahoster') || rLow.includes('web media technology')) {
-          registrar = 'Niagahoster';
+          registrar = 'Niagahoster'
         } else if (rLow.includes('rumahweb')) {
-          registrar = 'Rumahweb';
+          registrar = 'Rumahweb'
         } else if (rLow.includes('idwebhost') || rLow.includes('jagoan')) {
-          registrar = 'Jagoan Hosting / IDwebhost';
+          registrar = 'Jagoan Hosting / IDwebhost'
         }
       }
 
-      let nameServers: string[] = [];
+      let nameServers: string[] = []
       if (data.nameServer) {
         if (Array.isArray(data.nameServer)) {
-          nameServers = data.nameServer;
+          nameServers = data.nameServer
         } else if (typeof data.nameServer === 'string') {
-          nameServers = data.nameServer.split(/[\s,]+/).filter(Boolean);
+          nameServers = data.nameServer.split(/[\s,]+/).filter(Boolean)
         }
       }
 
-      setResult({
-        expiresAt,
-        createdAt,
-        registrar,
-        nameServers,
-        raw: data
-      })
-      
-    } catch (err: any) {
-      setError(err.message || 'An error occurred')
-    } finally {
-      setIsLoading(false)
+      return { expiresAt, createdAt, registrar, nameServers, raw: data }
     }
+  })
+
+  const isLoading = checkDomainMutation.isPending
+  const result = checkDomainMutation.data ?? null
+  const error = checkDomainMutation.error?.message ?? null
+
+  const handleCheck = () => {
+    if (!domain) return
+    checkDomainMutation.mutate(domain)
   }
 
   return (

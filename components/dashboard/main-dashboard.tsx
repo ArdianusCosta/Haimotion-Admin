@@ -113,7 +113,7 @@ export function MainDashboard({ user }: { user: any }) {
     <div className="space-y-6 pb-12 w-full max-w-full min-w-0 overflow-hidden">
       {/* 1. HEADER SECTION (Profile & Greeting on left, Filter Controls on Far Right) */}
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 min-w-0">
-        <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
+        <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1 p-1">
           <Avatar className="size-14 sm:size-16 ring-2 ring-primary/20 border-2 border-background shadow-md shrink-0">
             <AvatarImage src={avatarUrl || undefined} alt={userName} />
             <AvatarFallback className="bg-primary/10 text-primary font-bold text-base sm:text-lg">

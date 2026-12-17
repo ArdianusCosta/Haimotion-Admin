@@ -73,6 +73,7 @@ export async function POST(req: NextRequest) {
       status: Number(body.status ?? 1),
       assignees: Array.isArray(body.assignees) ? body.assignees.map(Number) : [],
       projectId: Number(body.projectId),
+      startDate: body.startDate,
       dueDate: body.dueDate,
     })
 

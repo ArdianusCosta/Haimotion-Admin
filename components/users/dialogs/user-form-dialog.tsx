@@ -22,6 +22,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
   const [formData, setFormData] = useState({ 
     firstname: '', 
     lastname: '', 
+    jabatan: '',
     email: '', 
     notification_email: '', 
     role_id: '', 
@@ -42,6 +43,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
       setFormData({
         firstname: user.firstname,
         lastname: user.lastname || '',
+        jabatan: user.jabatan || '',
         email: user.email,
         notification_email: user.notification_email || '',
         role_id: user.role_id ? String(user.role_id) : '',
@@ -52,7 +54,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
       })
     } else {
       setFormData({ 
-        firstname: '', lastname: '', email: '', notification_email: '', 
+        firstname: '', lastname: '', jabatan: '', email: '', notification_email: '', 
         role_id: '', password: '', avatar: '', nik: '', address: '' 
       })
     }
@@ -110,6 +112,11 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
               <label className="text-sm font-medium">{t('Last Name')}</label>
               <input value={formData.lastname} onChange={e => setFormData({...formData, lastname: e.target.value})} placeholder={t('e.g. Doe')} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50" />
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium">{t('Jabatan')}</label>
+            <input value={formData.jabatan} onChange={e => setFormData({...formData, jabatan: e.target.value})} placeholder="e.g. IT - Web Developer" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/50" />
           </div>
 
           <div className="grid grid-cols-2 gap-4">

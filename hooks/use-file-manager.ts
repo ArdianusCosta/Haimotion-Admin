@@ -14,6 +14,7 @@ export function useFileManagerPrefs(userId: number | undefined) {
 }
 
 export function useUpdatePrefs() {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async ({ userId, file_manager_view_mode }: { userId: number, file_manager_view_mode: 'grid' | 'list' }) => {
       const res = await fetch('/api/file-manager/preferences', {
@@ -23,6 +24,9 @@ export function useUpdatePrefs() {
       })
       if (!res.ok) throw new Error('Failed to update pref')
       return res.json()
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['file-manager-pref'] })
     }
   })
 }

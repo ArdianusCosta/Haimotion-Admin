@@ -2,6 +2,7 @@ export type User = {
   id: number
   firstname: string
   lastname: string
+  jabatan: string | null
   email: string
   notification_email: string | null
   role_id: number | null

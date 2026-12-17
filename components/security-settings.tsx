@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
 import { authClient } from '@/lib/auth/client'
 import { Fingerprint, Trash2, Plus, AlertCircle } from 'lucide-react'
 import { useLanguage } from '@/components/language-provider'
@@ -6,48 +7,51 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 export function SecuritySettings() {
   const { t } = useLanguage()
-  const { data: passkeys, isPending: isLoading, error: fetchError, refetch } = authClient.useListPasskeys()
-  const [isAdding, setIsAdding] = useState(false)
+  const { data: passkeys, isPending: isLoading, refetch } = authClient.useListPasskeys()
   const [deviceName, setDeviceName] = useState('')
   const [error, setError] = useState('')
 
-  const fetchPasskeys = () => {
-    refetch()
-  }
+  const addPasskeyMutation = useMutation({
+    mutationFn: async (name: string) => {
+      const { data, error: authError } = await authClient.passkey.addPasskey({ name })
+      if (authError) throw new Error(authError.message || t('Failed to add passkey'))
+      return data
+    },
+    onSuccess: () => {
+      setDeviceName('')
+      setError('')
+      refetch()
+    },
+    onError: (err: Error) => {
+      setError(err.message || t('Network error or cancelled.'))
+    }
+  })
 
-  const handleAddPasskey = async () => {
+  const deletePasskeyMutation = useMutation({
+    mutationFn: async (id: string) => {
+      const { error: authError } = await authClient.passkey.deletePasskey({ id })
+      if (authError) throw new Error(authError.message || t('Failed to delete passkey'))
+    },
+    onSuccess: () => {
+      refetch()
+    },
+    onError: (err: Error) => {
+      console.error(err)
+      setError(err.message || t('Failed to delete passkey'))
+    }
+  })
+
+  const handleAddPasskey = () => {
     if (!deviceName.trim()) {
       setError(t('Please enter a device name.'))
       return
     }
-    setIsAdding(true)
     setError('')
-    try {
-      const { data, error: authError } = await authClient.passkey.addPasskey({
-        name: deviceName
-      })
-      if (authError) {
-        setError(authError.message || t('Failed to add passkey'))
-      } else {
-        setDeviceName('')
-        fetchPasskeys()
-      }
-    } catch (err) {
-      setError(t('Network error or cancelled.'))
-    } finally {
-      setIsAdding(false)
-    }
+    addPasskeyMutation.mutate(deviceName.trim())
   }
 
-  const handleDeletePasskey = async (id: string) => {
-    try {
-      await authClient.passkey.deletePasskey({
-        id
-      })
-      fetchPasskeys()
-    } catch (err) {
-      console.error(err)
-    }
+  const handleDeletePasskey = (id: string) => {
+    deletePasskeyMutation.mutate(id)
   }
 
   return (
@@ -111,11 +115,11 @@ export function SecuritySettings() {
             </div>
             <button 
               onClick={handleAddPasskey}
-              disabled={isAdding}
+              disabled={addPasskeyMutation.isPending}
               className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
             >
               <Plus className="size-4" />
-              {isAdding ? t('Adding...') : t('Add Passkey')}
+              {addPasskeyMutation.isPending ? t('Adding...') : t('Add Passkey')}
             </button>
           </div>
         </div>
