@@ -11,10 +11,12 @@ export async function GET(req: Request) {
       return NextResponse.redirect(new URL('/?error=unauthorized', req.url));
     }
 
+    const roleNameLower = (user.role?.name || '').toLowerCase();
     const isAdmin =
       user.role_id === 1 ||
-      user.role?.name?.toLowerCase() === 'admin' ||
+      roleNameLower.includes('admin') ||
       (user as any).type === 1 ||
+      hasPermission(user, 'settings.update') ||
       hasPermission(user, 'settings_manage');
 
     if (!isAdmin) {

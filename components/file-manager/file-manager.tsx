@@ -32,7 +32,13 @@ export default function FileManager({ user }: FileManagerProps) {
     setIsSyncingDrive(true)
     try {
       const res = await fetch('/api/file-manager/sync-gdrive', { method: 'POST' })
-      const data = await res.json()
+      const rawText = await res.text()
+      let data: any = {}
+      try {
+        data = JSON.parse(rawText)
+      } catch {
+        throw new Error('Server belum siap atau mengembalikan HTML. Pastikan build & restart sudah selesai.')
+      }
       if (!res.ok) {
         if (data?.reauthRequired) {
           toast.error('Izin Google Drive perlu diperbarui. Membuka otorisasi ulang...')
