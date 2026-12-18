@@ -6,7 +6,7 @@ import crypto from 'crypto';
 export async function GET(req: Request) {
   try {
     // 1. Enforce Authentication & Admin Role
-    const user = await requireAuth();
+    const user = await requireAuth().catch(() => null);
     if (!user) {
       return NextResponse.redirect(new URL('/?error=unauthorized', req.url));
     }
