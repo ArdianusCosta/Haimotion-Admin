@@ -2,6 +2,8 @@
 
 import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { Download } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { useFileManagerPrefs, useUpdatePrefs, useFolders, useFiles, useStats, useCreateFolder, useUploadFiles, useDeleteFile, useUpdateFile, useDeleteFolder, useUpdateFolder } from '@/hooks/use-file-manager'
 import { FileItem, ActionItem } from '@/types/file-manager'
 import { FileManagerHeader } from './file-manager-header'
@@ -22,6 +24,35 @@ export default function FileManager({ user }: FileManagerProps) {
   const [query, setQuery] = useState('')
   const [view, setView] = useState<'grid' | 'list'>('grid')
   const [filter, setFilter] = useState<string | null>(null) 
+
+  const queryClient = useQueryClient()
+  const [isSyncingDrive, setIsSyncingDrive] = useState(false)
+
+  const handleSyncDrive = async () => {
+    setIsSyncingDrive(true)
+    try {
+      const res = await fetch('/api/file-manager/sync-gdrive', { method: 'POST' })
+      const data = await res.json()
+      if (!res.ok) {
+        if (data?.reauthRequired) {
+          toast.error('Izin Google Drive perlu diperbarui. Membuka otorisasi ulang...')
+          window.open('/api/integrations/google-drive/auth', '_blank')
+          return
+        }
+        throw new Error(data?.error || 'Gagal sync Google Drive')
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['file-manager-folders'] }),
+        queryClient.invalidateQueries({ queryKey: ['file-manager-files'] }),
+        queryClient.invalidateQueries({ queryKey: ['file-manager-stats'] }),
+      ])
+      toast.success(`Sync Google Drive selesai: +${data.foldersAdded} folder, +${data.filesAdded} file.`)
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal sinkronisasi Google Drive')
+    } finally {
+      setIsSyncingDrive(false)
+    }
+  }
 
   // Data Hooks
   const { data: prefData } = useFileManagerPrefs(userId)
@@ -219,6 +250,8 @@ export default function FileManager({ user }: FileManagerProps) {
         setHelpOpen={setHelpOpen}
         updateFolderMut={updateFolderMut}
         updateFileMut={updateFileMut}
+        onSyncDrive={handleSyncDrive}
+        isSyncingDrive={isSyncingDrive}
       />
 
       {!query && !filter && (
@@ -247,6 +280,8 @@ export default function FileManager({ user }: FileManagerProps) {
         setDeleteOpen={setDeleteOpen}
         updateFolderMut={updateFolderMut}
         updateFileMut={updateFileMut}
+        onSyncDrive={handleSyncDrive}
+        isSyncingDrive={isSyncingDrive}
       />
 
       <CreateFolderDialog 

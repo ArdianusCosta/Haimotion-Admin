@@ -93,7 +93,7 @@ export function loadEncryptedRefreshToken(): string | null {
 function getCredentials() {
   const clientId = process.env.GOOGLE_DRIVE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID || '';
   const clientSecret = process.env.GOOGLE_DRIVE_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET || '';
-  const redirectUri = process.env.GOOGLE_DRIVE_REDIRECT_URI || 'https://dashboardv2.haimotion.com/api/integrations/google-drive/callback';
+  const redirectUri = process.env.GOOGLE_DRIVE_REDIRECT_URI || 'https://haisys.haimotion.com/api/integrations/google-drive/callback';
   
   // Prefer env var, fallback to local encrypted store
   const refreshToken = process.env.GOOGLE_DRIVE_REFRESH_TOKEN || loadEncryptedRefreshToken() || '';
@@ -417,7 +417,7 @@ export function generateGoogleDriveAuthUrl(state: string): string {
     client_id: clientId,
     redirect_uri: redirectUri,
     response_type: 'code',
-    scope: 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email',
+    scope: 'https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/userinfo.email',
     access_type: 'offline',
     prompt: 'consent',
     state,
@@ -469,4 +469,52 @@ export async function verifyGoogleDriveAccount(accessToken: string): Promise<{ e
     email: (data.email || '').toLowerCase().trim(),
     verified: !!(data.verified_email || data.email_verified),
   };
+}
+
+export interface DriveItem {
+  id: string;
+  name: string;
+  mimeType: string;
+  size?: string;
+  parents?: string[];
+  modifiedTime?: string;
+}
+
+/**
+ * Lists all non-trashed files and folders across the connected Google My Drive.
+ */
+export async function listAllGoogleDriveItems(): Promise<DriveItem[]> {
+  const accessToken = await getValidAccessToken();
+  const allItems: DriveItem[] = [];
+  let pageToken: string | undefined = undefined;
+
+  do {
+    const params = new URLSearchParams({
+      q: "trashed = false and 'me' in owners",
+      fields: 'nextPageToken, files(id, name, mimeType, size, parents, modifiedTime)',
+      pageSize: '1000',
+      spaces: 'drive',
+    });
+    if (pageToken) params.set('pageToken', pageToken);
+
+    const res = await fetch(`https://www.googleapis.com/drive/v3/files?${params.toString()}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      if (res.status === 401 || res.status === 403) {
+        throw new Error(`ADMIN_REAUTH_REQUIRED: Google Drive permission insufficient (${res.status}). Please re-authenticate via /api/integrations/google-drive/auth`);
+      }
+      throw new Error(`Google Drive list failed: ${res.status} ${errText}`);
+    }
+
+    const data = await res.json();
+    if (Array.isArray(data.files)) {
+      allItems.push(...data.files);
+    }
+    pageToken = data.nextPageToken;
+  } while (pageToken);
+
+  return allItems;
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { ChevronRight, Plus, Search, Grid2X2, List, HelpCircle } from 'lucide-react'
+import { ChevronRight, Plus, Search, Grid2X2, List, HelpCircle, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 type FileManagerHeaderProps = {
@@ -17,12 +17,14 @@ type FileManagerHeaderProps = {
   setHelpOpen: (open: boolean) => void
   updateFolderMut: any
   updateFileMut: any
+  onSyncDrive?: () => void
+  isSyncingDrive?: boolean
 }
 
 export function FileManagerHeader({
   folderHistory, filter, query, setQuery, view, handleViewChange,
   navigateFolder, setCreateFolderOpen, setUploadOpen, setHelpOpen,
-  updateFolderMut, updateFileMut
+  updateFolderMut, updateFileMut, onSyncDrive, isSyncingDrive
 }: FileManagerHeaderProps) {
   return (
     <>
@@ -67,6 +69,12 @@ export function FileManagerHeader({
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
+          {onSyncDrive && (
+            <Button variant="outline" onClick={onSyncDrive} disabled={isSyncingDrive} className="flex items-center gap-2 whitespace-nowrap shrink-0">
+              <RefreshCw className={`size-4 ${isSyncingDrive ? 'animate-spin' : ''}`} />
+              {isSyncingDrive ? 'Syncing Drive...' : 'Sync Google Drive'}
+            </Button>
+          )}
           <Button variant="outline" onClick={() => setCreateFolderOpen(true)} className="flex items-center gap-2 whitespace-nowrap shrink-0">
             <Plus className="size-4" />New folder
           </Button>
