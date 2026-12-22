@@ -1,11 +1,12 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Download, Loader2, TrendingUp, Activity, FileText, Clock, Calendar, Scale, BookOpen } from 'lucide-react'
+import { Download, Upload, Loader2, TrendingUp, Activity, FileText, Clock, Calendar, Scale, BookOpen } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useFinanceReport, useExportFinanceReport } from '@/components/finance/queries'
+import { ImportFinanceModal } from '@/components/finance/components/import-finance-modal'
 import { FINANCE_REPORTS, type FinanceReportKind } from '@/types/finance'
 
 const ICONS: Record<string, any> = {
@@ -58,6 +59,7 @@ export function ReportsPage() {
   const [report, setReport] = useState<FinanceReportKind>('profit-loss')
   const [from, setFrom] = useState(firstDayOfYear())
   const [to, setTo] = useState(today())
+  const [importOpen, setImportOpen] = useState(false)
 
   const { data = null, isLoading: loading } = useFinanceReport({ report, from, to })
   const exportMutation = useExportFinanceReport()
@@ -79,16 +81,28 @@ export function ReportsPage() {
             Laporan dihitung langsung dari data faktur, pembayaran, dan pengeluaran yang tersimpan.
           </p>
         </div>
-        <Button
-          variant="outline"
-          onClick={handleExport}
-          disabled={exporting || loading || !data || data.rows.length === 0}
-          className="border-border text-foreground hover:bg-muted flex items-center gap-2 cursor-pointer shadow-2xs"
-        >
-          {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-          <span>Ekspor CSV</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setImportOpen(true)}
+            className="border-border text-foreground hover:bg-muted flex items-center gap-2 cursor-pointer shadow-2xs"
+          >
+            <Upload className="w-4 h-4" />
+            <span>Impor ZIP / CSV</span>
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handleExport}
+            disabled={exporting || loading || !data || data.rows.length === 0}
+            className="border-border text-foreground hover:bg-muted flex items-center gap-2 cursor-pointer shadow-2xs"
+          >
+            {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            <span>Ekspor CSV</span>
+          </Button>
+        </div>
       </div>
+
+      <ImportFinanceModal open={importOpen} onOpenChange={setImportOpen} />
 
       {/* Pilihan jenis laporan */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

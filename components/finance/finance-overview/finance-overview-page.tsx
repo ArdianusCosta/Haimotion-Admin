@@ -24,7 +24,8 @@ import {
   PieChart as PieChartIcon,
   BarChart3,
   Calendar,
-  Layers
+  Layers,
+  Upload
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -61,6 +62,7 @@ import {
   Legend
 } from 'recharts'
 import { useFinanceOverview } from '../queries'
+import { ImportFinanceModal } from '../components/import-finance-modal'
 
 const formatRupiah = (value?: number | null) =>
   `Rp ${Number(value || 0).toLocaleString('id-ID')}`
@@ -73,6 +75,7 @@ export function FinanceOverviewPage({ user }: { user?: any }) {
 
   // State untuk filter analytics chart
   const [activeTab, setActiveTab] = useState<AnalyticsTab>('revenue-expenses')
+  const [importOpen, setImportOpen] = useState(false)
 
   // State untuk filter tabel transaksi
   const [txSearch, setTxSearch] = useState('')
@@ -238,6 +241,16 @@ export function FinanceOverviewPage({ user }: { user?: any }) {
           <Button
             variant="outline"
             size="sm"
+            onClick={() => setImportOpen(true)}
+            className="h-9 gap-1.5 text-xs border-border"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            Impor Data
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => { window.location.href = '/finance/expenses' }}
             className="h-9 gap-1.5 text-xs border-border"
           >
@@ -246,6 +259,12 @@ export function FinanceOverviewPage({ user }: { user?: any }) {
           </Button>
         </div>
       </div>
+
+      <ImportFinanceModal
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onSuccess={() => refetch()}
+      />
 
       {/* 1. FINANCIAL SUMMARY METRIC CARDS (6 Key Cards) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
