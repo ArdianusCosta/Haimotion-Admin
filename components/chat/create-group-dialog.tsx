@@ -302,13 +302,21 @@ export function CreateGroupDialog({
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0 pr-3">
-                          <span
-                            className={`flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white shadow-2xs ${getAvatarBg(
-                              u.id
-                            )}`}
-                          >
-                            {u.initials || u.name[0]}
-                          </span>
+                          {u.avatar ? (
+                            <img
+                              src={u.avatar}
+                              alt={u.name}
+                              className="size-8 rounded-full object-cover border border-border shadow-2xs shrink-0"
+                            />
+                          ) : (
+                            <span
+                              className={`flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white shadow-2xs ${getAvatarBg(
+                                u.id
+                              )}`}
+                            >
+                              {u.initials || u.name[0]}
+                            </span>
+                          )}
                           <div className="min-w-0">
                             <p className="text-xs font-semibold text-foreground truncate">
                               {u.name}

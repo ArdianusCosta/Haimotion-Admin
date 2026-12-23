@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
-import { MessageCircle, MoreHorizontal, Paperclip, Phone, Search, Send, Smile, Video, UserPlus, Reply, Download, X, Check, CheckCheck, Clock, ChevronLeft, User, Mail, FileText, ExternalLink, Copy, Shield, UserCheck, UserX, PanelRight, Users, Plus, Settings, Pencil, Trash2, Undo2, Ban, Archive, RotateCcw, Loader2 } from 'lucide-react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
+import { MessageCircle, MoreHorizontal, Paperclip, Phone, Search, Send, Smile, Video, UserPlus, Reply, Download, X, Check, CheckCheck, Clock, ChevronLeft, User, Mail, FileText, ExternalLink, Copy, Shield, UserCheck, UserX, PanelRight, Users, Plus, Settings, Pencil, Trash2, Undo2, Ban, Archive, RotateCcw, Loader2, Pin, PinOff } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
@@ -24,7 +24,8 @@ import {
   unsendChatMessage,
   deleteChatMessage,
   endChatThread,
-  reopenChatThread
+  reopenChatThread,
+  togglePinConversation
 } from '@/app/actions/chat'
 import { pusherClient } from '@/lib/pusher-client'
 import { useChatPresence, formatLastSeen } from '@/hooks/use-chat-presence'
@@ -44,6 +45,44 @@ import { toast } from 'sonner'
 import { UserProfileSheet } from '@/components/chat/user-profile-sheet'
 import { CreateGroupDialog } from '@/components/chat/create-group-dialog'
 import { GroupSettingsSheet } from '@/components/chat/group-settings-sheet'
+
+function getDateKey(dateInput: string | Date): string {
+  const d = new Date(dateInput)
+  if (Number.isNaN(d.getTime())) return ''
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function formatChatDateLabel(dateInput: string | Date): string {
+  const d = new Date(dateInput)
+  if (Number.isNaN(d.getTime())) return ''
+  const now = new Date()
+  const todayKey = getDateKey(now)
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  const yesterdayKey = getDateKey(yesterday)
+  const targetKey = getDateKey(d)
+  const fullDate = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+  if (targetKey === todayKey) return `Hari ini · ${fullDate}`
+  if (targetKey === yesterdayKey) return `Kemarin · ${fullDate}`
+  return fullDate
+}
+
+function formatMessageDateTime(dateInput: string | Date): string {
+  const d = new Date(dateInput)
+  if (Number.isNaN(d.getTime())) return ''
+  const datePart = d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+  const timePart = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+  return `${datePart}, ${timePart}`
+}
+
+function formatSidebarDateTime(dateInput: string | Date): string {
+  const d = new Date(dateInput)
+  if (Number.isNaN(d.getTime())) return ''
+  if (getDateKey(d) === getDateKey(new Date())) {
+    return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+  }
+  return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+}
 
 export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, type: 'voice' | 'video', isGroup?: boolean, groupId?: number) => void }) {
   const [currentUser, setCurrentUser] = useState<any>(null)
@@ -432,7 +471,52 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
             )
           )
         })
+      } else {
+        channel.bind('group:read', (data: any) => {
+          if (!data?.userId) return
+          queryClient.setQueryData(['messages', activeConversation.key], (oldData: any[] = []) =>
+            (oldData || []).map((m: any) => {
+              if (m.sender_id === data.userId) return m
+              const msgTime = m.created_at ? new Date(m.created_at).getTime() : 0
+              const readTime = data.lastReadAt ? new Date(data.lastReadAt).getTime() : Date.now()
+              if (readTime < msgTime) return m
+              const existingReadBy = Array.isArray(m.read_by) ? m.read_by : []
+              if (existingReadBy.some((r: any) => r.id === data.userId)) return m
+              return {
+                ...m,
+                read_by: [
+                  ...existingReadBy,
+                  { id: data.userId, name: data.name || 'Anggota', avatar: data.avatar || null, last_read_at: data.lastReadAt }
+                ]
+              }
+            })
+          )
+        })
       }
+
+      const onGroupDeleted = (data: any) => {
+        queryClient.setQueryData(['conversations', currentUser.id], (old: any[] = []) =>
+          (old || []).filter((c: any) => !(c.type === 'group' && c.id === data.groupId))
+        )
+        if (activeConversationRef.current?.type === 'group' && activeConversationRef.current?.id === data.groupId) {
+          setActiveChatKey(null)
+          setActiveThreadId(null)
+          setIsGroupSettingsOpen(false)
+        }
+      }
+
+      const onThreadDeleted = (data: any) => {
+        queryClient.setQueryData(['conversations', currentUser.id], (old: any[] = []) =>
+          (old || []).filter((c: any) => !(c.type === 'thread' && c.id === data.threadId))
+        )
+        if (activeConversationRef.current?.type === 'thread' && activeConversationRef.current?.id === data.threadId) {
+          setActiveChatKey(null)
+          setActiveThreadId(null)
+        }
+      }
+
+      personalChannel.bind('group:deleted', onGroupDeleted)
+      personalChannel.bind('chat:thread-deleted', onThreadDeleted)
 
       channel.bind('message:updated', (data: any) => {
         queryClient.setQueryData(['messages', activeConversation.key], (oldData: any[] = []) =>
@@ -474,8 +558,11 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
         channel.unbind('typing')
         channel.unbind('thread:read')
         channel.unbind('thread:status')
+        channel.unbind('group:read')
         pusherClient.unsubscribe(channelName)
       }
+      personalChannel.unbind('group:deleted')
+      personalChannel.unbind('chat:thread-deleted')
     }
   }, [activeConversation?.key, currentUser, queryClient])
 
@@ -575,20 +662,40 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
     mutationFn: (threadId: number) => endChatThread(threadId),
     onSuccess: (res) => {
       if (res.success) {
+        const deletedId = activeConversation?.id
         queryClient.setQueryData(['conversations', currentUser?.id], (old: any[] = []) =>
-          (old || []).map((c: any) =>
-            c.type === 'thread' && c.id === activeConversation?.id
-              ? { ...c, threadStatus: 'ended', endedBy: currentUser?.id }
-              : c
-          )
+          (old || []).filter((c: any) => !(c.type === 'thread' && c.id === deletedId))
         )
+        setActiveChatKey(null)
+        setActiveThreadId(null)
         setIsEndChatDialogOpen(false)
-        toast.success('Percakapan diakhiri')
+        toast.success('Percakapan telah diakhiri dan dihapus permanen')
       } else {
         toast.error(res.error || 'Gagal mengakhiri percakapan')
       }
     },
     onError: (err: any) => toast.error(err.message || 'Gagal mengakhiri percakapan'),
+  })
+
+  const togglePinMutation = useMutation({
+    mutationFn: (input: { type: 'thread' | 'group'; id: number }) => togglePinConversation(input),
+    onSuccess: (res, vars) => {
+      if (res.success) {
+        queryClient.setQueryData(['conversations', currentUser?.id], (old: any[] = []) => {
+          const updated = (old || []).map((c: any) =>
+            c.type === vars.type && c.id === vars.id ? { ...c, isPinned: res.isPinned } : c
+          )
+          return [...updated].sort((a: any, b: any) => {
+            if (Boolean(a.isPinned) !== Boolean(b.isPinned)) return a.isPinned ? -1 : 1
+            return new Date(b.time || 0).getTime() - new Date(a.time || 0).getTime()
+          })
+        })
+        toast.success(res.isPinned ? 'Percakapan disematkan (Pin)' : 'Pin percakapan dilepas')
+      } else {
+        toast.error(res.error || 'Gagal mengubah pin percakapan')
+      }
+    },
+    onError: (err: any) => toast.error(err.message || 'Gagal mengubah pin percakapan'),
   })
 
   const reopenThreadMutation = useMutation({
@@ -903,14 +1010,14 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                 const isOnline = !isGroup && onlineUsers.has(item.otherUserId)
 
                 return (
-                  <button 
-                    key={item.key} 
-                    onClick={() => { 
-                      setActiveChatKey(item.key); 
-                      setActiveThreadId(item.type === 'thread' ? item.id : null); 
-                      setIsMobileListVisible(false); 
-                    }} 
-                    className={`flex items-start gap-3 rounded-xl p-3 text-left transition-colors ${isSelected ? 'bg-accent' : 'hover:bg-muted'}`}
+                  <div
+                    key={item.key}
+                    className={`group/conv relative flex items-start gap-3 rounded-xl p-3 text-left transition-colors cursor-pointer ${isSelected ? 'bg-accent' : 'hover:bg-muted'}`}
+                    onClick={() => {
+                      setActiveChatKey(item.key);
+                      setActiveThreadId(item.type === 'thread' ? item.id : null);
+                      setIsMobileListVisible(false);
+                    }}
                   >
                     <div className="relative shrink-0">
                       {isGroup ? (
@@ -938,6 +1045,9 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                     <span className="min-w-0 flex-1">
                       <div className="flex w-full items-center justify-between">
                         <div className="flex items-center gap-1.5 min-w-0">
+                          {item.isPinned && (
+                            <Pin className="size-3 text-primary shrink-0 rotate-45" />
+                          )}
                           <span className="font-semibold text-sm truncate">{cleanUserName(item.name)}</span>
                           {isGroup && (
                             <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 border-primary/30 text-primary bg-primary/5 shrink-0">
@@ -946,9 +1056,24 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                           )}
                         </div>
                         <div className="flex flex-col items-end gap-1 shrink-0 ml-1">
-                          <span className="text-[10px] text-muted-foreground">
-                            {item.time ? new Date(item.time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : ''}
-                          </span>
+                          <div className="flex items-center gap-1">
+                            <span className="text-[10px] text-muted-foreground">
+                              {item.time ? formatSidebarDateTime(item.time) : ''}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                togglePinMutation.mutate({ type: item.type, id: item.id })
+                              }}
+                              title={item.isPinned ? 'Lepas Pin' : 'Sematkan (Pin)'}
+                              className={`p-0.5 rounded hover:bg-background/80 transition-opacity ${
+                                item.isPinned ? 'opacity-100 text-primary' : 'opacity-0 group-hover/conv:opacity-100 text-muted-foreground'
+                              }`}
+                            >
+                              {item.isPinned ? <PinOff className="size-3" /> : <Pin className="size-3" />}
+                            </button>
+                          </div>
                           {item.unreadCount > 0 && (
                             <span className="flex size-4 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-primary-foreground">
                               {item.unreadCount}
@@ -958,7 +1083,7 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                       </div>
                       <span className="mt-1 block truncate text-xs text-muted-foreground">{item.preview}</span>
                     </span>
-                  </button>
+                  </div>
                 )
               })
             )}
@@ -1114,6 +1239,13 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                           <Users className="mr-2 size-4" />
                           <span>Detail & Anggota Grup</span>
                         </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => togglePinMutation.mutate({ type: 'group', id: activeConversation.id })}
+                          className="cursor-pointer"
+                        >
+                          {activeConversation.isPinned ? <PinOff className="mr-2 size-4" /> : <Pin className="mr-2 size-4" />}
+                          <span>{activeConversation.isPinned ? 'Lepas Pin Grup' : 'Sematkan Grup (Pin)'}</span>
+                        </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => setIsChatSearching(true)} className="cursor-pointer">
                           <Search className="mr-2 size-4" />
                           <span>Cari Pesan</span>
@@ -1127,6 +1259,13 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                         <DropdownMenuItem onClick={() => setIsProfileSheetOpen(true)} className="cursor-pointer">
                           <User className="mr-2 size-4" />
                           <span>View Profile</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => activeConversation && togglePinMutation.mutate({ type: 'thread', id: activeConversation.id })}
+                          className="cursor-pointer"
+                        >
+                          {activeConversation?.isPinned ? <PinOff className="mr-2 size-4" /> : <Pin className="mr-2 size-4" />}
+                          <span>{activeConversation?.isPinned ? 'Lepas Pin Chat' : 'Sematkan Chat (Pin)'}</span>
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => toast.success("Notifications muted for this conversation.")}>
                           Mute Notifications
@@ -1148,24 +1287,13 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                           <X className="mr-2 size-4" />
                           <span>Close Chat</span>
                         </DropdownMenuItem>
-                        {activeConversation?.threadStatus === 'ended' ? (
-                          <DropdownMenuItem
-                            onClick={() => reopenThreadMutation.mutate(activeConversation.id)}
-                            disabled={reopenThreadMutation.isPending}
-                            className="cursor-pointer text-emerald-600 focus:text-emerald-600"
-                          >
-                            <RotateCcw className="mr-2 size-4" />
-                            <span>Reopen Conversation</span>
-                          </DropdownMenuItem>
-                        ) : (
-                          <DropdownMenuItem
-                            onClick={() => setIsEndChatDialogOpen(true)}
-                            className="cursor-pointer text-destructive focus:text-destructive"
-                          >
-                            <Archive className="mr-2 size-4" />
-                            <span>End Conversation</span>
-                          </DropdownMenuItem>
-                        )}
+                        <DropdownMenuItem
+                          onClick={() => setIsEndChatDialogOpen(true)}
+                          className="cursor-pointer text-destructive focus:text-destructive"
+                        >
+                          <Trash2 className="mr-2 size-4" />
+                          <span>Akhiri &amp; Hapus Chat</span>
+                        </DropdownMenuItem>
                       </>
                     )}
                   </DropdownMenuContent>
@@ -1197,33 +1325,53 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                   </div>
                 ))}
               </div>
-            ) : (chatSearchQuery ? messages.filter((m: any) => m.message_content?.toLowerCase().includes(chatSearchQuery.toLowerCase())) : messages).map((item: any, index: number) => {
+            ) : (chatSearchQuery ? messages.filter((m: any) => m.message_content?.toLowerCase().includes(chatSearchQuery.toLowerCase())) : messages).map((item: any, index: number, arr: any[]) => {
               const isOwn = item.sender_id === currentUser.id
-              const time = new Date(item.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+              const time = formatMessageDateTime(item.created_at)
+              const prevItem = index > 0 ? arr[index - 1] : null
+              const showDateDivider = !prevItem || getDateKey(item.created_at) !== getDateKey(prevItem.created_at)
+              const dateDividerLabel = formatChatDateLabel(item.created_at)
               const senderDisplayName = item.sender ? (item.sender.name || `${cleanUserName(item.sender.firstname)} ${cleanUserName(item.sender.lastname)}`.trim()) : 'User'
               const senderInitials = item.sender?.name 
                 ? item.sender.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase() 
                 : (item.sender?.firstname ? `${item.sender.firstname[0]}${item.sender.lastname?.[0] || ''}` : '?')
               const isGroup = activeConversation?.type === 'group'
+              const readByList = Array.isArray(item.read_by) ? item.read_by : []
               
               if (item.is_call) {
                 return (
-                  <div key={`call-${item.id || index}`} className="flex justify-center my-4">
-                    <div className="bg-muted px-4 py-2 rounded-full text-xs text-muted-foreground flex items-center gap-2">
-                      {item.type === 'video' ? <Video className="size-3" /> : <Phone className="size-3" />}
-                      <span>{item.type === 'video' ? 'Video' : 'Voice'} Call</span>
-                      <span className="font-medium">•</span>
-                      <span>{item.duration ? `${Math.floor(item.duration / 60)}m ${item.duration % 60}s` : item.status}</span>
-                      <span className="font-medium">•</span>
-                      <span>{time}</span>
+                  <React.Fragment key={`call-${item.id || index}`}>
+                    {showDateDivider && dateDividerLabel && (
+                      <div className="flex justify-center my-2">
+                        <span className="rounded-full bg-muted/80 border border-border/60 px-3 py-1 text-[11px] font-medium text-muted-foreground">
+                          {dateDividerLabel}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-center my-4">
+                      <div className="bg-muted px-4 py-2 rounded-full text-xs text-muted-foreground flex items-center gap-2">
+                        {item.type === 'video' ? <Video className="size-3" /> : <Phone className="size-3" />}
+                        <span>{item.type === 'video' ? 'Video' : 'Voice'} Call</span>
+                        <span className="font-medium">•</span>
+                        <span>{item.duration ? `${Math.floor(item.duration / 60)}m ${item.duration % 60}s` : item.status}</span>
+                        <span className="font-medium">•</span>
+                        <span>{time}</span>
+                      </div>
                     </div>
-                  </div>
+                  </React.Fragment>
                 )
               }
 
               return (
+                <React.Fragment key={`msg-${item.id || index}`}>
+                  {showDateDivider && dateDividerLabel && (
+                    <div className="flex justify-center my-2">
+                      <span className="rounded-full bg-muted/80 border border-border/60 px-3 py-1 text-[11px] font-medium text-muted-foreground">
+                        {dateDividerLabel}
+                      </span>
+                    </div>
+                  )}
                 <div 
-                  key={`msg-${item.id || index}`} 
                   className={`flex gap-3 relative group ${isOwn ? 'flex-row-reverse' : ''} ${item.is_pending ? 'opacity-75' : ''} transition-all duration-200`}
                 >
                   <Avatar className="size-8 shrink-0">
@@ -1315,15 +1463,46 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                       {item.is_edited && !item.is_unsent && (
                         <span className="text-[10px] text-muted-foreground/80 italic">· Edited</span>
                       )}
-                      {isOwn && !item.is_unsent && (
-                        <span className="flex items-center">
+                      {isOwn && !isGroup && !item.is_unsent && (
+                        <span className="flex items-center gap-1" title={item.is_read ? 'Dibaca' : 'Terkirim'}>
                           {item.is_pending ? (
                             <Clock className="size-3 text-muted-foreground/60 animate-pulse" />
                           ) : item.is_read ? (
-                            <CheckCheck className="size-3 text-blue-500" />
+                            <>
+                              <CheckCheck className="size-3 text-blue-500" />
+                              <span className="text-[10px] text-blue-500">Dibaca</span>
+                            </>
                           ) : (
                             <Check className="size-3 text-muted-foreground/60" />
                           )}
+                        </span>
+                      )}
+                      {isGroup && !item.is_unsent && !item.is_pending && readByList.length > 0 && (
+                        <span
+                          className="flex items-center gap-1 text-[10px] text-muted-foreground"
+                          title={`Dibaca oleh: ${readByList.map((r: any) => r.name).join(', ')}`}
+                        >
+                          <CheckCheck className="size-3 text-blue-500 shrink-0" />
+                          <span className="flex -space-x-1.5">
+                            {readByList.slice(0, 3).map((r: any) =>
+                              r.avatar ? (
+                                <img
+                                  key={r.id}
+                                  src={getChatAvatarSrc(r.avatar)}
+                                  alt={r.name}
+                                  className="size-3.5 rounded-full object-cover ring-1 ring-background"
+                                />
+                              ) : (
+                                <span
+                                  key={r.id}
+                                  className="flex size-3.5 items-center justify-center rounded-full bg-primary/20 text-[8px] font-bold text-primary ring-1 ring-background"
+                                >
+                                  {(r.name || '?')[0]}
+                                </span>
+                              )
+                            )}
+                          </span>
+                          <span>Dibaca {readByList.length}</span>
                         </span>
                       )}
                       {!item.is_pending && !item.is_unsent && (
@@ -1405,6 +1584,7 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
                     </div>
                   </div>
                 </div>
+                </React.Fragment>
               )
             })}
             {/* TYPING INDICATOR */}
@@ -1955,7 +2135,17 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
           groupAvatar={activeConversation.avatar}
           members={activeConversation.members || []}
           currentUserId={currentUser?.id || 0}
-          isCurrentUserAdmin={!!activeConversation.members?.find((m: any) => m.id === currentUser?.id)?.isAdmin}
+          isCurrentUserAdmin={
+            !!activeConversation.members?.find((m: any) => Number(m.id) === Number(currentUser?.id))?.isAdmin ||
+            Number(activeConversation.createdBy) === Number(currentUser?.id)
+          }
+          onGroupDeleted={(deletedId) => {
+            queryClient.setQueryData(['conversations', currentUser?.id], (old: any[] = []) =>
+              (old || []).filter((c: any) => !(c.type === 'group' && c.id === deletedId))
+            )
+            setActiveChatKey(null)
+            setActiveThreadId(null)
+          }}
           onGroupUpdated={(updates) => {
             queryClient.setQueryData(
               ['conversations', currentUser?.id],
@@ -2037,10 +2227,10 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
         <DialogContent className="sm:max-w-[420px]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Archive className="size-4 text-destructive" /> Akhiri Percakapan?
+              <Trash2 className="size-4 text-destructive" /> Akhiri &amp; Hapus Percakapan?
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Percakapan akan ditandai selesai untuk kedua pihak. Riwayat pesan tetap tersimpan dan dapat dibuka kembali kapan saja.
+              Percakapan ini beserta seluruh riwayat pesan di dalamnya akan dihapus permanen untuk kedua pihak dan hilang dari daftar chat.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
@@ -2059,7 +2249,7 @@ export function ChatPage({ onStartCall }: { onStartCall?: (threadId: number, typ
               }}
             >
               {endThreadMutation.isPending && <Loader2 className="size-3.5 animate-spin" />}
-              Akhiri Percakapan
+              Akhiri &amp; Hapus Permanen
             </Button>
           </DialogFooter>
         </DialogContent>

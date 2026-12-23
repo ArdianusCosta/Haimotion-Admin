@@ -76,6 +76,7 @@ model ChatGroup {
   id                     Int                      @id @default(autoincrement())
   name                   String                   @db.VarChar(255)
   description            String?                  @db.Text
+  avatar                 String?                  @db.VarChar(500)
   created_by             Int?
   date_created           DateTime?                @default(now()) @db.DateTime(0)
   last_message_at        DateTime?                @default(now()) @db.DateTime(0)
@@ -117,6 +118,8 @@ model ChatThread {
   status          String        @default("active") @db.VarChar(20)
   ended_by        Int?
   ended_at        DateTime?     @db.DateTime(0)
+  user1_pinned    Boolean       @default(false)
+  user2_pinned    Boolean       @default(false)
   calls           Call[]
   messages        ChatMessage[]
   user1           User          @relation("User1Threads", fields: [user1_id], references: [id], onUpdate: Restrict, map: "chat_threads_ibfk_1")
@@ -206,6 +209,7 @@ model group_members {
   group_id    Int
   user_id     Int
   is_admin    Boolean?  @default(false)
+  is_pinned   Boolean   @default(false)
   date_joined DateTime? @default(now()) @db.DateTime(0)
   chat_groups ChatGroup @relation(fields: [group_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "group_members_ibfk_1")
   users       User      @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "group_members_ibfk_2")

@@ -36,12 +36,14 @@ import {
   ChevronUp,
   ShieldAlert,
   Camera,
+  Trash2,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   updateChatGroup,
   addGroupMembers,
   removeGroupMember,
+  deleteChatGroup,
   getActiveUsersForGroup,
 } from '@/app/actions/chat'
 
@@ -64,6 +66,7 @@ interface GroupSettingsSheetProps {
   currentUserId: number
   isCurrentUserAdmin: boolean
   onGroupUpdated: (updates: { name?: string; description?: string; avatar?: string | null; members?: Member[] }) => void
+  onGroupDeleted?: (groupId: number) => void
 }
 
 export function GroupSettingsSheet({
@@ -77,6 +80,7 @@ export function GroupSettingsSheet({
   currentUserId,
   isCurrentUserAdmin,
   onGroupUpdated,
+  onGroupDeleted,
 }: GroupSettingsSheetProps) {
   const [isEditingProfile, setIsEditingProfile] = useState(false)
   const [editName, setEditName] = useState(groupName)
@@ -99,6 +103,8 @@ export function GroupSettingsSheet({
 
   // State untuk popup konfirmasi kick
   const [kickConfirm, setKickConfirm] = useState<{ id: number; name: string; avatar?: string | null } | null>(null)
+  const [deleteGroupConfirm, setDeleteGroupConfirm] = useState(false)
+  const [isDeletingGroup, setIsDeletingGroup] = useState(false)
 
   useEffect(() => {
     setEditName(groupName)
@@ -244,8 +250,70 @@ export function GroupSettingsSheet({
     }
   }
 
+  const handleDeleteGroup = async () => {
+    try {
+      setIsDeletingGroup(true)
+      const res = await deleteChatGroup(groupId)
+      if (!res?.success) {
+        throw new Error(res?.error || 'Gagal menghapus grup')
+      }
+      toast.success(`Grup "${groupName}" berhasil dihapus`)
+      setDeleteGroupConfirm(false)
+      onOpenChange(false)
+      onGroupDeleted?.(groupId)
+    } catch (err: any) {
+      toast.error(err.message || 'Gagal menghapus grup')
+    } finally {
+      setIsDeletingGroup(false)
+    }
+  }
+
   return (
     <>
+    {/* Popup Konfirmasi Hapus Grup */}
+    <Dialog open={deleteGroupConfirm} onOpenChange={(o) => !isDeletingGroup && setDeleteGroupConfirm(o)}>
+      <DialogContent showCloseButton={false} className="max-w-sm">
+        <DialogHeader>
+          <div className="flex items-center gap-3 mb-1">
+            <div className="flex size-11 items-center justify-center rounded-full bg-destructive/10 shrink-0">
+              <Trash2 className="size-5 text-destructive" />
+            </div>
+            <div>
+              <DialogTitle className="text-base font-bold text-foreground">Hapus Grup Permanen?</DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                Semua riwayat pesan grup akan ikut terhapus
+              </DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          Apakah Anda yakin ingin menghapus grup <span className="font-semibold text-foreground">{groupName}</span>?
+          Tindakan ini tidak dapat dibatalkan dan grup akan hilang untuk semua anggota.
+        </p>
+        <DialogFooter className="gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1 text-xs h-9"
+            onClick={() => setDeleteGroupConfirm(false)}
+            disabled={isDeletingGroup}
+          >
+            Batal
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            className="flex-1 text-xs h-9 gap-1.5 font-semibold"
+            onClick={handleDeleteGroup}
+            disabled={isDeletingGroup}
+          >
+            {isDeletingGroup ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+            Hapus Grup
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
     {/* Popup Konfirmasi Keluarkan Anggota */}
     <Dialog
       open={kickConfirm !== null}
@@ -544,9 +612,17 @@ export function GroupSettingsSheet({
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className={`flex size-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white ${getAvatarBg(u.id)}`}>
-                            {u.initials || u.name[0]}
-                          </span>
+                          {u.avatar ? (
+                            <img
+                              src={u.avatar}
+                              alt={u.name}
+                              className="size-7 rounded-full object-cover border border-border shrink-0"
+                            />
+                          ) : (
+                            <span className={`flex size-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white ${getAvatarBg(u.id)}`}>
+                              {u.initials || u.name[0]}
+                            </span>
+                          )}
                           <div className="min-w-0">
                             <p className="text-xs font-semibold text-foreground truncate">{u.name}</p>
                             <p className="text-[10px] text-muted-foreground truncate flex items-center gap-1">
@@ -644,7 +720,19 @@ export function GroupSettingsSheet({
           </div>
         </div>
 
-        {!isCurrentUserAdmin && (
+        {isCurrentUserAdmin ? (
+          <div className="px-6 pb-5 pt-2 shrink-0 border-t border-border">
+            <Button
+              variant="destructive"
+              size="sm"
+              className="w-full h-9 text-xs gap-2 font-semibold"
+              onClick={() => setDeleteGroupConfirm(true)}
+            >
+              <Trash2 className="size-3.5" />
+              Hapus Grup Permanen
+            </Button>
+          </div>
+        ) : (
           <div className="px-6 pb-5 shrink-0">
             <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 flex items-start gap-2">
               <AlertTriangle className="size-3.5 text-amber-500 shrink-0 mt-0.5" />

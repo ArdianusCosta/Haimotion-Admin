@@ -29,6 +29,33 @@ async function assertGroupMember(groupId: number, uid: number) {
   return membership
 }
 
+async function assertGroupAdmin(groupId: number, uid: number) {
+  const [membership, group, userRow] = await Promise.all([
+    prisma.group_members.findFirst({
+      where: { group_id: groupId, user_id: uid },
+      select: { id: true, is_admin: true }
+    }),
+    prisma.chatGroup.findUnique({
+      where: { id: groupId },
+      select: { id: true, created_by: true }
+    }),
+    prisma.user.findUnique({
+      where: { id: uid },
+      select: { role: { select: { name: true } } }
+    })
+  ])
+
+  if (!group) throw new Error('Grup tidak ditemukan')
+  const roleName = (userRow?.role?.name || '').toLowerCase()
+  const isSystemAdmin = ['admin', 'super admin', 'owner', 'ceo'].some(r => roleName.includes(r))
+  const isAllowed = !!membership?.is_admin || group.created_by === uid || (!!membership && isSystemAdmin)
+
+  if (!isAllowed) {
+    throw new Error('Hanya admin atau pembuat grup yang dapat mengelola grup ini')
+  }
+  return { membership, group }
+}
+
 export async function getUnreadChatCount() {
   try {
     const user = await requireAuth();
@@ -140,6 +167,7 @@ export async function getConversations(userId: number | string) {
       status: otherUser.status || 'active',
       threadStatus: t.status || 'active',
       endedBy: t.ended_by ?? null,
+      isPinned: t.user1_id === uid ? !!t.user1_pinned : !!t.user2_pinned,
       unreadCount: t._count.messages
     }
   });
@@ -206,7 +234,7 @@ export async function getConversations(userId: number | string) {
         id: gm.users.id,
         name: displayName,
         avatar: gm.users.avatar,
-        isAdmin: !!gm.is_admin,
+        isAdmin: !!gm.is_admin || group.created_by === gm.users.id,
         role: position
       }
     });
@@ -217,7 +245,7 @@ export async function getConversations(userId: number | string) {
       type: 'group' as const,
       name: group.name,
       initials,
-      avatar: (group as any).avatar || null,
+      avatar: group.avatar || null,
       preview,
       time: lastMsg?.created_at || group.last_message_at || group.date_created,
       groupId: group.id,
@@ -225,13 +253,17 @@ export async function getConversations(userId: number | string) {
       memberCount: group.group_members.length,
       members,
       createdBy: group.created_by,
+      isPinned: !!m.is_pinned,
       unreadCount: 0
     }
   });
 
-  // Combine and sort by newest activity
+  // Combine and sort by pinned first, then newest activity
   const allConversations = [...formattedThreads, ...formattedGroups];
-  allConversations.sort((a, b) => new Date(b.time || 0).getTime() - new Date(a.time || 0).getTime());
+  allConversations.sort((a, b) => {
+    if (Boolean(a.isPinned) !== Boolean(b.isPinned)) return a.isPinned ? -1 : 1;
+    return new Date(b.time || 0).getTime() - new Date(a.time || 0).getTime();
+  });
 
   return allConversations;
 }
@@ -881,40 +913,68 @@ export async function getGroupMessages(groupId: number | string) {
   const gid = typeof groupId === 'string' ? parseInt(groupId, 10) : Number(groupId);
   await assertGroupMember(gid, uid);
 
-  const messages = await prisma.groupMessage.findMany({
-    where: { group_id: gid, is_deleted: false },
-    include: {
-      sender: {
-        select: {
-          id: true,
-          firstname: true,
-          lastname: true,
-          avatar: true,
-          role: { select: { name: true } }
+  const [messages, readStatuses] = await Promise.all([
+    prisma.groupMessage.findMany({
+      where: { group_id: gid, is_deleted: false },
+      include: {
+        sender: {
+          select: {
+            id: true,
+            firstname: true,
+            lastname: true,
+            avatar: true,
+            role: { select: { name: true } }
+          }
+        }
+      },
+      orderBy: { created_at: 'asc' }
+    }),
+    prisma.user_group_read_status.findMany({
+      where: { group_id: gid },
+      include: {
+        users: {
+          select: {
+            id: true,
+            firstname: true,
+            lastname: true,
+            avatar: true
+          }
         }
       }
-    },
-    orderBy: { created_at: 'asc' }
-  });
+    })
+  ]);
 
-  return messages.map(m => ({
-    id: m.id,
-    group_id: m.group_id,
-    sender_id: m.sender_id,
-    message_content: m.is_unsent ? '' : m.message_content,
-    attachment: m.is_unsent ? null : m.attachment,
-    created_at: m.created_at,
-    is_edited: m.is_edited,
-    edited_at: m.edited_at,
-    is_unsent: m.is_unsent,
-    unsent_at: m.unsent_at,
-    sender: {
-      id: m.sender.id,
-      name: `${cleanUserName(m.sender.firstname)} ${cleanUserName(m.sender.lastname)}`.trim(),
-      avatar: m.sender.avatar,
-      role: m.sender.role?.name || 'Staff'
-    }
-  }));
+  return messages.map(m => {
+    const msgTime = m.created_at ? new Date(m.created_at).getTime() : 0;
+    const readBy = readStatuses
+      .filter(rs => rs.user_id !== m.sender_id && rs.last_read_at && new Date(rs.last_read_at).getTime() >= msgTime)
+      .map(rs => ({
+        id: rs.users.id,
+        name: `${cleanUserName(rs.users.firstname)} ${cleanUserName(rs.users.lastname)}`.trim(),
+        avatar: rs.users.avatar,
+        last_read_at: rs.last_read_at
+      }));
+
+    return {
+      id: m.id,
+      group_id: m.group_id,
+      sender_id: m.sender_id,
+      message_content: m.is_unsent ? '' : m.message_content,
+      attachment: m.is_unsent ? null : m.attachment,
+      created_at: m.created_at,
+      is_edited: m.is_edited,
+      edited_at: m.edited_at,
+      is_unsent: m.is_unsent,
+      unsent_at: m.unsent_at,
+      read_by: readBy,
+      sender: {
+        id: m.sender.id,
+        name: `${cleanUserName(m.sender.firstname)} ${cleanUserName(m.sender.lastname)}`.trim(),
+        avatar: m.sender.avatar,
+        role: m.sender.role?.name || 'Staff'
+      }
+    };
+  });
 }
 
 export async function sendGroupMessage(groupId: number | string, senderId: number | string, content: string, attachmentUrl?: string) {
@@ -1010,6 +1070,7 @@ export async function markGroupAsRead(groupId: number | string) {
   const gid = typeof groupId === 'string' ? parseInt(groupId, 10) : Number(groupId);
   await assertGroupMember(gid, uid);
 
+  const now = new Date();
   await prisma.user_group_read_status.upsert({
     where: {
       group_id_user_id: {
@@ -1017,13 +1078,29 @@ export async function markGroupAsRead(groupId: number | string) {
         user_id: uid
       }
     },
-    update: { last_read_at: new Date() },
+    update: { last_read_at: now },
     create: {
       group_id: gid,
       user_id: uid,
-      last_read_at: new Date()
+      last_read_at: now
     }
   });
+
+  try {
+    const reader = await prisma.user.findUnique({
+      where: { id: uid },
+      select: { id: true, firstname: true, lastname: true, avatar: true }
+    });
+    if (reader) {
+      await pusherServer.trigger(`private-group-${gid}`, 'group:read', {
+        groupId: gid,
+        userId: uid,
+        name: `${cleanUserName(reader.firstname)} ${cleanUserName(reader.lastname)}`.trim(),
+        avatar: reader.avatar,
+        lastReadAt: now.toISOString(),
+      });
+    }
+  } catch {}
 
   return { success: true };
 }
@@ -1078,17 +1155,13 @@ export async function updateChatGroup(
   groupId: number | string,
   name: string,
   description?: string,
-  avatar?: string
+  avatar?: string | null
 ) {
   const user = await requireAuth();
   const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
   const gid = typeof groupId === 'string' ? parseInt(groupId, 10) : Number(groupId);
 
-  // Only admins can update
-  const membership = await prisma.group_members.findFirst({
-    where: { group_id: gid, user_id: uid, is_admin: true }
-  });
-  if (!membership) throw new Error('Hanya admin grup yang dapat mengedit profil grup');
+  await assertGroupAdmin(gid, uid);
 
   const updated = await prisma.chatGroup.update({
     where: { id: gid },
@@ -1105,7 +1178,7 @@ export async function updateChatGroup(
       groupId: gid,
       name: updated.name,
       description: updated.description,
-      avatar: (updated as any).avatar,
+      avatar: updated.avatar,
     });
   } catch {}
 
@@ -1123,11 +1196,7 @@ export async function addGroupMembers(
   // Force-convert all memberIds to Int to avoid "Expected Int, provided String"
   const memberIntIds = memberIds.map((id) => (typeof id === 'string' ? parseInt(id, 10) : Number(id)));
 
-  // Only admins can add members
-  const membership = await prisma.group_members.findFirst({
-    where: { group_id: gid, user_id: uid, is_admin: true }
-  });
-  if (!membership) throw new Error('Hanya admin grup yang dapat menambahkan anggota');
+  await assertGroupAdmin(gid, uid);
 
   // Filter out already-existing members
   const existing = await prisma.group_members.findMany({
@@ -1179,11 +1248,7 @@ export async function removeGroupMember(
   const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
   const gid = typeof groupId === 'string' ? parseInt(groupId, 10) : Number(groupId);
 
-  // Only admins can remove members (and can't remove themselves)
-  const membership = await prisma.group_members.findFirst({
-    where: { group_id: gid, user_id: uid, is_admin: true }
-  });
-  if (!membership) throw new Error('Hanya admin grup yang dapat mengeluarkan anggota');
+  await assertGroupAdmin(gid, uid);
   if (targetUserId === uid) throw new Error('Anda tidak dapat mengeluarkan diri sendiri');
 
   await prisma.group_members.deleteMany({
@@ -1558,37 +1623,101 @@ export async function deleteChatMessage(input: {
   }
 }
 
+export async function deleteChatGroup(groupId: number | string) {
+  const user = await requireAuth();
+  const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+  const gid = typeof groupId === 'string' ? parseInt(groupId, 10) : Number(groupId);
+
+  try {
+    await assertGroupAdmin(gid, uid);
+
+    const members = await prisma.group_members.findMany({
+      where: { group_id: gid },
+      select: { user_id: true }
+    });
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user_group_read_status.deleteMany({ where: { group_id: gid } });
+      await tx.groupMessage.deleteMany({ where: { group_id: gid } });
+      await tx.group_members.deleteMany({ where: { group_id: gid } });
+      await tx.chatGroup.delete({ where: { id: gid } });
+    });
+
+    await Promise.allSettled(
+      members.map((m) =>
+        pusherServer.trigger(`private-user-${m.user_id}`, 'group:deleted', { groupId: gid })
+      )
+    );
+
+    return { success: true, groupId: gid };
+  } catch (error: any) {
+    return { success: false, error: error.message || 'Gagal menghapus grup' };
+  }
+}
+
+export async function togglePinConversation(input: { type: 'thread' | 'group'; id: number }) {
+  const user = await requireAuth();
+  const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
+
+  try {
+    if (input.type === 'group') {
+      const membership = await prisma.group_members.findFirst({
+        where: { group_id: Number(input.id), user_id: uid },
+        select: { id: true, is_pinned: true }
+      });
+      if (!membership) throw new Error('Anda bukan anggota grup ini');
+
+      const nextPinned = !membership.is_pinned;
+      await prisma.group_members.update({
+        where: { id: membership.id },
+        data: { is_pinned: nextPinned }
+      });
+      return { success: true, isPinned: nextPinned };
+    } else {
+      const thread = await prisma.chatThread.findUnique({
+        where: { id: Number(input.id) },
+        select: { id: true, user1_id: true, user2_id: true, user1_pinned: true, user2_pinned: true }
+      });
+      if (!thread || (thread.user1_id !== uid && thread.user2_id !== uid)) {
+        throw new Error('Percakapan tidak ditemukan');
+      }
+      const isUser1 = thread.user1_id === uid;
+      const nextPinned = isUser1 ? !thread.user1_pinned : !thread.user2_pinned;
+      await prisma.chatThread.update({
+        where: { id: thread.id },
+        data: isUser1 ? { user1_pinned: nextPinned } : { user2_pinned: nextPinned }
+      });
+      return { success: true, isPinned: nextPinned };
+    }
+  } catch (error: any) {
+    return { success: false, error: error.message || 'Gagal mengubah pin percakapan' };
+  }
+}
+
 export async function endChatThread(threadId: number) {
   const user = await requireAuth();
   const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
 
   try {
     const thread = await assertThreadParticipant(Number(threadId), uid);
-    const updated = await prisma.chatThread.update({
-      where: { id: thread.id },
-      data: {
-        status: 'ended',
-        ended_by: uid,
-        ended_at: new Date(),
-      },
+
+    await prisma.$transaction(async (tx) => {
+      await tx.chatMessage.deleteMany({ where: { thread_id: thread.id } });
+      await tx.call.deleteMany({ where: { thread_id: thread.id } });
+      await tx.chatThread.delete({ where: { id: thread.id } });
     });
 
-    const payload = {
-      threadId: updated.id,
-      status: 'ended',
-      endedBy: uid,
-      endedAt: updated.ended_at,
-    };
+    const payload = { threadId: thread.id };
 
     await Promise.allSettled([
-      pusherServer.trigger(`private-thread-${thread.id}`, 'thread:status', payload),
-      pusherServer.trigger(`private-user-${thread.user1_id}`, 'chat:thread-status', payload),
-      pusherServer.trigger(`private-user-${thread.user2_id}`, 'chat:thread-status', payload),
+      pusherServer.trigger(`private-thread-${thread.id}`, 'thread:deleted', payload),
+      pusherServer.trigger(`private-user-${thread.user1_id}`, 'chat:thread-deleted', payload),
+      pusherServer.trigger(`private-user-${thread.user2_id}`, 'chat:thread-deleted', payload),
     ]);
 
     return { success: true, data: payload };
   } catch (error: any) {
-    return { success: false, error: error.message || 'Gagal mengakhiri percakapan' };
+    return { success: false, error: error.message || 'Gagal mengakhiri dan menghapus percakapan' };
   }
 }
 
