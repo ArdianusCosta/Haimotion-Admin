@@ -33,16 +33,17 @@ export function useUpdatePrefs() {
 
 export function useFolders(userId: number | undefined, currentFolderId: number | null, filter: string | null, query: string) {
   return useQuery({
-    queryKey: ['file-manager-folders', userId, currentFolderId, filter],
+    queryKey: ['file-manager-folders', userId, currentFolderId, filter, query],
     queryFn: async () => {
       let url = `/api/file-manager/folders?userId=${userId}`
-      if (currentFolderId) url += `&parentId=${currentFolderId}`
-      if (filter) url += `&filter=${filter}`
+      if (query) url += `&search=${encodeURIComponent(query)}`
+      else if (currentFolderId) url += `&parentId=${currentFolderId}`
+      if (filter && !query) url += `&filter=${filter}`
       const res = await fetch(url)
       if (!res.ok) throw new Error('Failed to fetch folders')
       return res.json()
     },
-    enabled: !!userId && (!filter || filter === 'shared') && !query,
+    enabled: !!userId && (!filter || filter === 'shared' || !!query),
   })
 }
 
@@ -108,7 +109,10 @@ export function useUploadFiles(userId: number | undefined, currentFolderId: numb
         method: 'POST',
         body: formData
       })
-      if (!res.ok) throw new Error('Failed to upload files')
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}))
+        throw new Error(errBody?.detail || errBody?.error || 'Failed to upload files')
+      }
       return res.json()
     },
     onSuccess: () => {

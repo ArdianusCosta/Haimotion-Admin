@@ -117,10 +117,10 @@ export async function getFileUrl(
 /**
  * Gets a readable stream for a file
  */
-export async function getFileStream(objectName: string): Promise<NodeJS.ReadableStream> {
+export async function getFileStream(objectName: string, mimeType?: string | null): Promise<NodeJS.ReadableStream> {
   if (isGDriveKey(objectName)) {
     const fileId = objectName.replace('gdrive:', '');
-    return getFileStreamGDrive(fileId);
+    return getFileStreamGDrive(fileId, mimeType);
   }
 
   if (useLocal()) {

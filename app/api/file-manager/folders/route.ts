@@ -17,9 +17,23 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const parentId = searchParams.get('parentId');
     const filter = searchParams.get('filter');
+    const search = searchParams.get('search')?.trim();
     let folders = [];
 
-    if (filter === 'shared') {
+    if (search) {
+      folders = await prisma.folder.findMany({
+        where: {
+          owner_id: uid,
+          deleted_at: null,
+          name: { contains: search },
+        },
+        orderBy: { name: 'asc' },
+        include: {
+          shares: { include: { shared_with_user: { select: { id: true, firstname: true, lastname: true, avatar: true } } } },
+          owner: { select: { firstname: true, lastname: true } }
+        }
+      });
+    } else if (filter === 'shared') {
       folders = await prisma.folder.findMany({
         where: {
           shares: { some: { shared_with_user_id: uid } }
@@ -36,6 +50,7 @@ export async function GET(req: Request) {
       folders = await prisma.folder.findMany({
         where: {
           owner_id: uid,
+          deleted_at: null,
           parent_id: parentId ? parseInt(parentId) : null,
         },
         orderBy: { name: 'asc' },

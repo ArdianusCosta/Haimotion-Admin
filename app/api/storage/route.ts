@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getFileStream } from '@/lib/storage'
+import { resolveGDriveExportMeta } from '@/lib/storage/gdrive'
 import { getUserSession } from '@/lib/auth/authorization'
 import { checkAccess } from '@/lib/file-auth'
 import prisma from '@/lib/prisma'
@@ -35,19 +36,28 @@ export async function GET(req: Request) {
     let resolvedFilename = nameParam || 'file'
     let resolvedMimeType = typeParam || 'application/octet-stream'
 
-    // Check File Manager records
-    const fileRecord = await prisma.file.findFirst({
+    // Check File Manager records (prefer current user's own record, then shared records)
+    const matchingFiles = await prisma.file.findMany({
       where: {
         storage_key: key,
         deleted_at: null,
       },
+      orderBy: [{ id: 'asc' }],
     })
 
-    if (fileRecord) {
-      // Enforce granular RBAC / ACL (owner, shared user, or folder access)
-      const hasPermission = await checkAccess(uid, fileRecord.id, 'file', 'viewer')
-      if (!hasPermission) {
-        console.warn(`[Storage Security] Forbidden access attempt by user ${uid} to file ID ${fileRecord.id}`)
+    let fileRecord = matchingFiles.find((f) => f.owner_id === uid) || null
+    if (!fileRecord) {
+      for (const candidate of matchingFiles) {
+        if (await checkAccess(uid, candidate.id, 'file', 'viewer')) {
+          fileRecord = candidate
+          break
+        }
+      }
+    }
+
+    if (matchingFiles.length > 0) {
+      if (!fileRecord) {
+        console.warn(`[Storage Security] Forbidden access attempt by user ${uid} to key ${key}`)
         return NextResponse.json({ error: 'Forbidden: You do not have permission to access this file' }, { status: 403 })
       }
       authorized = true
@@ -72,9 +82,17 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'File not found or access denied' }, { status: 404 })
     }
 
-    // 4. Stream File Safely
-    const stream = (await getFileStream(key)) as any
+    // 4. Stream File Safely (with Google Workspace export support)
+    const exportMeta = key.startsWith('gdrive:') ? resolveGDriveExportMeta(resolvedMimeType) : null
+    const stream = (await getFileStream(key, resolvedMimeType)) as any
     const responseBody = stream && typeof stream.read === 'function' ? Readable.toWeb(stream) : stream
+
+    if (exportMeta?.isWorkspaceDoc) {
+      resolvedMimeType = exportMeta.exportMimeType
+      if (!resolvedFilename.toLowerCase().endsWith(exportMeta.exportExt)) {
+        resolvedFilename = `${resolvedFilename}${exportMeta.exportExt}`
+      }
+    }
 
     // Sanitize filename for Content-Disposition header
     const sanitizedFilename = encodeURIComponent(resolvedFilename.replace(/[\r\n"']/g, '_'))

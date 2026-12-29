@@ -361,13 +361,39 @@ export async function uploadFileGDrive(
   }
 }
 
-/**
- * Streams file content from Google Drive
- */
-export async function getFileStreamGDrive(fileId: string): Promise<NodeJS.ReadableStream> {
-  const accessToken = await getValidAccessToken();
+export function resolveGDriveExportMeta(mimeType?: string | null): {
+  isWorkspaceDoc: boolean;
+  exportMimeType: string;
+  exportExt: string;
+} {
+  if (!mimeType || !mimeType.startsWith('application/vnd.google-apps.')) {
+    return { isWorkspaceDoc: false, exportMimeType: mimeType || 'application/octet-stream', exportExt: '' };
+  }
+  if (mimeType === 'application/vnd.google-apps.spreadsheet') {
+    return {
+      isWorkspaceDoc: true,
+      exportMimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      exportExt: '.xlsx',
+    };
+  }
+  if (mimeType === 'application/vnd.google-apps.presentation') {
+    return { isWorkspaceDoc: true, exportMimeType: 'application/pdf', exportExt: '.pdf' };
+  }
+  return { isWorkspaceDoc: true, exportMimeType: 'application/pdf', exportExt: '.pdf' };
+}
 
-  const driveRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+/**
+ * Streams file content from Google Drive (automatically exports Google Docs/Sheets/Slides)
+ */
+export async function getFileStreamGDrive(fileId: string, mimeType?: string | null): Promise<NodeJS.ReadableStream> {
+  const accessToken = await getValidAccessToken();
+  const { isWorkspaceDoc, exportMimeType } = resolveGDriveExportMeta(mimeType);
+
+  const url = isWorkspaceDoc
+    ? `https://www.googleapis.com/drive/v3/files/${fileId}/export?mimeType=${encodeURIComponent(exportMimeType)}`
+    : `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`;
+
+  const driveRes = await fetch(url, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
 

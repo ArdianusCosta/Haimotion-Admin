@@ -5,27 +5,23 @@ import crypto from 'crypto';
 import { checkAccess } from '@/lib/file-auth';
 import { logActivity } from '@/lib/activity-log';
 
-// Disable Next.js body size limit so large files can be uploaded
-export const config = {
-  api: {
-    bodyParser: false,
-    responseLimit: false,
-  },
-}
+import { requireAuth } from '@/lib/auth/authorization';
+
+export const runtime = 'nodejs';
 
 export async function POST(req: Request) {
   try {
+    const authUser = await requireAuth().catch(() => null);
     const formData = await req.formData();
     const files = formData.getAll('files') as File[];
     const userIdStr = formData.get('userId') as string;
     const folderIdStr = formData.get('folderId') as string | null;
 
-    if (!userIdStr || files.length === 0) {
+    const userId = authUser?.id ? Number(authUser.id) : parseInt(userIdStr || '', 10);
+    if (!userId || Number.isNaN(userId) || files.length === 0) {
       return NextResponse.json({ error: 'userId and files are required' }, { status: 400 });
     }
-
-    const userId = parseInt(userIdStr);
-    const folderId = folderIdStr ? parseInt(folderIdStr) : null;
+    const folderId = folderIdStr ? parseInt(folderIdStr, 10) : null;
 
     if (folderId) {
       const hasAccess = await checkAccess(userId, folderId, 'folder', 'editor');
@@ -55,12 +51,12 @@ export async function POST(req: Request) {
         // Save metadata to database
         const newFile = await prisma.file.create({
           data: {
-            name: originalName,
-            original_name: originalName,
-            storage_key: effectiveStorageKey || storageKey,
-            mime_type: mimeType,
-            extension: extension,
-            size: size,
+            name: originalName.slice(0, 255),
+            original_name: originalName.slice(0, 255),
+            storage_key: (effectiveStorageKey || storageKey).slice(0, 500),
+            mime_type: mimeType.slice(0, 100),
+            extension: (extension || 'file').slice(0, 50),
+            size: BigInt(size),
             folder_id: folderId,
             owner_id: userId,
           }
