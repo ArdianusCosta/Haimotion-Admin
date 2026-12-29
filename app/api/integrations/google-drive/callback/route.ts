@@ -139,7 +139,7 @@ export async function GET(req: Request) {
         userId: user.id,
         activityType: 'integration',
         description: `Google Drive Storage successfully authorized for company account ${REQUIRED_STORAGE_EMAIL}`,
-      });
+      }).catch(() => {});
     }
 
     // 7. Render Sanitized Success Page (NO TOKENS EXPOSED)
@@ -210,10 +210,11 @@ export async function GET(req: Request) {
       { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
     );
   } catch (err: any) {
-    console.error('[GDrive Security] OAuth callback error:', err?.message || err);
+    const errMsg = err?.message || String(err || 'Unknown error');
+    console.error('[GDrive Security] OAuth callback error:', errMsg);
     return renderErrorPage(
       'Gagal Memproses Otorisasi',
-      'Terjadi kesalahan internal saat menukar token dengan Google. Silakan periksa log server.',
+      `Terjadi kesalahan saat menukar token dengan Google: ${errMsg}`,
       500
     );
   }
