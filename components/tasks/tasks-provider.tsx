@@ -65,6 +65,15 @@ interface TasksContextType {
 
 const TasksContext = createContext<TasksContextType | undefined>(undefined)
 
+const toLocalDateKey = (date: Date = new Date()) => {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+const toDueDateKey = (dueDate?: string | null) => (dueDate ? String(dueDate).slice(0, 10) : '')
+
 export function TasksProvider({ children, mode = 'all' }: { children: React.ReactNode; mode?: TasksMode }) {
   const queryClient = useQueryClient()
   
@@ -74,7 +83,10 @@ export function TasksProvider({ children, mode = 'all' }: { children: React.Reac
       const res = await getTasksData()
       if (!res.success) throw new Error(res.error)
       return res
-    }
+    },
+    staleTime: 10000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 30000,
   })
 
   const allTasks = (data?.tasks || []) as Task[]
@@ -143,11 +155,11 @@ export function TasksProvider({ children, mode = 'all' }: { children: React.Reac
     }
   }, [loading, allTasks, searchParams])
 
-  const todayStr = new Date().toISOString().split('T')[0]
+  const todayStr = toLocalDateKey()
   
-  const todayCount = tasks.filter((t: any) => t.status !== 5 && t.dueDate && t.dueDate.startsWith(todayStr)).length
-  const upcomingCount = tasks.filter((t: any) => t.status !== 5 && t.dueDate && t.dueDate > todayStr).length
-  const overdueCount = tasks.filter((t: any) => t.status !== 5 && t.dueDate && t.dueDate < todayStr).length
+  const todayCount = tasks.filter((t: any) => t.status !== 5 && toDueDateKey(t.dueDate) === todayStr).length
+  const upcomingCount = tasks.filter((t: any) => t.status !== 5 && toDueDateKey(t.dueDate) > todayStr).length
+  const overdueCount = tasks.filter((t: any) => t.status !== 5 && toDueDateKey(t.dueDate) !== '' && toDueDateKey(t.dueDate) < todayStr).length
   const completedCount = tasks.filter((t: any) => t.status === 5).length
 
   const filteredTasks = useMemo(() => {
@@ -160,8 +172,11 @@ export function TasksProvider({ children, mode = 'all' }: { children: React.Reac
     } else if (selectedTab === 'due-soon') {
       const nextWeek = new Date()
       nextWeek.setDate(nextWeek.getDate() + 7)
-      const nextWeekStr = nextWeek.toISOString().split('T')[0]
-      result = result.filter((t: any) => t.dueDate && t.dueDate >= todayStr && t.dueDate <= nextWeekStr && t.status !== 5)
+      const nextWeekStr = toLocalDateKey(nextWeek)
+      result = result.filter((t: any) => {
+        const key = toDueDateKey(t.dueDate)
+        return key !== '' && key >= todayStr && key <= nextWeekStr && t.status !== 5
+      })
     }
 
     if (selectedProjectId) {

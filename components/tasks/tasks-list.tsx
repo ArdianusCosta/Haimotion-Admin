@@ -69,19 +69,36 @@ export function TasksList({ onEditTask }: { onEditTask: (task: Task) => void }) 
         { id: 'due-soon', label: 'Due Soon' }
       ]
 
-  const todayStr = new Date().toISOString().split('T')[0]
+  const toLocalDateKey = (date: Date = new Date()) => {
+    const y = date.getFullYear()
+    const m = String(date.getMonth() + 1).padStart(2, '0')
+    const d = String(date.getDate()).padStart(2, '0')
+    return `${y}-${m}-${d}`
+  }
+  const toDueDateKey = (dueDate?: string | null) => (dueDate ? String(dueDate).slice(0, 10) : '')
+
+  const todayStr = toLocalDateKey()
   
   const getNextWeekStr = () => {
     const nextWeek = new Date()
     nextWeek.setDate(nextWeek.getDate() + 7)
-    return nextWeek.toISOString().split('T')[0]
+    return toLocalDateKey(nextWeek)
   }
   const nextWeekStr = getNextWeekStr()
 
-  const tasksToday = filteredTasks.filter(t => t.dueDate === todayStr && t.status !== 5)
-  const tasksThisWeek = filteredTasks.filter(t => t.dueDate && t.dueDate > todayStr && t.dueDate <= nextWeekStr && t.status !== 5)
-  const tasksLater = filteredTasks.filter(t => (!t.dueDate || t.dueDate > nextWeekStr) && t.status !== 5)
-  const tasksOverdue = filteredTasks.filter(t => t.dueDate && t.dueDate < todayStr && t.status !== 5)
+  const tasksToday = filteredTasks.filter(t => toDueDateKey(t.dueDate) === todayStr && t.status !== 5)
+  const tasksThisWeek = filteredTasks.filter(t => {
+    const k = toDueDateKey(t.dueDate)
+    return k > todayStr && k <= nextWeekStr && t.status !== 5
+  })
+  const tasksLater = filteredTasks.filter(t => {
+    const k = toDueDateKey(t.dueDate)
+    return (!k || k > nextWeekStr) && t.status !== 5
+  })
+  const tasksOverdue = filteredTasks.filter(t => {
+    const k = toDueDateKey(t.dueDate)
+    return k !== '' && k < todayStr && t.status !== 5
+  })
   const tasksCompleted = filteredTasks.filter(t => t.status === 5)
 
   const renderGroup = (title: string, tasks: Task[]) => {
@@ -153,23 +170,26 @@ export function TasksList({ onEditTask }: { onEditTask: (task: Task) => void }) 
                     </DropdownMenuContent>
                   </DropdownMenu>
 
-                  {task.dueDate && (
+                  {task.dueDate && (() => {
+                    const dueKey = toDueDateKey(task.dueDate)
+                    return (
                     <>
                       <span className="opacity-30 text-[8px]">•</span>
                       <span className={`flex items-center gap-1.5 text-[11px] ${
-                        task.dueDate < todayStr && task.status !== 5 
+                        dueKey < todayStr && task.status !== 5 
                           ? 'text-destructive font-semibold bg-destructive/10 px-1.5 py-0.5 rounded-sm' 
-                          : task.dueDate === todayStr 
+                          : dueKey === todayStr 
                             ? 'text-orange-500/90 font-semibold' 
                             : ''
                       }`}>
-                        {task.dueDate === todayStr ? 'Due today' : 
-                         task.dueDate === nextWeekStr ? 'Due next week' : 
-                         task.dueDate < todayStr && task.status !== 5 ? `Overdue · ${new Date(task.dueDate).toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}` :
+                        {dueKey === todayStr ? 'Due today' : 
+                         dueKey === nextWeekStr ? 'Due next week' : 
+                         dueKey < todayStr && task.status !== 5 ? `Overdue · ${new Date(task.dueDate).toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}` :
                          new Date(task.dueDate).toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}
                       </span>
                     </>
-                  )}
+                    )
+                  })()}
                 </div>
               </div>
 
