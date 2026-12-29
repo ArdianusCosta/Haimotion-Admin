@@ -26,9 +26,25 @@ export async function POST() {
 
     const existingFiles = await prisma.file.findMany({
       where: { owner_id: uid, storage_key: { startsWith: 'gdrive:' }, deleted_at: null },
-      select: { storage_key: true },
+      select: { id: true, storage_key: true },
+      orderBy: { id: 'asc' },
     });
-    const existingKeys = new Set(existingFiles.map((f) => f.storage_key));
+    const existingKeys = new Set<string>();
+    const duplicateFileIds: number[] = [];
+    for (const f of existingFiles) {
+      if (existingKeys.has(f.storage_key)) {
+        duplicateFileIds.push(f.id);
+      } else {
+        existingKeys.add(f.storage_key);
+      }
+    }
+    if (duplicateFileIds.length > 0) {
+      for (let i = 0; i < duplicateFileIds.length; i += 500) {
+        await prisma.file.deleteMany({
+          where: { id: { in: duplicateFileIds.slice(i, i + 500) } },
+        });
+      }
+    }
 
     const existingFolders = await prisma.folder.findMany({
       where: { owner_id: uid, deleted_at: null },

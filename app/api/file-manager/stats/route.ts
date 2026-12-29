@@ -10,9 +10,9 @@ export async function GET(req: Request) {
     }
     const uid = Number(user.id);
 
-    // Get total storage used by this user (sum of file sizes)
+    // Get total storage used by this user (sum of active file sizes)
     const files = await prisma.file.findMany({
-      where: { owner_id: uid },
+      where: { owner_id: uid, deleted_at: null },
       select: { size: true }
     });
 
@@ -42,6 +42,7 @@ export async function GET(req: Request) {
     const recentActivityCount = await prisma.file.count({
       where: { 
         owner_id: uid,
+        deleted_at: null,
         updated_at: {
           gte: sevenDaysAgo
         }
