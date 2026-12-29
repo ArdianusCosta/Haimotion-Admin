@@ -490,10 +490,12 @@ export async function listAllGoogleDriveItems(): Promise<DriveItem[]> {
 
   do {
     const params = new URLSearchParams({
-      q: "trashed = false and 'me' in owners",
+      q: 'trashed = false',
       fields: 'nextPageToken, files(id, name, mimeType, size, parents, modifiedTime)',
       pageSize: '1000',
       spaces: 'drive',
+      includeItemsFromAllDrives: 'true',
+      supportsAllDrives: 'true',
     });
     if (pageToken) params.set('pageToken', pageToken);
 

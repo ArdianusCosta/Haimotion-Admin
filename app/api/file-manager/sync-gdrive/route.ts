@@ -1,9 +1,19 @@
+import path from 'path';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth/authorization';
 import { listAllGoogleDriveItems } from '@/lib/storage/gdrive';
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
+
+function resolveExtension(name: string, mimeType?: string): string {
+  const ext = path.extname(name).replace(/^\./, '').trim().toLowerCase();
+  if (ext) return ext.slice(0, 50);
+  if (mimeType?.includes('spreadsheet')) return 'gsheet';
+  if (mimeType?.includes('document')) return 'gdoc';
+  if (mimeType?.includes('presentation')) return 'gslides';
+  return 'file';
+}
 
 export async function POST() {
   try {
@@ -15,7 +25,7 @@ export async function POST() {
     const driveFiles = items.filter((i) => i.mimeType !== FOLDER_MIME);
 
     const existingFiles = await prisma.file.findMany({
-      where: { storage_key: { startsWith: 'gdrive:' }, deleted_at: null },
+      where: { owner_id: uid, storage_key: { startsWith: 'gdrive:' }, deleted_at: null },
       select: { storage_key: true },
     });
     const existingKeys = new Set(existingFiles.map((f) => f.storage_key));
@@ -47,7 +57,7 @@ export async function POST() {
 
         const dbParentId = hasDriveParent ? folderMap.get(parentDriveId!) ?? null : null;
         const matched = existingFolders.find(
-          (ef) => ef.name === df.name && ef.parent_id === dbParentId,
+          (ef) => ef.name === df.name.slice(0, 255) && ef.parent_id === dbParentId,
         );
 
         if (matched) {
@@ -85,8 +95,9 @@ export async function POST() {
           name: df.name.slice(0, 255),
           original_name: df.name.slice(0, 255),
           storage_key: storageKey,
-          mime_type: df.mimeType || 'application/octet-stream',
-          size: Number.isFinite(sizeBytes) ? sizeBytes : 0,
+          mime_type: (df.mimeType || 'application/octet-stream').slice(0, 100),
+          extension: resolveExtension(df.name, df.mimeType),
+          size: BigInt(Number.isFinite(sizeBytes) && sizeBytes >= 0 ? Math.trunc(sizeBytes) : 0),
           owner_id: uid,
           folder_id: dbFolderId,
         },

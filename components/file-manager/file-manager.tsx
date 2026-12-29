@@ -27,8 +27,9 @@ export default function FileManager({ user }: FileManagerProps) {
 
   const queryClient = useQueryClient()
   const [isSyncingDrive, setIsSyncingDrive] = useState(false)
+  const autoSyncedRef = useRef(false)
 
-  const handleSyncDrive = async () => {
+  const handleSyncDrive = async (silent = false) => {
     setIsSyncingDrive(true)
     try {
       const res = await fetch('/api/file-manager/sync-gdrive', { method: 'POST' })
@@ -41,8 +42,10 @@ export default function FileManager({ user }: FileManagerProps) {
       }
       if (!res.ok) {
         if (data?.reauthRequired) {
-          toast.error('Izin Google Drive perlu diperbarui. Membuka otorisasi ulang...')
-          window.open('/api/integrations/google-drive/auth', '_blank')
+          if (!silent) {
+            toast.error('Izin Google Drive perlu diperbarui. Membuka otorisasi ulang...')
+            window.open('/api/integrations/google-drive/auth', '_blank')
+          }
           return
         }
         throw new Error(data?.error || 'Gagal sync Google Drive')
@@ -52,9 +55,13 @@ export default function FileManager({ user }: FileManagerProps) {
         queryClient.invalidateQueries({ queryKey: ['file-manager-files'] }),
         queryClient.invalidateQueries({ queryKey: ['file-manager-stats'] }),
       ])
-      toast.success(`Sync Google Drive selesai: +${data.foldersAdded} folder, +${data.filesAdded} file.`)
+      if (!silent || data.foldersAdded > 0 || data.filesAdded > 0) {
+        toast.success(`Sync Google Drive selesai: +${data.foldersAdded} folder, +${data.filesAdded} file.`)
+      }
     } catch (err: any) {
-      toast.error(err?.message || 'Gagal sinkronisasi Google Drive')
+      if (!silent) {
+        toast.error(err?.message || 'Gagal sinkronisasi Google Drive')
+      }
     } finally {
       setIsSyncingDrive(false)
     }
@@ -67,6 +74,17 @@ export default function FileManager({ user }: FileManagerProps) {
   const { data: foldersData, isLoading: foldersLoading } = useFolders(userId, currentFolderId, filter, query)
   const { data: filesData, isLoading: filesLoading } = useFiles(userId, currentFolderId, query, filter)
   const { data: statsData } = useStats(userId)
+
+  // Auto-sync once when root is empty
+  useEffect(() => {
+    if (autoSyncedRef.current || foldersLoading || filesLoading || currentFolderId !== null || filter || query) return
+    const noFolders = !foldersData?.folders || foldersData.folders.length === 0
+    const noFiles = !filesData?.files || filesData.files.length === 0
+    if (noFolders && noFiles) {
+      autoSyncedRef.current = true
+      handleSyncDrive(true)
+    }
+  }, [foldersLoading, filesLoading, foldersData, filesData, currentFolderId, filter, query])
 
   // Sync Preferences
   useEffect(() => {
@@ -256,7 +274,7 @@ export default function FileManager({ user }: FileManagerProps) {
         setHelpOpen={setHelpOpen}
         updateFolderMut={updateFolderMut}
         updateFileMut={updateFileMut}
-        onSyncDrive={handleSyncDrive}
+        onSyncDrive={() => handleSyncDrive(false)}
         isSyncingDrive={isSyncingDrive}
       />
 
@@ -286,7 +304,7 @@ export default function FileManager({ user }: FileManagerProps) {
         setDeleteOpen={setDeleteOpen}
         updateFolderMut={updateFolderMut}
         updateFileMut={updateFileMut}
-        onSyncDrive={handleSyncDrive}
+        onSyncDrive={() => handleSyncDrive(false)}
         isSyncingDrive={isSyncingDrive}
       />
 
