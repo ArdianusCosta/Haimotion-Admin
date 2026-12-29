@@ -35,50 +35,82 @@ export async function POST() {
       select: { id: true, name: true, parent_id: true },
     });
 
+    const folderKey = (parentId: number | null, name: string) => `${parentId ?? 'root'}::${name}`;
+    const existingFolderByKey = new Map<string, number>();
+    for (const ef of existingFolders) {
+      existingFolderByKey.set(folderKey(ef.parent_id, ef.name), ef.id);
+    }
+
     const folderMap = new Map<string, number>(); // driveFolderId -> dbFolderId
     const driveFolderIds = new Set(driveFolders.map((f) => f.id));
 
-    // Resolve folders top-down (roots first, then children)
-    const remaining = [...driveFolders];
+    // Resolve folders top-down in batched levels using createMany
+    let remaining = [...driveFolders];
     let pass = 0;
     let foldersAdded = 0;
 
     while (remaining.length > 0 && pass < 20) {
       pass++;
-      let progressed = false;
-      for (let idx = remaining.length - 1; idx >= 0; idx--) {
-        const df = remaining[idx];
+      const ready: typeof remaining = [];
+      const nextRemaining: typeof remaining = [];
+
+      for (const df of remaining) {
         const parentDriveId = df.parents?.[0];
         const hasDriveParent = Boolean(parentDriveId && driveFolderIds.has(parentDriveId));
-
         if (hasDriveParent && !folderMap.has(parentDriveId!)) {
-          continue; // Wait for parent folder to be resolved first
-        }
-
-        const dbParentId = hasDriveParent ? folderMap.get(parentDriveId!) ?? null : null;
-        const matched = existingFolders.find(
-          (ef) => ef.name === df.name.slice(0, 255) && ef.parent_id === dbParentId,
-        );
-
-        if (matched) {
-          folderMap.set(df.id, matched.id);
+          nextRemaining.push(df);
         } else {
-          const created = await prisma.folder.create({
-            data: {
-              name: df.name.slice(0, 255),
-              owner_id: uid,
-              parent_id: dbParentId,
-            },
-          });
-          existingFolders.push({ id: created.id, name: created.name, parent_id: created.parent_id });
-          folderMap.set(df.id, created.id);
-          foldersAdded++;
+          ready.push(df);
+        }
+      }
+
+      if (ready.length === 0) break;
+
+      const toCreateMap = new Map<string, { name: string; owner_id: number; parent_id: number | null }>();
+      const pendingResolve: Array<{ driveId: string; key: string }> = [];
+
+      for (const df of ready) {
+        const parentDriveId = df.parents?.[0];
+        const hasDriveParent = Boolean(parentDriveId && driveFolderIds.has(parentDriveId));
+        const dbParentId = hasDriveParent ? folderMap.get(parentDriveId!) ?? null : null;
+        const cleanName = df.name.slice(0, 255);
+        const key = folderKey(dbParentId, cleanName);
+
+        const existingId = existingFolderByKey.get(key);
+        if (existingId !== undefined) {
+          folderMap.set(df.id, existingId);
+        } else {
+          if (!toCreateMap.has(key)) {
+            toCreateMap.set(key, { name: cleanName, owner_id: uid, parent_id: dbParentId });
+          }
+          pendingResolve.push({ driveId: df.id, key });
+        }
+      }
+
+      if (toCreateMap.size > 0) {
+        const toCreate = Array.from(toCreateMap.values());
+        for (let i = 0; i < toCreate.length; i += 500) {
+          const res = await prisma.folder.createMany({ data: toCreate.slice(i, i + 500) });
+          foldersAdded += res.count;
         }
 
-        remaining.splice(idx, 1);
-        progressed = true;
+        const refreshed = await prisma.folder.findMany({
+          where: { owner_id: uid, deleted_at: null },
+          select: { id: true, name: true, parent_id: true },
+        });
+        existingFolderByKey.clear();
+        for (const ef of refreshed) {
+          existingFolderByKey.set(folderKey(ef.parent_id, ef.name), ef.id);
+        }
+        for (const item of pendingResolve) {
+          const resolvedId = existingFolderByKey.get(item.key);
+          if (resolvedId !== undefined) {
+            folderMap.set(item.driveId, resolvedId);
+          }
+        }
       }
-      if (!progressed) break;
+
+      remaining = nextRemaining;
     }
 
     const filesToInsert: Array<{
