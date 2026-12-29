@@ -81,7 +81,17 @@ export async function POST() {
       if (!progressed) break;
     }
 
-    let filesAdded = 0;
+    const filesToInsert: Array<{
+      name: string;
+      original_name: string;
+      storage_key: string;
+      mime_type: string;
+      extension: string;
+      size: bigint;
+      owner_id: number;
+      folder_id: number | null;
+    }> = [];
+
     for (const df of driveFiles) {
       const storageKey = `gdrive:${df.id}`;
       if (existingKeys.has(storageKey)) continue;
@@ -90,20 +100,25 @@ export async function POST() {
       const dbFolderId = parentDriveId ? folderMap.get(parentDriveId) ?? null : null;
       const sizeBytes = Number(df.size || 0);
 
-      await prisma.file.create({
-        data: {
-          name: df.name.slice(0, 255),
-          original_name: df.name.slice(0, 255),
-          storage_key: storageKey,
-          mime_type: (df.mimeType || 'application/octet-stream').slice(0, 100),
-          extension: resolveExtension(df.name, df.mimeType),
-          size: BigInt(Number.isFinite(sizeBytes) && sizeBytes >= 0 ? Math.trunc(sizeBytes) : 0),
-          owner_id: uid,
-          folder_id: dbFolderId,
-        },
+      filesToInsert.push({
+        name: df.name.slice(0, 255),
+        original_name: df.name.slice(0, 255),
+        storage_key: storageKey,
+        mime_type: (df.mimeType || 'application/octet-stream').slice(0, 100),
+        extension: resolveExtension(df.name, df.mimeType),
+        size: BigInt(Number.isFinite(sizeBytes) && sizeBytes >= 0 ? Math.trunc(sizeBytes) : 0),
+        owner_id: uid,
+        folder_id: dbFolderId,
       });
       existingKeys.add(storageKey);
-      filesAdded++;
+    }
+
+    let filesAdded = 0;
+    const CHUNK_SIZE = 500;
+    for (let i = 0; i < filesToInsert.length; i += CHUNK_SIZE) {
+      const chunk = filesToInsert.slice(i, i + CHUNK_SIZE);
+      const res = await prisma.file.createMany({ data: chunk });
+      filesAdded += res.count;
     }
 
     return NextResponse.json({
