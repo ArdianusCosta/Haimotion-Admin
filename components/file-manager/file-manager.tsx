@@ -197,7 +197,7 @@ export default function FileManager({ user }: FileManagerProps) {
   const combinedItems = useMemo(() => {
     let items: FileItem[] = []
     
-    if (!query && (!filter || filter === 'shared') && foldersData?.folders) {
+    if ((!filter || filter === 'shared' || !!query) && foldersData?.folders) {
       items.push(...foldersData.folders.map((f: any) => ({
         id: `folder-${f.id}`,
         dbId: f.id,
@@ -214,13 +214,21 @@ export default function FileManager({ user }: FileManagerProps) {
     
     if (filesData?.files) {
       items.push(...filesData.files.map((f: any) => {
+        const mimeLower = (f.mime_type || '').toLowerCase()
+        const extLower = (f.extension || '').toLowerCase()
+        const isHeic = extLower === 'heic' || extLower === 'heif' || mimeLower.includes('heic') || mimeLower.includes('heif')
         let kind = 'file'
-        if (f.mime_type?.includes('image')) kind = 'image'
-        else if (f.mime_type?.includes('spreadsheet') || f.mime_type?.includes('excel') || f.mime_type?.includes('csv')) kind = 'sheet'
-        else if (f.mime_type?.includes('pdf')) kind = 'pdf'
-        else if (f.mime_type?.includes('video')) kind = 'video'
+        if (mimeLower.includes('image') || isHeic || ['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg'].includes(extLower)) kind = 'image'
+        else if (mimeLower.includes('spreadsheet') || mimeLower.includes('excel') || mimeLower.includes('csv')) kind = 'sheet'
+        else if (mimeLower.includes('pdf') || extLower === 'pdf') kind = 'pdf'
+        else if (mimeLower.includes('video') || ['mp4', 'mov', 'webm', 'mkv'].includes(extLower)) kind = 'video'
 
         const sizeMB = (Number(f.size) / (1024 * 1024)).toFixed(1) + ' MB'
+        const supportsThumb =
+          kind === 'image' ||
+          kind === 'video' ||
+          kind === 'pdf' ||
+          (f.storage_key?.startsWith('gdrive:') && mimeLower.startsWith('application/vnd.google-apps.'))
 
         return {
           id: `file-${f.id}`,
@@ -229,6 +237,9 @@ export default function FileManager({ user }: FileManagerProps) {
           type: f.extension ? f.extension.toUpperCase() : 'File',
           size: sizeMB,
           kind,
+          storageKey: f.storage_key,
+          mimeType: f.mime_type,
+          thumbnailUrl: supportsThumb && f.storage_key ? `/api/storage/thumbnail?key=${encodeURIComponent(f.storage_key)}` : undefined,
           isStarred: f.is_starred,
           updatedAt: f.updated_at,
           fileData: f,

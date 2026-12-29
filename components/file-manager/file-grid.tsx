@@ -1,9 +1,10 @@
 'use client'
 
-import React from 'react'
-import { Folder as FolderIcon, FileImage, FileSpreadsheet, File as FileIcon, MoreHorizontal, Download, Trash2, Edit2, Share2, Star, ArrowRight } from 'lucide-react'
+import React, { useState } from 'react'
+import { Folder as FolderIcon, FileImage, FileSpreadsheet, File as FileIcon, MoreHorizontal, Download, Trash2, Edit2, Share2, Star, ArrowRight, Eye } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
@@ -33,6 +34,27 @@ export function FileGrid({
   setRenameOpen, setMoveOpen, setShareOpen, setDeleteOpen,
   updateFolderMut, updateFileMut
 }: FileGridProps) {
+  const [failedThumbs, setFailedThumbs] = useState<Record<string, boolean>>({})
+  const [previewItem, setPreviewItem] = useState<FileItem | null>(null)
+
+  const handleDownloadFile = async (item: FileItem) => {
+    try {
+      const res = await fetch(`/api/file-manager/files/${item.dbId}/download?userId=${userId}`)
+      const data = await res.json()
+      if (data.url) {
+        const a = document.createElement('a')
+        a.href = data.url
+        a.download = data.originalName
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        toast.success('Download started')
+      }
+    } catch (err) {
+      console.error('Download failed', err)
+      toast.error('Failed to download file')
+    }
+  }
   if (isLoading) {
     if (view === 'grid') {
       return (
@@ -80,8 +102,11 @@ export function FileGrid({
   }
 
   return (
+    <>
     <div className={view === 'grid' ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3' : 'flex flex-col gap-2'}>
-      {combinedItems.map((item) => (
+      {combinedItems.map((item) => {
+        const showThumb = Boolean(item.kind !== 'folder' && item.thumbnailUrl && !failedThumbs[item.id])
+        return (
         <div 
           key={item.id} 
           draggable
@@ -113,16 +138,40 @@ export function FileGrid({
           }}
           className={`group flex items-center gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-muted/30 ${view === 'grid' ? 'flex-col items-start' : ''}`}
         >
+          {view === 'grid' && showThumb && (
+            <div
+              onClick={() => setPreviewItem(item)}
+              className="relative w-full h-36 rounded-lg overflow-hidden bg-muted/60 border border-border/50 cursor-pointer mb-1"
+            >
+              <img
+                src={item.thumbnailUrl}
+                alt={item.name}
+                loading="lazy"
+                onError={() => setFailedThumbs((prev) => ({ ...prev, [item.id]: true }))}
+                className="size-full object-cover transition-transform duration-200 group-hover:scale-105"
+              />
+            </div>
+          )}
           <div 
             className="flex w-full items-center gap-3 cursor-pointer"
             onClick={() => {
               if (item.kind === 'folder') {
                 navigateFolder(item.dbId, item.name)
+              } else {
+                setPreviewItem(item)
               }
             }}
           >
-            <div className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${item.kind === 'folder' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>
-              {item.kind === 'folder' ? <FolderIcon className="size-5" /> : 
+            <div className={`flex size-10 shrink-0 items-center justify-center rounded-lg overflow-hidden ${item.kind === 'folder' ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>
+              {view === 'list' && showThumb ? (
+                <img
+                  src={item.thumbnailUrl}
+                  alt={item.name}
+                  loading="lazy"
+                  onError={() => setFailedThumbs((prev) => ({ ...prev, [item.id]: true }))}
+                  className="size-full object-cover"
+                />
+              ) : item.kind === 'folder' ? <FolderIcon className="size-5" /> : 
                item.kind === 'image' ? <FileImage className="size-5" /> : 
                item.kind === 'sheet' ? <FileSpreadsheet className="size-5" /> : 
                <FileIcon className="size-5" />}
@@ -288,11 +337,63 @@ export function FileGrid({
           {view === 'grid' && (
             <div className="mt-3 flex w-full items-center justify-between border-t border-border pt-3 text-[11px] text-muted-foreground">
               <span>{new Date(item.updatedAt).toLocaleDateString()}</span>
-              <button className="font-medium text-primary">Open</button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (item.kind === 'folder') navigateFolder(item.dbId, item.name)
+                  else setPreviewItem(item)
+                }}
+                className="font-medium text-primary hover:underline cursor-pointer"
+              >
+                Open
+              </button>
             </div>
           )}
         </div>
-      ))}
+        )
+      })}
     </div>
+
+    <Dialog open={!!previewItem} onOpenChange={(open) => !open && setPreviewItem(null)}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="truncate pr-6 text-base">{previewItem?.name}</DialogTitle>
+        </DialogHeader>
+        {previewItem && (
+          <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-muted/30 p-4 min-h-[240px] max-h-[65vh] overflow-hidden">
+            {previewItem.thumbnailUrl && !failedThumbs[`lg-${previewItem.id}`] ? (
+              <img
+                src={`${previewItem.thumbnailUrl}&size=1200`}
+                alt={previewItem.name}
+                onError={() => setFailedThumbs((prev) => ({ ...prev, [`lg-${previewItem.id}`]: true }))}
+                className="max-h-[58vh] w-auto rounded-lg object-contain"
+              />
+            ) : (
+              <div className="flex flex-col items-center gap-2 py-8 text-muted-foreground">
+                <Eye className="size-10 opacity-40" />
+                <p className="text-xs">Preview tidak tersedia untuk tipe file ini ({previewItem.type}).</p>
+              </div>
+            )}
+          </div>
+        )}
+        <DialogFooter className="gap-2 sm:justify-between">
+          <span className="text-xs text-muted-foreground self-center">
+            {previewItem?.type} · {previewItem?.size}
+          </span>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => setPreviewItem(null)}>
+              Tutup
+            </Button>
+            {previewItem && (
+              <Button size="sm" className="gap-1.5" onClick={() => handleDownloadFile(previewItem)}>
+                <Download className="size-4" />
+                Download
+              </Button>
+            )}
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   )
 }

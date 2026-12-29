@@ -7,6 +7,9 @@ export type FileItem = {
   kind: string // 'folder', 'image', 'sheet', 'pdf', 'video', 'file'
   isStarred?: boolean
   updatedAt: string
+  storageKey?: string
+  mimeType?: string
+  thumbnailUrl?: string
   fileData?: any
   permission: string
   sharedBy?: string
