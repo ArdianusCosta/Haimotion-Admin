@@ -8,10 +8,75 @@ import { Button } from '@/components/ui/button'
 import { BellRing, Clock, Calendar as CalendarIcon, VolumeX, AlarmClock } from 'lucide-react'
 import { toast } from 'sonner'
 
-const ALARM_ENABLED_KEY = 'haisys_calendar_alarm_enabled'
+export const ALARM_ENABLED_KEY = 'haisys_calendar_alarm_enabled'
+export const ALARM_PRESET_KEY = 'haisys_calendar_alarm_preset'
+export const ALARM_CUSTOM_SOUND_KEY = 'haisys_calendar_alarm_custom_sound'
+export const ALARM_CUSTOM_NAME_KEY = 'haisys_calendar_alarm_custom_name'
 const ALARM_FIRED_PREFIX = 'haisys_calendar_alarm_fired_'
 
-export function playCalendarAlarmChime() {
+export type AlarmPresetId = 'chime' | 'bell' | 'digital' | 'urgent' | 'custom'
+
+export const ALARM_SOUND_PRESETS: Array<{ id: Exclude<AlarmPresetId, 'custom'>; label: string }> = [
+  { id: 'chime', label: 'Chime Lembut (Default)' },
+  { id: 'bell', label: 'Lonceng Klasik' },
+  { id: 'digital', label: 'Beep Digital' },
+  { id: 'urgent', label: 'Pengingat Tegas' },
+]
+
+export function getAlarmSoundConfig(): {
+  enabled: boolean
+  preset: AlarmPresetId
+  customDataUrl: string | null
+  customName: string | null
+} {
+  if (typeof window === 'undefined') {
+    return { enabled: true, preset: 'chime', customDataUrl: null, customName: null }
+  }
+  return {
+    enabled: localStorage.getItem(ALARM_ENABLED_KEY) !== 'false',
+    preset: (localStorage.getItem(ALARM_PRESET_KEY) as AlarmPresetId) || 'chime',
+    customDataUrl: localStorage.getItem(ALARM_CUSTOM_SOUND_KEY),
+    customName: localStorage.getItem(ALARM_CUSTOM_NAME_KEY),
+  }
+}
+
+let activeAudioEl: HTMLAudioElement | null = null
+
+export function stopCalendarAlarmAudio() {
+  if (activeAudioEl) {
+    try {
+      activeAudioEl.pause()
+      activeAudioEl.currentTime = 0
+    } catch {}
+    activeAudioEl = null
+  }
+}
+
+export function playCalendarAlarmChime(presetOverride?: AlarmPresetId, customUrlOverride?: string | null) {
+  stopCalendarAlarmAudio()
+
+  const config = getAlarmSoundConfig()
+  const preset = presetOverride ?? config.preset
+  const customUrl = customUrlOverride !== undefined ? customUrlOverride : config.customDataUrl
+
+  if (preset === 'custom' && customUrl) {
+    try {
+      const audio = new Audio(customUrl)
+      audio.volume = 0.9
+      activeAudioEl = audio
+      audio.play().catch(() => {
+        playSynthesizedPreset('chime')
+      })
+      return
+    } catch {
+      // Fallback to built-in chime
+    }
+  }
+
+  playSynthesizedPreset(preset === 'custom' ? 'chime' : preset)
+}
+
+function playSynthesizedPreset(preset: Exclude<AlarmPresetId, 'custom'>) {
   try {
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext
     if (!AudioCtx) return
@@ -20,26 +85,51 @@ export function playCalendarAlarmChime() {
       ctx.resume().catch(() => {})
     }
 
-    const notes = [880, 1046.5, 1318.5] // A5 -> C6 -> E6
-    notes.forEach((freq, idx) => {
+    const pattern: Array<{ freq: number; delay: number; duration: number; type: OscillatorType }> =
+      preset === 'bell'
+        ? [
+            { freq: 1046.5, delay: 0, duration: 0.45, type: 'triangle' },
+            { freq: 1318.5, delay: 0.25, duration: 0.55, type: 'triangle' },
+          ]
+        : preset === 'digital'
+          ? [
+              { freq: 1200, delay: 0, duration: 0.14, type: 'square' },
+              { freq: 1200, delay: 0.2, duration: 0.14, type: 'square' },
+              { freq: 1500, delay: 0.4, duration: 0.2, type: 'square' },
+            ]
+          : preset === 'urgent'
+            ? [
+                { freq: 987.77, delay: 0, duration: 0.18, type: 'sawtooth' },
+                { freq: 1318.51, delay: 0.2, duration: 0.18, type: 'sawtooth' },
+                { freq: 987.77, delay: 0.4, duration: 0.18, type: 'sawtooth' },
+                { freq: 1318.51, delay: 0.6, duration: 0.22, type: 'sawtooth' },
+              ]
+            : [
+                { freq: 880, delay: 0, duration: 0.35, type: 'sine' },
+                { freq: 1046.5, delay: 0.18, duration: 0.35, type: 'sine' },
+                { freq: 1318.5, delay: 0.36, duration: 0.4, type: 'sine' },
+              ]
+
+    pattern.forEach(({ freq, delay, duration, type }) => {
       const osc = ctx.createOscillator()
       const gain = ctx.createGain()
-      osc.type = 'sine'
-      osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.18)
+      osc.type = type
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + delay)
 
-      gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.18)
-      gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + idx * 0.18 + 0.03)
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.18 + 0.35)
+      const peak = type === 'square' || type === 'sawtooth' ? 0.1 : 0.22
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + delay)
+      gain.gain.exponentialRampToValueAtTime(peak, ctx.currentTime + delay + 0.025)
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + duration)
 
       osc.connect(gain)
       gain.connect(ctx.destination)
-      osc.start(ctx.currentTime + idx * 0.18)
-      osc.stop(ctx.currentTime + idx * 0.18 + 0.38)
+      osc.start(ctx.currentTime + delay)
+      osc.stop(ctx.currentTime + delay + duration + 0.03)
     })
 
     setTimeout(() => {
       ctx.close().catch(() => {})
-    }, 1200)
+    }, 1500)
   } catch {
     // Ignore audio context errors when browser blocks autoplay before user interaction
   }
@@ -69,6 +159,7 @@ export function CalendarAlarmWatcher({ userId }: { userId?: number | string }) {
   const events: AlarmEvent[] = eventsRes?.success && Array.isArray(eventsRes.data) ? eventsRes.data : []
 
   const stopRinging = useCallback(() => {
+    stopCalendarAlarmAudio()
     if (ringIntervalRef.current) {
       clearInterval(ringIntervalRef.current)
       ringIntervalRef.current = null
@@ -80,9 +171,10 @@ export function CalendarAlarmWatcher({ userId }: { userId?: number | string }) {
       setActiveAlarm(ev)
       playCalendarAlarmChime()
       stopRinging()
+      playCalendarAlarmChime()
       ringIntervalRef.current = setInterval(() => {
         playCalendarAlarmChime()
-      }, 4000)
+      }, 4500)
 
       if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
         try {
