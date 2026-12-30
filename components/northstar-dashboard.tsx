@@ -127,7 +127,7 @@ const financeMenu = [
 const hrMenu = [
   { label: 'HR Overview', icon: LayoutDashboard },
   { label: 'Employees', icon: Users },
-  { label: 'Attendance & Leave', icon: CalendarDays },
+  { label: 'Leave & Rekap Absensi', icon: CalendarDays },
   { label: 'Payroll', icon: Receipt },
 ]
 
@@ -217,6 +217,7 @@ const sectionPermissionMap: Record<string, string> = {
   'HR Overview': 'hr.view',
   'Employees': 'hr.view',
   'Attendance & Leave': 'hr.view',
+  'Leave & Rekap Absensi': 'hr.view',
   'Payroll': 'hr.view',
   // Smart Attendance
   'Smart Attendance': 'attendance.view',
@@ -399,6 +400,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
       'HR Overview': 'hr/overview',
       'Employees': 'hr/employees',
       'Attendance & Leave': 'hr/attendance',
+      'Leave & Rekap Absensi': 'hr/attendance',
       'Payroll': 'hr/payroll'
     }
 
@@ -776,8 +778,9 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
                           <button
                             key={sub.label}
                             onClick={() => handleNavigate(sub.label)}
-                            className={`flex items-center rounded-lg px-2 py-2 text-sm transition-colors ${section === sub.label ? 'text-foreground font-medium' : 'text-muted-foreground hover:text-foreground'}`}
+                            className={`flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors ${section === sub.label ? 'bg-sidebar-accent text-foreground font-semibold' : 'text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground'}`}
                           >
+                            <span className={`size-1.5 rounded-full shrink-0 ${section === sub.label ? 'bg-primary' : 'bg-transparent'}`} />
                             <span className="flex-1 text-left truncate">{t(sub.label)}</span>
                           </button>
                         ))}
@@ -959,7 +962,8 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
               case 'Journal': return clientCanAccess(user, 'Beranda') ? <JurnalPage /> : <AccessDenied section="Journal" />
               case 'HR Overview': return clientCanAccess(user, 'HR Overview') ? <HROverviewPage /> : <AccessDenied section="HR Overview" />
               case 'Employees': return clientCanAccess(user, 'HR Overview') ? <EmployeesPage /> : <AccessDenied section="Employees" />
-              case 'Attendance & Leave': return clientCanAccess(user, 'HR Overview') ? <AttendancePage /> : <AccessDenied section="Attendance & Leave" />
+              case 'Leave & Rekap Absensi':
+              case 'Attendance & Leave': return clientCanAccess(user, 'HR Overview') ? <AttendancePage /> : <AccessDenied section="Leave & Rekap Absensi" />
               case 'Payroll': return clientCanAccess(user, 'HR Overview') ? <PayrollPage /> : <AccessDenied section="Payroll" />
 
               // CRM Routes
