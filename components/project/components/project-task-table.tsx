@@ -393,7 +393,10 @@ export function ProjectTaskTable({
               filteredTasks.map((task, idx) => {
                 const statusCfg = TASK_STATUS_CONFIG[task.status] || TASK_STATUS_CONFIG[0]
                 const isDone = task.status === 5
-                const isOverdue = task.end_date && new Date(task.end_date).getTime() < Date.now() && !isDone
+                const now = new Date()
+                const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+                const endKey = task.end_date ? new Date(task.end_date).toISOString().slice(0, 10) : ''
+                const isOverdue = Boolean(endKey && endKey < todayKey && !isDone)
                 const assigneeIds = Array.from(new Set([
                   ...(task.assignees || []).map((a: any) => Number(a.user_id)),
                   ...(task.user_id ? [Number(task.user_id)] : [])

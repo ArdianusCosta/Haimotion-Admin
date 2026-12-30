@@ -2,7 +2,7 @@
 
 import prisma from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
-import { requireAuth, requirePermission, canAccessTask } from '@/lib/auth/authorization'
+import { requireAuth, requirePermission, canAccessTask, hasPermission } from '@/lib/auth/authorization'
 import { logActivity } from '@/lib/activity-log'
 import { notifyTaskAssigned, notifyTaskComment } from './notifications'
 
@@ -64,22 +64,44 @@ export async function getTasksData() {
     requirePermission(user, "tasks.view");
     const uid = typeof user.id === 'string' ? parseInt(user.id, 10) : Number(user.id);
     const roleNameLower = (user.role?.name || '').toLowerCase();
-    const isAdmin = Boolean(user.role_id === 1 || roleNameLower.includes('admin'));
+    const isAdmin = Boolean(
+      user.role_id === 1 ||
+      roleNameLower.includes('admin') ||
+      hasPermission(user, 'projects.delete')
+    );
 
-    // For non-admin users, include projects they manage OR are a member of
+    // For non-admin users, include projects they manage, are members of, or have tasks in (matching getProjects)
     let accessibleProjectIds: number[] = [];
     if (!isAdmin) {
-      const accessibleProjects = await prisma.project_list.findMany({
-        where: {
-          is_archived: false,
-          OR: [
-            { manager_id: uid },
-            { members: { some: { user_id: uid } } },
-          ],
-        },
-        select: { id: true },
+      const [accessibleProjects, userTaskProjects] = await Promise.all([
+        prisma.project_list.findMany({
+          where: {
+            is_archived: false,
+            OR: [
+              { manager_id: uid },
+              { members: { some: { user_id: uid } } },
+            ],
+          },
+          select: { id: true },
+        }),
+        prisma.task_list.findMany({
+          where: {
+            OR: [
+              { user_id: uid },
+              { created_by: uid },
+              { assignees: { some: { user_id: uid } } },
+            ],
+          },
+          select: { project_id: true },
+          distinct: ['project_id'],
+        }),
+      ]);
+      const idSet = new Set<number>();
+      accessibleProjects.forEach((p) => idSet.add(p.id));
+      userTaskProjects.forEach((t) => {
+        if (t.project_id) idSet.add(t.project_id);
       });
-      accessibleProjectIds = accessibleProjects.map((p) => p.id);
+      accessibleProjectIds = Array.from(idSet);
     }
 
     const tasks = await prisma.task_list.findMany({
