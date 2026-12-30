@@ -192,3 +192,17 @@ export function useUpsertOfficeLocation() {
     },
   });
 }
+
+export function useDeleteOfficeLocation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      fetchJson<any>(`/api/attendance/admin/locations?id=${id}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: smartAttendanceKeys.adminSettings() });
+      queryClient.invalidateQueries({ queryKey: smartAttendanceKeys.status() });
+    },
+  });
+}

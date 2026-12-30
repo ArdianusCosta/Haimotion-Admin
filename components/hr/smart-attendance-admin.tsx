@@ -1,17 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Activity,
   CheckCircle2,
+  Crosshair,
   Eye,
   Loader2,
   MapPin,
+  Pencil,
   Plus,
   Search,
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -22,6 +25,7 @@ import {
   useAdminAttendanceSettings,
   useAdminLiveMonitoring,
   useAdminReviewDetail,
+  useDeleteOfficeLocation,
   useReviewAttendanceEvent,
   useUpdateAdminPolicySettings,
   useUpsertOfficeLocation,
@@ -56,50 +60,51 @@ export function SmartAttendanceAdmin({
   const [subTab, setSubTab] = useState<AdminSubTab>(initialTab);
   const [reviewEventId, setReviewEventId] = useState<number | null>(null);
 
+  useEffect(() => {
+    setSubTab(initialTab);
+  }, [initialTab]);
+
+  const isSettingsMode = initialTab === 'settings';
+
   const content = (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2 bg-muted/40 p-1.5 rounded-xl border border-border/60 w-fit">
-        <button
-          type="button"
-          onClick={() => setSubTab('overview')}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
-            subTab === 'overview'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <Activity className="size-3.5" />
-          Overview & Live Monitoring
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('records')}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
-            subTab === 'records'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <ShieldCheck className="size-3.5" />
-          Records & Review Bukti
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('settings')}
-          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
-            subTab === 'settings'
-              ? 'bg-primary text-primary-foreground shadow-sm'
-              : 'text-muted-foreground hover:text-foreground'
-          }`}
-        >
-          <Settings className="size-3.5" />
-          Lokasi Geofence & Kebijakan
-        </button>
-      </div>
+      {!isSettingsMode && (
+        <div className="flex flex-wrap items-center gap-2 bg-muted/40 p-1.5 rounded-xl border border-border/60 w-fit">
+          <button
+            type="button"
+            onClick={() => setSubTab('overview')}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+              subTab === 'overview'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <Activity className="size-3.5" />
+            Overview & Live Monitoring
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('records')}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+              subTab === 'records'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <ShieldCheck className="size-3.5" />
+            Records & Review Bukti
+          </button>
+        </div>
+      )}
 
-      {subTab === 'overview' && <OverviewAndLivePanel onSelectReview={setReviewEventId} />}
-      {subTab === 'records' && <RecordsPanel onSelectReview={setReviewEventId} />}
-      {subTab === 'settings' && <SettingsPanel />}
+      {isSettingsMode ? (
+        <SettingsPanel />
+      ) : (
+        <>
+          {subTab === 'overview' && <OverviewAndLivePanel onSelectReview={setReviewEventId} />}
+          {subTab === 'records' && <RecordsPanel onSelectReview={setReviewEventId} />}
+        </>
+      )}
 
       <VerificationReviewDialog
         eventId={reviewEventId}
@@ -114,8 +119,12 @@ export function SmartAttendanceAdmin({
     <div className="p-4 sm:p-6 md:p-8 flex-1 overflow-y-auto w-full min-w-0 max-w-full">
       <div className="w-full space-y-6 min-w-0 max-w-full">
         <HRPageHeader
-          title="Monitoring & Pengaturan Smart Attendance"
-          description="Pantau kehadiran live, review bukti verifikasi foto/GPS, dan kelola lokasi geofence kantor."
+          title={isSettingsMode ? 'Pengaturan Smart Attendance' : 'Monitoring Smart Attendance'}
+          description={
+            isSettingsMode
+              ? 'Kelola lokasi kantor geofence, batas akurasi GPS, dan kebijakan absensi.'
+              : 'Pantau kehadiran live serta review bukti verifikasi foto dan GPS.'
+          }
         />
         {content}
       </div>
@@ -599,17 +608,22 @@ function SettingsPanel() {
   const { data, isLoading } = useAdminAttendanceSettings();
   const updatePolicy = useUpdateAdminPolicySettings();
   const upsertLocation = useUpsertOfficeLocation();
+  const deleteLocation = useDeleteOfficeLocation();
 
-  const [locForm, setLocForm] = useState({
+  const emptyLocForm = {
+    id: undefined as number | undefined,
     name: '',
     address: '',
     latitude: '',
     longitude: '',
-    geofence_radius_m: '50',
-    max_accuracy_m: '20',
+    geofence_radius_m: '100',
+    max_accuracy_m: '150',
     max_location_age_sec: '60',
     gps_timeout_sec: '30',
-  });
+  };
+
+  const [locForm, setLocForm] = useState(emptyLocForm);
+  const [detectingGps, setDetectingGps] = useState(false);
 
   if (isLoading) return <Skeleton className="h-64 w-full" />;
 
@@ -617,10 +631,11 @@ function SettingsPanel() {
   const locations = data?.locations || [];
   const providerHealth = data?.providerHealth;
 
-  const handleAddLocation = async (e: React.FormEvent) => {
+  const handleSaveLocation = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       await upsertLocation.mutateAsync({
+        id: locForm.id,
         name: locForm.name,
         address: locForm.address,
         latitude: Number(locForm.latitude),
@@ -631,20 +646,59 @@ function SettingsPanel() {
         gps_timeout_sec: Number(locForm.gps_timeout_sec),
         is_active: true,
       });
-      toast.success('Lokasi kantor berhasil ditambahkan.');
-      setLocForm({
-        name: '',
-        address: '',
-        latitude: '',
-        longitude: '',
-        geofence_radius_m: '50',
-        max_accuracy_m: '20',
-        max_location_age_sec: '60',
-        gps_timeout_sec: '30',
-      });
+      toast.success(locForm.id ? 'Lokasi kantor berhasil diperbarui.' : 'Lokasi kantor berhasil ditambahkan.');
+      setLocForm(emptyLocForm);
     } catch (err: any) {
       toast.error(err?.message || 'Gagal menyimpan lokasi.');
     }
+  };
+
+  const handleEditLocation = (loc: any) => {
+    setLocForm({
+      id: loc.id,
+      name: loc.name || '',
+      address: loc.address || '',
+      latitude: String(loc.latitude ?? ''),
+      longitude: String(loc.longitude ?? ''),
+      geofence_radius_m: String(loc.geofence_radius_m ?? 100),
+      max_accuracy_m: String(loc.max_accuracy_m ?? 150),
+      max_location_age_sec: String(loc.max_location_age_sec ?? 60),
+      gps_timeout_sec: String(loc.gps_timeout_sec ?? 30),
+    });
+  };
+
+  const handleDeleteLocation = async (loc: any) => {
+    try {
+      await deleteLocation.mutateAsync(loc.id);
+      if (locForm.id === loc.id) setLocForm(emptyLocForm);
+      toast.success(`Lokasi "${loc.name}" dihapus.`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal menghapus lokasi.');
+    }
+  };
+
+  const handleUseCurrentGps = () => {
+    if (!navigator.geolocation) {
+      toast.error('Browser tidak mendukung GPS.');
+      return;
+    }
+    setDetectingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocForm((prev) => ({
+          ...prev,
+          latitude: pos.coords.latitude.toFixed(6),
+          longitude: pos.coords.longitude.toFixed(6),
+        }));
+        setDetectingGps(false);
+        toast.success(`Koordinat terisi (akurasi ±${Math.round(pos.coords.accuracy)}m).`);
+      },
+      (err) => {
+        setDetectingGps(false);
+        toast.error(err.message || 'Gagal mengambil koordinat GPS.');
+      },
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
   };
 
   return (
@@ -664,21 +718,44 @@ function SettingsPanel() {
             {locations.map((loc: any) => (
               <div
                 key={loc.id}
-                className="flex items-center justify-between rounded-xl border border-border p-3 text-xs"
+                className="flex items-center justify-between gap-2 rounded-xl border border-border p-3 text-xs"
               >
-                <div>
-                  <div className="font-semibold">{loc.name}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold truncate">{loc.name}</div>
                   <div className="text-muted-foreground">
                     {loc.latitude}, {loc.longitude} • Radius {loc.geofence_radius_m}m • Max Acc ±
                     {loc.max_accuracy_m}m
                   </div>
                 </div>
-                <Switch
-                  checked={loc.is_active}
-                  onCheckedChange={(checked) =>
-                    upsertLocation.mutate({ ...loc, is_active: checked })
-                  }
-                />
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="size-7"
+                    title="Edit Lokasi"
+                    onClick={() => handleEditLocation(loc)}
+                  >
+                    <Pencil className="size-3.5" />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="size-7 text-rose-500 hover:text-rose-600"
+                    title="Hapus Lokasi"
+                    disabled={deleteLocation.isPending}
+                    onClick={() => handleDeleteLocation(loc)}
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                  <Switch
+                    checked={loc.is_active}
+                    onCheckedChange={(checked) =>
+                      upsertLocation.mutate({ ...loc, is_active: checked })
+                    }
+                  />
+                </div>
               </div>
             ))}
             {locations.length === 0 && (
@@ -686,60 +763,107 @@ function SettingsPanel() {
             )}
           </div>
 
-          <form onSubmit={handleAddLocation} className="space-y-3 border-t border-border pt-4">
-            <div className="text-xs font-semibold">Tambah Lokasi Baru</div>
-            <div className="grid grid-cols-2 gap-2">
-              <Input
-                required
-                placeholder="Nama Kantor"
-                value={locForm.name}
-                onChange={(e) => setLocForm({ ...locForm, name: e.target.value })}
-                className="h-9 text-xs"
-              />
-              <Input
-                required
-                placeholder="Alamat"
-                value={locForm.address}
-                onChange={(e) => setLocForm({ ...locForm, address: e.target.value })}
-                className="h-9 text-xs"
-              />
-              <Input
-                required
-                type="number"
-                step="any"
-                placeholder="Latitude (e.g. -6.2000)"
-                value={locForm.latitude}
-                onChange={(e) => setLocForm({ ...locForm, latitude: e.target.value })}
-                className="h-9 text-xs"
-              />
-              <Input
-                required
-                type="number"
-                step="any"
-                placeholder="Longitude (e.g. 106.8166)"
-                value={locForm.longitude}
-                onChange={(e) => setLocForm({ ...locForm, longitude: e.target.value })}
-                className="h-9 text-xs"
-              />
-              <Input
-                type="number"
-                placeholder="Radius (m)"
-                value={locForm.geofence_radius_m}
-                onChange={(e) => setLocForm({ ...locForm, geofence_radius_m: e.target.value })}
-                className="h-9 text-xs"
-              />
-              <Input
-                type="number"
-                placeholder="Max Akurasi (m)"
-                value={locForm.max_accuracy_m}
-                onChange={(e) => setLocForm({ ...locForm, max_accuracy_m: e.target.value })}
-                className="h-9 text-xs"
-              />
+          <form onSubmit={handleSaveLocation} className="space-y-3 border-t border-border pt-4">
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-semibold">
+                {locForm.id ? `Edit Lokasi: ${locForm.name}` : 'Tambah Lokasi Baru'}
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleUseCurrentGps}
+                disabled={detectingGps}
+                className="h-7 gap-1 text-[11px]"
+              >
+                {detectingGps ? <Loader2 className="size-3 animate-spin" /> : <Crosshair className="size-3" />}
+                Ambil Koordinat Saya
+              </Button>
             </div>
-            <Button type="submit" size="sm" disabled={upsertLocation.isPending} className="gap-1.5">
-              <Plus className="size-3.5" />
-              Simpan Lokasi
-            </Button>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-[11px] text-muted-foreground">Nama Kantor</Label>
+                <Input
+                  required
+                  placeholder="Contoh: Kantor Pusat"
+                  value={locForm.name}
+                  onChange={(e) => setLocForm({ ...locForm, name: e.target.value })}
+                  className="h-9 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] text-muted-foreground">Alamat</Label>
+                <Input
+                  required
+                  placeholder="Alamat kantor"
+                  value={locForm.address}
+                  onChange={(e) => setLocForm({ ...locForm, address: e.target.value })}
+                  className="h-9 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] text-muted-foreground">Latitude</Label>
+                <Input
+                  required
+                  type="number"
+                  step="any"
+                  placeholder="-6.2000"
+                  value={locForm.latitude}
+                  onChange={(e) => setLocForm({ ...locForm, latitude: e.target.value })}
+                  className="h-9 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] text-muted-foreground">Longitude</Label>
+                <Input
+                  required
+                  type="number"
+                  step="any"
+                  placeholder="106.8166"
+                  value={locForm.longitude}
+                  onChange={(e) => setLocForm({ ...locForm, longitude: e.target.value })}
+                  className="h-9 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] text-muted-foreground">Radius Geofence (meter)</Label>
+                <Input
+                  type="number"
+                  min={10}
+                  placeholder="100"
+                  value={locForm.geofence_radius_m}
+                  onChange={(e) => setLocForm({ ...locForm, geofence_radius_m: e.target.value })}
+                  className="h-9 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] text-muted-foreground">Max Akurasi GPS (meter)</Label>
+                <Input
+                  type="number"
+                  min={5}
+                  placeholder="150"
+                  value={locForm.max_accuracy_m}
+                  onChange={(e) => setLocForm({ ...locForm, max_accuracy_m: e.target.value })}
+                  className="h-9 text-xs"
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button type="submit" size="sm" disabled={upsertLocation.isPending} className="gap-1.5">
+                <Plus className="size-3.5" />
+                {locForm.id ? 'Update Lokasi' : 'Simpan Lokasi'}
+              </Button>
+              {locForm.id && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setLocForm(emptyLocForm)}
+                >
+                  Batal Edit
+                </Button>
+              )}
+            </div>
           </form>
         </CardContent>
       </Card>

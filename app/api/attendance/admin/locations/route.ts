@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth/authorization';
 import { handleAttendanceApiError, requireAnyPermission } from '@/lib/attendance/api-helpers';
 import { upsertOfficeLocation } from '@/lib/attendance/admin-service';
+import prisma from '@/lib/prisma';
 
 async function handleUpsert(req: NextRequest) {
   const user = await requireAuth();
@@ -43,6 +44,24 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   try {
     return await handleUpsert(req);
+  } catch (err) {
+    return handleAttendanceApiError(err);
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const user = await requireAuth();
+    requireAnyPermission(user, ['attendance.admin.settings', 'settings.update']);
+    const idParam = req.nextUrl.searchParams.get('id');
+    const id = Number(idParam);
+    if (!Number.isFinite(id) || id <= 0) {
+      return NextResponse.json({ error: 'Valid location id is required.' }, { status: 400 });
+    }
+
+    await prisma.attendanceOfficeLocation.delete({ where: { id } });
+
+    return NextResponse.json({ ok: true });
   } catch (err) {
     return handleAttendanceApiError(err);
   }
