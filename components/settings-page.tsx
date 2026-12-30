@@ -1,25 +1,22 @@
 'use client'
 
 import { useState } from 'react'
-import { Bell, Shield, Palette } from 'lucide-react'
+import { Bell, Palette } from 'lucide-react'
 import { useLanguage } from '@/components/language-provider'
-import { SecuritySettings } from './security-settings'
 import { AppearanceSettings } from './settings/appearance-settings'
 import { NotificationSettings } from './settings/notification-settings'
 
 export function SettingsPage({ user }: { user?: any }) {
   const { t } = useLanguage()
-  const [activeTab, setActiveTab] = useState<'Notifications' | 'Security' | 'Appearance'>('Notifications')
+  const [activeTab, setActiveTab] = useState<'Notifications' | 'Appearance'>('Notifications')
 
   const tabs = [
     { id: 'Notifications', label: 'Notifications', icon: Bell },
-    { id: 'Security', label: 'Security', icon: Shield },
     { id: 'Appearance', label: 'Appearance', icon: Palette },
   ] as const
-  
+
   return (
     <div className="flex flex-col gap-6 max-w-5xl mx-auto w-full pb-16">
-      {/* Page Header */}
       <div>
         <div className="mb-2 flex items-center gap-2 text-xs text-muted-foreground">
           <span>{t('Workspace')}</span>
@@ -28,11 +25,10 @@ export function SettingsPage({ user }: { user?: any }) {
         </div>
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">{t('Settings')}</h1>
         <p className="mt-1 text-xs sm:text-sm leading-6 text-muted-foreground">
-          {t('Manage your workspace profile, preferences, notifications, and security.')}
+          {t('Manage your workspace profile, preferences, and notifications.')}
         </p>
       </div>
 
-      {/* Top Centered Tabs Navigation */}
       <div className="flex justify-center w-full">
         <div className="inline-flex items-center gap-1.5 p-1.5 bg-muted/50 rounded-2xl border border-border/60 max-w-full overflow-x-auto scrollbar-none shadow-xs">
           {tabs.map((tab) => {
@@ -41,7 +37,7 @@ export function SettingsPage({ user }: { user?: any }) {
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
+                onClick={() => setActiveTab(tab.id)}
                 type="button"
                 className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap select-none ${
                   isActive
@@ -57,10 +53,8 @@ export function SettingsPage({ user }: { user?: any }) {
         </div>
       </div>
 
-      {/* Main Tab Content */}
       <div className="w-full mt-2">
         {activeTab === 'Notifications' && <NotificationSettings />}
-        {activeTab === 'Security' && <SecuritySettings />}
         {activeTab === 'Appearance' && <AppearanceSettings />}
       </div>
     </div>

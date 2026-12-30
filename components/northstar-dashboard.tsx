@@ -25,7 +25,8 @@ import { FinanceOverviewPage } from '@/components/finance/finance-overview/finan
 import { AkunPerkiraanPage } from '@/components/finance/akun-perkiraan/akun-perkiraan-page'
 import { AnggaranPage } from '@/components/finance/anggaran/anggaran-page'
 import { JurnalPage } from '@/components/finance/jurnal/jurnal-page'
-import { FinanceWorkflowPage } from '@/components/finance/workflow/finance-workflow-page'
+import { ReimbursementPage } from '@/components/finance/reimbursement/reimbursement-page'
+import { ImportFinanceModal } from '@/components/finance/components/import-finance-modal'
 
 import { FakturPenjualanPage } from '@/components/finance/penjualan/faktur-penjualan-page'
 import { PelangganPage } from '@/components/finance/penjualan/pelanggan-page'
@@ -101,24 +102,27 @@ const financeMenu = [
   { label: 'Beranda', icon: LayoutDashboard },
   {
     label: 'Penjualan', icon: TrendingUp, subItems: [
-      { label: 'Faktur Penjualan' },
-      { label: 'Pelanggan' }
+      { label: 'Sales Invoice' },
+      { label: 'Customers' },
+      { label: 'Piutang Usaha' }
     ]
   },
   {
     label: 'Pengeluaran', icon: TrendingDown, subItems: [
       { label: 'Pengeluaran Operasional' },
-      { label: 'Faktur Pembelian' },
-      { label: 'Pemasok' }
+      { label: 'Purchase Invoice' },
+      { label: 'Suppliers' },
+      { label: 'Utang Usaha' },
+      { label: 'Reimbursement' }
     ]
   },
   { label: 'Kas & Bank', icon: Wallet },
-  { label: 'Barang & Jasa', icon: Package },
-  { label: 'Akun Perkiraan', icon: List },
+  { label: 'Products & Services', icon: Package },
+  { label: 'Chart of Accounts', icon: List },
   { label: 'Jurnal Umum', icon: BookOpen },
   { label: 'Anggaran', icon: Target },
-  { label: 'Laporan', icon: BarChart3 },
-  { label: 'Alur Kerja', icon: GitPullRequest },
+  { label: 'Laporan Keuangan', icon: BarChart3 },
+  { label: 'Import Data', icon: FileSpreadsheet },
 ]
 const hrMenu = [
   { label: 'HR Overview', icon: LayoutDashboard },
@@ -187,15 +191,18 @@ const sectionPermissionMap: Record<string, string> = {
   'Sales Invoice': 'finance.view',
   'Pelanggan': 'finance.view',
   'Customers': 'finance.view',
+  'Piutang Usaha': 'finance.view',
   'Pembelian': 'finance.view',
   'Purchases': 'finance.view',
   'Faktur Pembelian': 'finance.view',
   'Purchase Invoice': 'finance.view',
   'Pemasok': 'finance.view',
   'Suppliers': 'finance.view',
+  'Utang Usaha': 'finance.view',
   'Pengeluaran': 'finance.view',
   'Pengeluaran Operasional': 'finance.view',
   'Expenses': 'finance.view',
+  'Reimbursement': 'finance.view',
   'Barang & Jasa': 'finance.view',
   'Products & Services': 'finance.view',
   'Anggaran': 'finance.view',
@@ -203,8 +210,9 @@ const sectionPermissionMap: Record<string, string> = {
   'Jurnal Umum': 'finance.view',
   'Journal': 'finance.view',
   'Laporan': 'finance.view',
+  'Laporan Keuangan': 'finance.view',
   'Reports': 'finance.view',
-  'Alur Kerja': 'finance.view',
+  'Import Data': 'finance.view',
   // HR
   'HR Overview': 'hr.view',
   'Employees': 'hr.view',
@@ -271,6 +279,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
   const [section, setSection] = useState(initialSection)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
   const [isAccountOpen, setIsAccountOpen] = useState(false)
+  const [importFinanceOpen, setImportFinanceOpen] = useState(false)
   const [openFinanceGroups, setOpenFinanceGroups] = useState<Record<string, boolean>>({ 'Overview': true })
 
   // Workspace Profile Logo State
@@ -340,6 +349,10 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
   }
 
   const handleNavigate = (newSection: string) => {
+    if (newSection === 'Import Data') {
+      setImportFinanceOpen(true)
+      return
+    }
     setSection(newSection)
 
     // Custom routing for finance module
@@ -357,25 +370,28 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
       'Sales Invoice': 'finance/sales/faktur',
       'Pelanggan': 'finance/sales/pelanggan',
       'Customers': 'finance/sales/pelanggan',
+      'Piutang Usaha': 'finance/sales/piutang',
       'Pembelian': 'finance/purchases/faktur',
       'Purchases': 'finance/purchases/faktur',
       'Faktur Pembelian': 'finance/purchases/faktur',
       'Purchase Invoice': 'finance/purchases/faktur',
       'Pemasok': 'finance/purchases/pemasok',
       'Suppliers': 'finance/purchases/pemasok',
+      'Utang Usaha': 'finance/purchases/utang',
       'Barang & Jasa': 'finance/products-services',
       'Products & Services': 'finance/products-services',
       'Pengeluaran': 'finance/expenses',
       'Pengeluaran Operasional': 'finance/expenses',
       'Operational Expenses': 'finance/expenses',
       'Expenses': 'finance/expenses',
+      'Reimbursement': 'finance/reimbursement',
       'Laporan': 'finance/reports',
+      'Laporan Keuangan': 'finance/reports',
       'Reports': 'finance/reports',
       'Anggaran': 'finance/anggaran',
       'Budget': 'finance/anggaran',
       'Jurnal Umum': 'finance/jurnal',
       'Journal': 'finance/jurnal',
-      'Alur Kerja': 'finance/workflow'
     }
 
     // Custom routing for HR module
@@ -917,6 +933,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
               case 'Sales Invoice': return clientCanAccess(user, 'Beranda') ? <FakturPenjualanPage /> : <AccessDenied section="Sales Invoice" />
               case 'Pelanggan': return clientCanAccess(user, 'Beranda') ? <PelangganPage /> : <AccessDenied section="Pelanggan" />
               case 'Customers': return clientCanAccess(user, 'Beranda') ? <PelangganPage /> : <AccessDenied section="Customers" />
+              case 'Piutang Usaha': return clientCanAccess(user, 'Beranda') ? <FakturPenjualanPage outstandingOnly /> : <AccessDenied section="Piutang Usaha" />
 
               case 'Pembelian': return clientCanAccess(user, 'Beranda') ? <FakturPembelianPage /> : <AccessDenied section="Pembelian" />
               case 'Purchases': return clientCanAccess(user, 'Beranda') ? <FakturPembelianPage /> : <AccessDenied section="Purchases" />
@@ -924,6 +941,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
               case 'Purchase Invoice': return clientCanAccess(user, 'Beranda') ? <FakturPembelianPage /> : <AccessDenied section="Purchase Invoice" />
               case 'Pemasok': return clientCanAccess(user, 'Beranda') ? <PemasokPage /> : <AccessDenied section="Pemasok" />
               case 'Suppliers': return clientCanAccess(user, 'Beranda') ? <PemasokPage /> : <AccessDenied section="Suppliers" />
+              case 'Utang Usaha': return clientCanAccess(user, 'Beranda') ? <FakturPembelianPage outstandingOnly /> : <AccessDenied section="Utang Usaha" />
 
               case 'Barang & Jasa': return clientCanAccess(user, 'Beranda') ? <BarangJasaPage /> : <AccessDenied section="Barang & Jasa" />
               case 'Products & Services': return clientCanAccess(user, 'Beranda') ? <BarangJasaPage /> : <AccessDenied section="Products & Services" />
@@ -931,13 +949,14 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
               case 'Pengeluaran': return clientCanAccess(user, 'Beranda') ? <ExpensesPage /> : <AccessDenied section="Pengeluaran" />
               case 'Pengeluaran Operasional': return clientCanAccess(user, 'Beranda') ? <ExpensesPage /> : <AccessDenied section="Pengeluaran Operasional" />
               case 'Expenses': return clientCanAccess(user, 'Beranda') ? <ExpensesPage /> : <AccessDenied section="Expenses" />
+              case 'Reimbursement': return clientCanAccess(user, 'Beranda') ? <ReimbursementPage user={user} /> : <AccessDenied section="Reimbursement" />
               case 'Laporan': return clientCanAccess(user, 'Beranda') ? <ReportsPage /> : <AccessDenied section="Laporan" />
+              case 'Laporan Keuangan': return clientCanAccess(user, 'Beranda') ? <ReportsPage /> : <AccessDenied section="Laporan Keuangan" />
               case 'Reports': return clientCanAccess(user, 'Beranda') ? <ReportsPage /> : <AccessDenied section="Reports" />
               case 'Anggaran': return clientCanAccess(user, 'Beranda') ? <AnggaranPage /> : <AccessDenied section="Anggaran" />
               case 'Budget': return clientCanAccess(user, 'Beranda') ? <AnggaranPage /> : <AccessDenied section="Budget" />
               case 'Jurnal Umum': return clientCanAccess(user, 'Beranda') ? <JurnalPage /> : <AccessDenied section="Jurnal Umum" />
               case 'Journal': return clientCanAccess(user, 'Beranda') ? <JurnalPage /> : <AccessDenied section="Journal" />
-              case 'Alur Kerja': return clientCanAccess(user, 'Beranda') ? <FinanceWorkflowPage /> : <AccessDenied section="Alur Kerja" />
               case 'HR Overview': return clientCanAccess(user, 'HR Overview') ? <HROverviewPage /> : <AccessDenied section="HR Overview" />
               case 'Employees': return clientCanAccess(user, 'HR Overview') ? <EmployeesPage /> : <AccessDenied section="Employees" />
               case 'Attendance & Leave': return clientCanAccess(user, 'HR Overview') ? <AttendancePage /> : <AccessDenied section="Attendance & Leave" />
@@ -991,6 +1010,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
         </footer>
       </main>
     </div>
+    <ImportFinanceModal open={importFinanceOpen} onOpenChange={setImportFinanceOpen} />
     {command && <div className="fixed inset-0 z-[90] flex items-start justify-center bg-foreground/20 px-4 pt-[15vh]" onClick={() => setCommand(false)}>
       <div className="w-full max-w-xl rounded-2xl border border-border bg-popover p-2 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center gap-3 border-b border-border px-3 py-3">

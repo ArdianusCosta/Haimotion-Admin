@@ -47,7 +47,6 @@ model User {
   hr_payrolls             HrPayroll[]              @relation("HrUserPayrolls")
   meeting_participations  MeetingParticipant[]
   organized_meetings      Meeting[]                @relation("MeetingOrganizer")
-  passkeys                Passkey[]
   project_members         ProjectMember[]
   sessions                Session[]
   task_assignees          TaskAssignee[]
@@ -560,24 +559,6 @@ model TaskAssignee {
   @@unique([task_id, user_id])
   @@index([user_id], map: "task_assignees_user_id_fkey")
   @@map("task_assignees")
-}
-
-model Passkey {
-  id           String    @id
-  name         String?
-  publicKey    String    @db.Text
-  userId       Int
-  credentialID String    @db.Text
-  counter      Int
-  deviceType   String
-  backedUp     Boolean
-  transports   String?
-  createdAt    DateTime?
-  aaguid       String?
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId], map: "passkeys_userId_fkey")
-  @@map("passkeys")
 }
 
 model FinanceAccount {
@@ -1670,6 +1651,42 @@ model FinanceRefund {
   @@index([payment_id])
   @@index([account_id])
   @@map("finance_refunds")
+}
+
+model FinanceReimbursement {
+  id                   Int       @id @default(autoincrement())
+  reimbursement_number String    @unique @db.VarChar(50)
+  employee_id          Int
+  employee_name        String    @db.VarChar(200)
+  submission_date      DateTime  @db.Date
+  expense_date         DateTime  @db.Date
+  category             String    @db.VarChar(100)
+  category_id          Int?
+  coa_id               Int?
+  description          String    @db.Text
+  amount               Float
+  payment_method       String    @db.VarChar(100)
+  receipt_url          String?   @db.Text
+  supporting_docs      String?   @db.Text
+  notes                String?   @db.Text
+  status               String    @default("Draft") @db.VarChar(40)
+  submitted_by         Int?
+  reviewed_by          Int?
+  approved_by          Int?
+  rejection_reason     String?   @db.Text
+  approval_date        DateTime?
+  paid_by              Int?
+  payment_date         DateTime? @db.Date
+  payment_reference    String?   @db.VarChar(150)
+  account_id           Int?
+  journal_entry_id     Int?
+  created_at           DateTime  @default(now())
+  updated_at           DateTime  @default(now()) @updatedAt
+
+  @@index([employee_id])
+  @@index([status])
+  @@index([expense_date])
+  @@map("finance_reimbursements")
 }
 
 // ============ SMART PHOTO ATTENDANCE (GPS + LIVENESS + FACE MATCHING) ============

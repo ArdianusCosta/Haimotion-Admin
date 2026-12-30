@@ -46,6 +46,7 @@ export function useSaveUser(editingUserId?: number, onSuccess?: () => void) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
+      queryClient.invalidateQueries({ queryKey: ['hr'] })
       queryClient.invalidateQueries({ queryKey: ['tasksData'] })
       queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
       queryClient.invalidateQueries({ queryKey: ['projects'] })
@@ -71,6 +72,7 @@ export function useDeleteUser(onSuccess?: () => void) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
+      queryClient.invalidateQueries({ queryKey: ['hr'] })
       queryClient.invalidateQueries({ queryKey: ['tasksData'] })
       queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
       queryClient.invalidateQueries({ queryKey: ['projects'] })
@@ -101,6 +103,7 @@ export function useUpdateUserStatus(onSuccess?: () => void) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
+      queryClient.invalidateQueries({ queryKey: ['hr'] })
       queryClient.invalidateQueries({ queryKey: ['tasksData'] })
       queryClient.invalidateQueries({ queryKey: ['kanbanTasks'] })
       queryClient.invalidateQueries({ queryKey: ['projects'] })

@@ -34,7 +34,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       }
       updateData.lastname = cleanUserName(data.lastname)
     }
-    if (data.jabatan !== undefined) updateData.jabatan = data.jabatan?.trim() || null
+    const resolvedJabatan = data.position !== undefined ? data.position : data.jabatan
+    if (resolvedJabatan !== undefined) updateData.jabatan = resolvedJabatan?.trim() || null
     if (data.email !== undefined) updateData.email = data.email
     if (data.notification_email !== undefined) updateData.notification_email = data.notification_email
     if (data.password) {
@@ -66,7 +67,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
 
     const updatedUser = await prisma.user.update({
       where: { id },
-      data: updateData
+      data: updateData,
+      include: { role: true }
     })
     
     await syncUserWithEmployee({
@@ -78,6 +80,30 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
       status: updatedUser.status,
       nik: updatedUser.nik,
       address: updatedUser.address,
+      roleName: updatedUser.role?.name || null,
+      employee_code: data.employee_code,
+      nickname: data.nickname,
+      full_name_ktp: data.full_name_ktp,
+      employment_status: data.employment_status,
+      department: data.department,
+      position: resolvedJabatan !== undefined ? resolvedJabatan : updatedUser.jabatan,
+      rank_level: data.rank_level,
+      join_date: data.join_date,
+      end_date: data.end_date,
+      company_gmail: data.company_gmail,
+      personal_email: data.personal_email,
+      gender: data.gender,
+      nationality: data.nationality,
+      birth_place: data.birth_place,
+      birth_date: data.birth_date,
+      marital_status: data.marital_status,
+      religion: data.religion,
+      education: data.education,
+      phone: data.phone,
+      emergency_phone: data.emergency_phone,
+      bank_account: data.bank_account,
+      thp: data.thp,
+      createIfMissing: true,
     }).catch((e) => console.warn('syncUserWithEmployee failed:', e))
 
     await logActivity({

@@ -47,6 +47,7 @@ export const queryKeys = {
     budgets: (projectId?: number) => ['finance', 'budgets', projectId ?? 'all'] as const,
     journals: () => ['finance', 'journals'] as const,
     reports: (params: Record<string, unknown>) => ['finance', 'reports', params] as const,
+    reimbursements: (filters?: Record<string, unknown>) => ['finance', 'reimbursements', filters ?? {}] as const,
   },
   hr: {
     all: ['hr'] as const,

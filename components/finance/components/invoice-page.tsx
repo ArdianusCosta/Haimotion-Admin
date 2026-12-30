@@ -81,14 +81,24 @@ const emptyForm = (): InvoiceForm => ({
 const formTotal = (items: ItemRow[]) =>
   items.reduce((total, item) => total + (Number(item.quantity) || 0) * (Number(item.price) || 0), 0)
 
-export function InvoicePage({ type }: { type: InvoiceType }) {
+export function InvoicePage({
+  type,
+  outstandingOnly = false,
+  customTitle,
+  customDescription
+}: {
+  type: InvoiceType
+  outstandingOnly?: boolean
+  customTitle?: string
+  customDescription?: string
+}) {
   const isPurchase = type === 'PURCHASE'
   const partyType = isPurchase ? 'SUPPLIER' : 'CUSTOMER'
   const partyLabel = isPurchase ? 'Pemasok' : 'Pelanggan'
-  const title = isPurchase ? 'Faktur Pembelian' : 'Faktur Penjualan'
-  const description = isPurchase
+  const title = customTitle || (isPurchase ? 'Faktur Pembelian' : 'Faktur Penjualan')
+  const description = customDescription || (isPurchase
     ? 'Kelola tagihan dari pemasok beserta status pembayarannya'
-    : 'Kelola faktur penjualan, tagihan pelanggan, dan status pembayaran'
+    : 'Kelola faktur penjualan, tagihan pelanggan, dan status pembayaran')
 
   const { data: rows = [], isLoading: loading } = useInvoices({ type })
   const { data: contacts = [] } = useContacts({ type: partyType })
@@ -140,9 +150,10 @@ export function InvoicePage({ type }: { type: InvoiceType }) {
         String(row.customer_name || '').toLowerCase().includes(query) ||
         String(row.reference || '').toLowerCase().includes(query)
       const matchesStatus = statusFilter === 'All' || row.display_status === statusFilter
-      return matchesSearch && matchesStatus
+      const matchesOutstanding = !outstandingOnly || (row.display_status !== 'Paid' && row.display_status !== 'Cancelled')
+      return matchesSearch && matchesStatus && matchesOutstanding
     })
-  }, [rows, search, statusFilter])
+  }, [rows, search, statusFilter, outstandingOnly])
 
   const totals = useMemo(() => {
     return filtered.reduce(

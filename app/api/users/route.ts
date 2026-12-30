@@ -58,8 +58,44 @@ export async function GET(request: Request) {
       prisma.user.count({ where: { status: 'resign' } })
     ])
     
+    const userIds = users.map((u) => Number(u.id))
+    const userEmails = users.map((u) => (u.email || '').trim().toLowerCase()).filter(Boolean)
+    const hrEmployees = userIds.length
+      ? await prisma.hrEmployee.findMany({
+          where: {
+            OR: [
+              { user_id: { in: userIds } },
+              ...(userEmails.length ? [{ login_email: { in: userEmails } }, { email: { in: userEmails } }] : []),
+            ],
+          },
+        })
+      : []
+
+    const empByUserId = new Map<number, (typeof hrEmployees)[number]>()
+    const empByEmail = new Map<string, (typeof hrEmployees)[number]>()
+    for (const emp of hrEmployees) {
+      if (emp.user_id) empByUserId.set(emp.user_id, emp)
+      if (emp.login_email) empByEmail.set(emp.login_email.trim().toLowerCase(), emp)
+      if (emp.email) empByEmail.set(emp.email.trim().toLowerCase(), emp)
+    }
+
+    const enrichedUsers = users.map((u) => {
+      const emp = empByUserId.get(Number(u.id)) || empByEmail.get((u.email || '').trim().toLowerCase()) || null
+      return {
+        ...u,
+        employee: emp
+          ? {
+              ...emp,
+              join_date: emp.join_date ? emp.join_date.toISOString().slice(0, 10) : null,
+              end_date: emp.end_date ? emp.end_date.toISOString().slice(0, 10) : null,
+              birth_date: emp.birth_date ? emp.birth_date.toISOString().slice(0, 10) : null,
+            }
+          : null,
+      }
+    })
+
     return NextResponse.json({
-      data: users,
+      data: enrichedUsers,
       pagination: {
         total: totalFiltered,
         page,
@@ -108,12 +144,13 @@ export async function POST(request: Request) {
     const fullName = `${cleanedFirstname} ${cleanedLastname}`.trim()
     const userStatus = data.status || (hasResign ? 'resign' : 'active')
     
+    const resolvedJabatan = (data.position || data.jabatan || '').trim() || null
     const newUser = await prisma.user.create({
       data: {
         firstname: cleanedFirstname,
         lastname: cleanedLastname,
         name: fullName,
-        jabatan: data.jabatan?.trim() || null,
+        jabatan: resolvedJabatan,
         email,
         notification_email: data.notification_email || null,
         password: hashedPassword,
@@ -122,7 +159,8 @@ export async function POST(request: Request) {
         nik: data.nik || null,
         address: data.address || null,
         status: userStatus
-      }
+      },
+      include: { role: true }
     })
     
     // Create better-auth account so the user can login
@@ -147,6 +185,30 @@ export async function POST(request: Request) {
       status: newUser.status,
       nik: newUser.nik,
       address: newUser.address,
+      roleName: newUser.role?.name || null,
+      employee_code: data.employee_code,
+      nickname: data.nickname,
+      full_name_ktp: data.full_name_ktp,
+      employment_status: data.employment_status,
+      department: data.department,
+      position: resolvedJabatan,
+      rank_level: data.rank_level,
+      join_date: data.join_date,
+      end_date: data.end_date,
+      company_gmail: data.company_gmail,
+      personal_email: data.personal_email,
+      gender: data.gender,
+      nationality: data.nationality,
+      birth_place: data.birth_place,
+      birth_date: data.birth_date,
+      marital_status: data.marital_status,
+      religion: data.religion,
+      education: data.education,
+      phone: data.phone,
+      emergency_phone: data.emergency_phone,
+      bank_account: data.bank_account,
+      thp: data.thp,
+      createIfMissing: true,
     }).catch((e) => console.warn('syncUserWithEmployee failed:', e))
 
     await logActivity({

@@ -3,7 +3,6 @@ import crypto from 'crypto';
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import prisma from "@/lib/prisma";
 import bcrypt from "bcryptjs";
-import { passkey } from "@better-auth/passkey";
 import { bearer } from "better-auth/plugins/bearer";
 import fs from 'fs';
 import path from 'path';
@@ -184,59 +183,6 @@ const prismaWithHooks = prisma.$extends({
         }
         return query(args);
       }
-    },
-    passkey: {
-      async findMany({ args, query }) {
-        const where = args.where as any;
-        if (where?.credentialID) {
-          if (typeof where.credentialID === 'string') {
-            where.credentialID = where.credentialID.replace(/=+$/, '');
-          } else if (typeof where.credentialID.equals === 'string') {
-            where.credentialID.equals = where.credentialID.equals.replace(/=+$/, '');
-          }
-        }
-        if (where?.userId && typeof where.userId === 'string') {
-          where.userId = Number(where.userId);
-        }
-        if (where?.userId?.equals && typeof where.userId.equals === 'string') {
-          where.userId.equals = Number(where.userId.equals);
-        }
-        return query(args);
-      },
-      async findFirst({ args, query }) {
-        const where = args.where as any;
-        if (where?.credentialID) {
-          if (typeof where.credentialID === 'string') {
-            where.credentialID = where.credentialID.replace(/=+$/, '');
-          } else if (typeof where.credentialID.equals === 'string') {
-            where.credentialID.equals = where.credentialID.equals.replace(/=+$/, '');
-          }
-        }
-        if (where?.userId && typeof where.userId === 'string') {
-          where.userId = Number(where.userId);
-        }
-        if (where?.userId?.equals && typeof where.userId.equals === 'string') {
-          where.userId.equals = Number(where.userId.equals);
-        }
-        return query(args);
-      },
-      async findUnique({ args, query }) {
-        return query(args);
-      },
-      async create({ args, query }) {
-        const data = args.data as any;
-        if (data?.userId && typeof data.userId === 'string') {
-          data.userId = Number(data.userId);
-        }
-        return query(args);
-      },
-      async update({ args, query }) {
-        const data = args.data as any;
-        if (data?.userId && typeof data.userId === 'string') {
-          data.userId = Number(data.userId);
-        }
-        return query(args);
-      }
     }
   }
 });
@@ -284,19 +230,6 @@ export const auth = betterAuth({
   database: prismaAdapter(prismaWithHooks as any, {
     provider: dbProvider,
   }),
-  account: {
-    accountLinking: {
-      enabled: true,
-      trustedProviders: ["google"],
-    }
-  },
-  socialProviders: {
-    google: {
-      clientId: process.env.GOOGLE_CLIENT_ID || "",
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
-      enabled: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
-    }
-  },
   databaseHooks: {
     user: {
       create: {
@@ -420,17 +353,6 @@ export const auth = betterAuth({
     updateAge: 60 * 60 * 24, // 1 day
   },
   plugins: [
-    passkey({
-      rpID: (() => {
-        try {
-          return new URL(getBaseURL()).hostname;
-        } catch {
-          return "localhost";
-        }
-      })(),
-      rpName: "HaiMotion",
-      origin: getBaseURL(),
-    }),
     bearer()
   ]
 });
