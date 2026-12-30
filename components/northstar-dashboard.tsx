@@ -57,6 +57,7 @@ import { useLanguage } from '@/components/language-provider'
 import { useThemeSounds } from './use-theme-sounds'
 import { authClient } from '@/lib/auth/client'
 import { NotificationProvider } from '@/components/notifications/notification-provider'
+import { CalendarAlarmWatcher } from '@/components/calendar/calendar-alarm-watcher'
 import { NotificationBell } from '@/components/notifications/notification-bell'
 import { getUnreadChatCount } from '@/app/actions/chat'
 import { CallProvider, useCall } from '@/components/call/call-provider'
@@ -1131,6 +1132,7 @@ function HaiMotionDashboard({ initialSection = 'Dashboard', user, slug }: { init
 export default function HaiMotionDashboardWithNotifications(props: { initialSection?: string, user?: any, slug?: string[] }) {
   return (
     <NotificationProvider userId={props.user?.id}>
+      <CalendarAlarmWatcher userId={props.user?.id} />
       <HaiMotionDashboard {...props} />
     </NotificationProvider>
   )

@@ -1,6 +1,10 @@
-import React from 'react'
-import { Plus, Download } from 'lucide-react'
+import React, { useEffect, useState } from 'react'
+import { Plus, Download, Bell, BellOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { toast } from 'sonner'
+import { playCalendarAlarmChime } from '../calendar-alarm-watcher'
+
+const ALARM_ENABLED_KEY = 'haisys_calendar_alarm_enabled'
 
 type CalendarHeaderProps = {
   view: 'Month' | 'Week' | 'Day'
@@ -10,6 +14,29 @@ type CalendarHeaderProps = {
 }
 
 export function CalendarHeader({ view, setView, exportAllEvents, openEventDialog }: CalendarHeaderProps) {
+  const [alarmEnabled, setAlarmEnabled] = useState(true)
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setAlarmEnabled(localStorage.getItem(ALARM_ENABLED_KEY) !== 'false')
+    }
+  }, [])
+
+  const toggleAlarm = async () => {
+    const next = !alarmEnabled
+    setAlarmEnabled(next)
+    localStorage.setItem(ALARM_ENABLED_KEY, String(next))
+    if (next) {
+      playCalendarAlarmChime()
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+        await Notification.requestPermission().catch(() => {})
+      }
+      toast.success('Alarm kalender aktif! Anda akan diingatkan sesuai tanggal & jam event.')
+    } else {
+      toast.info('Alarm kalender dimatikan.')
+    }
+  }
+
   return (
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div>
@@ -33,6 +60,16 @@ export function CalendarHeader({ view, setView, exportAllEvents, openEventDialog
           ))}
         </div>
         
+        <Button
+          variant="outline"
+          onClick={toggleAlarm}
+          className="flex items-center gap-2"
+          title={alarmEnabled ? 'Alarm aktif (klik untuk matikan)' : 'Alarm mati (klik untuk aktifkan)'}
+        >
+          {alarmEnabled ? <Bell className="size-4 text-primary" /> : <BellOff className="size-4 text-muted-foreground" />}
+          {alarmEnabled ? 'Alarm On' : 'Alarm Off'}
+        </Button>
+
         <Button 
           variant="outline" 
           onClick={exportAllEvents}
