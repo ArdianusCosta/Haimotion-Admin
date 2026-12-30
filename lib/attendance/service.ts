@@ -517,6 +517,7 @@ export async function submitAttendanceEvent(params: {
     const match = await provider.matchFace({
       employeeId: employee.id,
       providerSubjectId: faceProfile.provider_subject_id,
+      referencePhotoKey: faceProfile.reference_photo_key,
       imageBuffer: params.imageBuffer,
       mimeType: imgValidation.detectedMime,
       threshold: settings.face_match_threshold,

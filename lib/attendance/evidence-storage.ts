@@ -42,14 +42,17 @@ export async function storePrivateEvidence(
   const mode = getStorageMode();
 
   if (mode === 'gdrive') {
-    if (!isGoogleDriveConfigured()) {
-      throw new Error('Google Drive storage is selected but not configured.');
+    if (isGoogleDriveConfigured()) {
+      try {
+        const fileId = await uploadFileGDrive(buffer, path.basename(safeKey), mimeType, {
+          'Content-Type': mimeType,
+          'Attendance-Private': 'true',
+        });
+        return `gdrive:${fileId}`;
+      } catch (err) {
+        console.warn('[Attendance Evidence] GDrive upload failed, falling back to local-private:', err);
+      }
     }
-    const fileId = await uploadFileGDrive(buffer, path.basename(safeKey), mimeType, {
-      'Content-Type': mimeType,
-      'Attendance-Private': 'true',
-    });
-    return `gdrive:${fileId}`;
   }
 
   if (mode === 'minio') {
@@ -89,6 +92,15 @@ export async function readPrivateEvidenceStream(storageKey: string): Promise<Nod
     return fs.createReadStream(fullPath);
   }
   throw new Error('Unsupported private evidence storage key');
+}
+
+export async function readPrivateEvidenceBuffer(storageKey: string): Promise<Buffer> {
+  const stream = await readPrivateEvidenceStream(storageKey);
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream as AsyncIterable<Buffer | string>) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
 }
 
 export async function deletePrivateEvidence(storageKey: string): Promise<void> {
