@@ -344,7 +344,7 @@ export const auth = betterAuth({
   },
   logger: {
     level: "debug",
-    error(message, ...args) {
+    error(message: string, ...args: unknown[]) {
       debugLog('BetterAuth.logger.error', message, ...args);
     }
   },

@@ -146,7 +146,7 @@ export function ProjectBudgetCard({ projectId }: { projectId: number }) {
             
             <div className="space-y-2">
               <Label>Category</Label>
-              <Select value={formData.category_id} onValueChange={v => setFormData({...formData, category_id: v})}>
+              <Select value={formData.category_id} onValueChange={v => setFormData({...formData, category_id: v || ''})}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select Category (Optional)" />
                 </SelectTrigger>

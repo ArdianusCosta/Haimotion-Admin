@@ -335,6 +335,11 @@ export async function deleteTask(id: number) {
     const hasAccess = await canAccessTask(user, id, 'manager');
     if (!hasAccess) return { success: false, error: 'Unauthorized' };
 
+    const taskInfo = await prisma.task_list.findUnique({
+      where: { id },
+      select: { id: true, task: true, project_id: true }
+    })
+
     await prisma.$transaction(async (tx) => {
       await tx.taskAssignee.deleteMany({ where: { task_id: id } })
       await tx.taskChecklist.deleteMany({ where: { task_id: id } })
@@ -349,7 +354,8 @@ export async function deleteTask(id: number) {
     await logActivity({
       userId: user.id,
       activityType: 'delete',
-      description: `Deleted task ID: ${id}`
+      description: taskInfo?.task ? `Deleted task: ${taskInfo.task}` : `Deleted task ID: ${id}`,
+      projectId: taskInfo?.project_id ?? null,
     })
 
     revalidatePath('/kanban')
@@ -506,11 +512,15 @@ export async function addTaskDependency(taskId: number, dependsOnId: number, typ
       data: {
         task_id: taskId,
         depends_on_id: dependsOnId,
-        type
       }
     })
 
-    await logActivity(user.id, 'Task Dependency Added', `Task #${taskId} now depends on #${dependsOnId}`)
+    await logActivity({
+      userId: user.id,
+      activityType: 'create',
+      description: `Task #${taskId} now depends on #${dependsOnId}`,
+      taskId,
+    })
     return { success: true, data: dependency }
   } catch (error: any) {
     return { success: false, error: error.message }

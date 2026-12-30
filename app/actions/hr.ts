@@ -1676,7 +1676,6 @@ export async function deletePayroll(id: number) {
         eventId: `REV-PAY-${id}-${now.getTime()}`,
         referenceNo: `REV-${postedJournal.reference_no || id}`,
         description: `Pembalikan Jurnal Payroll (Soft Delete): ${displayName} (${existing.period})`,
-        reversalOfId: postedJournal.id,
         lines: postedJournal.lines.map((l: any) => ({
           coa_id: l.coa_id,
           debit: Number(l.credit),
@@ -1762,7 +1761,11 @@ export async function importPayrolls(rows: any[]) {
     let userEmployeeId: number | null = hrEmp?.user_id ?? null
     if (!userEmployeeId && (hrEmp?.login_email || hrEmp?.email)) {
       const u = await prisma.user.findFirst({
-        where: { email: { in: [hrEmp.login_email, hrEmp.email].filter(Boolean) } },
+        where: {
+          email: {
+            in: [hrEmp.login_email, hrEmp.email].filter((e): e is string => Boolean(e)),
+          },
+        },
         select: { id: true }
       })
       if (u) userEmployeeId = u.id
@@ -1884,7 +1887,7 @@ export async function updateCandidateStatus(id: number, status: string) {
   })
   
   await logActivity({
-    userId: parseInt(auth.id, 10),
+    userId: Number(auth.id),
     activityType: 'update',
     description: `Updated candidate ${candidate.name} status to ${status}`
   })
@@ -1907,7 +1910,7 @@ export async function createCandidate(data: any) {
   })
   
   await logActivity({
-    userId: parseInt(auth.id, 10),
+    userId: Number(auth.id),
     activityType: 'create',
     description: `Created candidate ${candidate.name} for ${candidate.role_applied}`
   })

@@ -96,7 +96,7 @@ function renderMarkdown(content: string, onImageClick?: (src: string) => void) {
 
   return blocks.map((block, idx) => {
     if (block.type === 'code') {
-      return <CodeBlock key={idx} language={block.language} code={block.content.trim()} />
+      return <CodeBlock key={idx} language={block.language || 'text'} code={block.content.trim()} />
     }
 
     return (
@@ -515,7 +515,7 @@ export function AiPage() {
         <div className="flex-1 overflow-y-auto p-3">
           <div className="mb-2 px-2 text-xs font-semibold text-muted-foreground">Recent Chats</div>
           <div className="space-y-1">
-            {threads.map((chat) => (
+            {threads.map((chat: any) => (
               <div key={chat.id} className="relative">
                 {editingThreadId === chat.id ? (
                   <form onSubmit={(e) => saveEdit(chat.id, e)} className="flex items-center px-2 py-1">

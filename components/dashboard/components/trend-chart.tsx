@@ -28,7 +28,7 @@ export function TrendChart({ data, range, setRange }: { data: any, range: string
             <p className="mt-0.5 text-xs text-muted-foreground">{t('Perkembangan project dan task selama periode ini')}</p>
           </div>
         </div>
-        <Select value={range} onValueChange={setRange}>
+        <Select value={range} onValueChange={(v) => v && setRange(v)}>
           <SelectTrigger className="w-[160px] h-9 text-xs bg-background">
             <SelectValue placeholder="Periode" />
           </SelectTrigger>

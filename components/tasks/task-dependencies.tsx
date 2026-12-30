@@ -27,8 +27,7 @@ export function TaskDependencies({ taskId }: { taskId: number }) {
     queryFn: async () => {
       const res = await getTasksData()
       if (!res.success) throw new Error(res.error)
-      // filter out the current task to prevent circular deps initially
-      return (res.data || []).filter((t: any) => t.id !== taskId)
+      return (res.tasks || []).filter((t: any) => Number(t.dbId) !== taskId)
     }
   })
 
@@ -96,13 +95,13 @@ export function TaskDependencies({ taskId }: { taskId: number }) {
       )}
 
       <div className="flex items-center gap-2 mt-2">
-        <Select value={selectedTask} onValueChange={setSelectedTask}>
+        <Select value={selectedTask} onValueChange={(v) => setSelectedTask(v || '')}>
           <SelectTrigger className="h-8 text-xs">
             <SelectValue placeholder="Add dependency...">
               {(val: any) => {
                 const currentId = val || selectedTask
-                const t = allTasks?.find((item: any) => Number(item.id) === Number(currentId))
-                return t?.task || (currentId ? `Task #${currentId}` : 'Add dependency...')
+                const t = allTasks?.find((item: any) => Number(item.dbId ?? item.id) === Number(currentId))
+                return t?.title || (currentId ? `Task #${currentId}` : 'Add dependency...')
               }}
             </SelectValue>
           </SelectTrigger>

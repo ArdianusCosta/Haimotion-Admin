@@ -315,8 +315,6 @@ export default function FileManager({ user }: FileManagerProps) {
         setDeleteOpen={setDeleteOpen}
         updateFolderMut={updateFolderMut}
         updateFileMut={updateFileMut}
-        onSyncDrive={() => handleSyncDrive(false)}
-        isSyncingDrive={isSyncingDrive}
       />
 
       <CreateFolderDialog 

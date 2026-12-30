@@ -1,13 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
-import { ActivityLog } from '@/types/activity-log';
+import { useQuery } from '@tanstack/react-query'
+import { ActivityLog } from '@/types/activity-log'
+import { apiFetch } from '@/lib/api-client'
+import { queryKeys } from '@/lib/query-keys'
 
 export function useActivityLogs() {
   return useQuery<ActivityLog[]>({
-    queryKey: ['activity-logs'],
-    queryFn: async () => {
-      const res = await fetch('/api/activity-log');
-      if (!res.ok) throw new Error('Failed to fetch activity logs');
-      return res.json();
-    }
-  });
+    queryKey: queryKeys.activityLog.all,
+    queryFn: () => apiFetch<ActivityLog[]>('/api/activity-log'),
+  })
 }

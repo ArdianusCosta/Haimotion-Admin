@@ -31,7 +31,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       prisma.task_list.findUnique({
         where: { id: taskId },
         include: {
-          project: { select: { id: true, name: true } },
           assignees: {
             include: {
               user: {
@@ -43,11 +42,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       })
     ])
 
+    const projectRow = fullTask?.project_id
+      ? await prisma.project_list.findUnique({
+          where: { id: fullTask.project_id },
+          select: { id: true, name: true },
+        })
+      : null
+
     return NextResponse.json({
       success: true,
       task: {
         ...taskResult.task,
-        projectName: fullTask?.project?.name || '',
+        projectName: projectRow?.name || '',
         contentPillar: fullTask?.content_pillar || null,
         platform: fullTask?.platform || null,
         referenceLinks: fullTask?.reference_links || null,

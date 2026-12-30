@@ -13,11 +13,11 @@ export async function GET(req: NextRequest) {
     const search = searchParams.get('search')?.toLowerCase()
     const status = searchParams.get('status')
 
-    const projects = await getProjects()
-    let filtered = projects
+    const projectsRes = await getProjects()
+    let filtered = projectsRes.success && 'data' in projectsRes && Array.isArray(projectsRes.data) ? projectsRes.data : []
 
     if (search) {
-      filtered = filtered.filter(p => 
+      filtered = filtered.filter((p: any) => 
         p.name.toLowerCase().includes(search) || 
         (p.description && p.description.toLowerCase().includes(search)) ||
         (p.client_name && p.client_name.toLowerCase().includes(search))
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
 
     if (status !== null && status !== undefined && status !== '') {
       const statusNum = Number(status)
-      filtered = filtered.filter(p => p.status === statusNum)
+      filtered = filtered.filter((p: any) => p.status === statusNum)
     }
 
     return NextResponse.json({ success: true, projects: filtered })

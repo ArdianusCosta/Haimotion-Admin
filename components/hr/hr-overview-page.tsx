@@ -181,7 +181,7 @@ export function HROverviewPage() {
                       <span className="text-xs text-muted-foreground">{leave.type} • {formatDate(leave.start_date)}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <LeaveStatusBadge status={leave.status} />
+                      <LeaveStatusBadge status={leave.status as any} />
                       <ChevronRight className="size-4 text-muted-foreground/40 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
                     </div>
                   </div>

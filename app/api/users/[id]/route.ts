@@ -106,17 +106,6 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     const deletedUser = await prisma.user.delete({
       where: { id }
     })
-    
-    await syncUserWithEmployee({
-      id: updatedUser.id,
-      email: updatedUser.email,
-      firstname: updatedUser.firstname,
-      lastname: updatedUser.lastname,
-      jabatan: updatedUser.jabatan,
-      status: updatedUser.status,
-      nik: updatedUser.nik,
-      address: updatedUser.address,
-    }).catch((e) => console.warn('syncUserWithEmployee failed:', e))
 
     await logActivity({
       userId: user.id,

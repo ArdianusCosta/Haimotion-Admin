@@ -1362,7 +1362,6 @@ export async function createGroupCallSession(groupId: number, _callerId: number,
       callType: type,
       roomName,
       isGroup: true,
-      groupName: group?.name,
     }).catch((err: any) => console.error('Group push call notification error:', err));
   }
 

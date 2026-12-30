@@ -583,7 +583,12 @@ export async function createProjectMilestone(data: { project_id: number, title: 
       }
     })
 
-    await logActivity(user.id, 'Project Milestone Created', `Added milestone: ${data.title}`)
+    await logActivity({
+      userId: user.id,
+      activityType: 'create',
+      description: `Added milestone: ${data.title}`,
+      projectId: data.project_id,
+    })
     return { success: true, data: milestone }
   } catch (error: any) {
     console.error('Failed to create milestone:', error)

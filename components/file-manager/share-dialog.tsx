@@ -140,7 +140,7 @@ export function ShareDialog({ open, onOpenChange, itemId, itemType, itemName, us
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Select onValueChange={(val) => handleShare(u.id, val)} defaultValue="viewer">
+                    <Select onValueChange={(val) => val && handleShare(u.id, val)} defaultValue="viewer">
                       <SelectTrigger className="w-[100px] h-8 text-xs">
                         <SelectValue placeholder="Role" />
                       </SelectTrigger>

@@ -1137,7 +1137,7 @@ export async function payExpense(data: {
         return null
       })
 
-      if (paidPayroll) {
+      if (paidPayroll && paidPayroll.employee_id) {
         notifyPayroll({
           employeeId: paidPayroll.employee_id,
           period: paidPayroll.period,

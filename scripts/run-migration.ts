@@ -1,4 +1,6 @@
+// @ts-ignore generated only during db:migrate-data
 import { PrismaClient as MysqlClient, Prisma as MysqlPrisma } from '@prisma/client-mysql';
+// @ts-ignore generated only during db:migrate-data
 import { PrismaClient as PostgresClient } from '@prisma/client-postgres';
 
 const mysql = new MysqlClient();
@@ -11,8 +13,8 @@ async function migrate() {
     // 1. Disable Foreign Key checks in Postgres to allow out-of-order inserts
     console.log('> Disabling Postgres Foreign Key checks (session_replication_role = replica)...');
     await pg.$executeRawUnsafe(`SET session_replication_role = 'replica';`);
-  } catch (err) {
-    console.error('Failed to disable FK checks. Make sure you are using the postgres user.', err.message);
+  } catch (err: any) {
+    console.error('Failed to disable FK checks. Make sure you are using the postgres user.', err?.message);
     process.exit(1);
   }
   
@@ -44,8 +46,8 @@ async function migrate() {
         } else {
           console.log(`⏭️ ${model} is empty, skipping.`);
         }
-      } catch (error) {
-        console.error(`❌ Error migrating ${model}:`, error.message);
+      } catch (error: any) {
+        console.error(`❌ Error migrating ${model}:`, error?.message);
       }
       
       // 3. Fix auto-increment sequences (SERIAL) in Postgres

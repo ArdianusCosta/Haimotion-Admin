@@ -84,10 +84,10 @@ export async function getKanbanTasks() {
         title: task.task,
         description: stripHtml(task.description),
         status: task.status ?? 1,
-        priority: task.priority || null,
+        priority: null,
         platform: task.platform || null,
         contentPillar: task.content_pillar || null,
-        link: task.link || null,
+        link: task.reference_links || null,
         startDate: task.start_date ? task.start_date.toISOString() : null,
         endDate: task.end_date ? task.end_date.toISOString() : null,
         tag: task.content_pillar || task.platform || 'General',
@@ -269,7 +269,8 @@ export async function deleteTask(id: number) {
     await logActivity({
       userId: user.id,
       activityType: 'delete',
-      description: `Deleted task ID in Kanban: ${id}`
+      description: task?.task ? `Deleted task: ${task.task}` : `Deleted task ID in Kanban: ${id}`,
+      projectId: task?.project_id ?? null,
     })
     
     return { success: true }

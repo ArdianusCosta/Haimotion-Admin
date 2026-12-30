@@ -688,7 +688,9 @@ export function GroupSettingsSheet({
                           )}
                         </p>
                         {member.isAdmin && (
-                          <Crown className="size-3 text-amber-500 shrink-0" title="Admin" />
+                          <span title="Admin" className="shrink-0 flex items-center">
+                            <Crown className="size-3 text-amber-500" />
+                          </span>
                         )}
                       </div>
                       {member.role && (

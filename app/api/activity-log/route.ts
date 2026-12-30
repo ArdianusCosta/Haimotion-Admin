@@ -26,9 +26,12 @@ export async function GET(request: Request) {
       roleNameLower.includes('keuangan')
     );
 
-    // Always exclude Chat / Messenger & AI Chat logs for user privacy
+    // Always exclude Chat / Messenger, AI Chat, and personal UI/theme preference logs
     const nonPrivateLogs = logs.filter(
-      (log) => !isPrivateChatOrAiActivity(log.activity_type, log.description)
+      (log) =>
+        !isPrivateChatOrAiActivity(log.activity_type, log.description) &&
+        log.activity_type !== 'settings_appearance_updated' &&
+        !(log.description || '').toLowerCase().startsWith('updated appearance settings')
     );
 
     const visibleLogs = canViewPayrollActivities

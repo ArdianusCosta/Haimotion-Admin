@@ -1,8 +1,8 @@
-import { Client } from 'minio'
+import { Client, CopyConditions } from 'minio'
 
 const minioClient = new Client({
   endPoint: process.env.MINIO_ENDPOINT || 'localhost',
-  port: parseInt(process.env.MINIO_PORT || '9000'),
+  port: parseInt(process.env.MINIO_PORT || '9000', 10),
   useSSL: process.env.MINIO_USE_SSL === 'true',
   accessKey: process.env.MINIO_ACCESS_KEY || 'minioadmin',
   secretKey: process.env.MINIO_SECRET_KEY || 'minioadmin',
@@ -28,58 +28,26 @@ export async function uploadFile(
   metaData?: Record<string, string>
 ) {
   await ensureBucketExists()
-  return new Promise((resolve, reject) => {
-    minioClient.putObject(BUCKET_NAME, objectName, fileStream, size, metaData, (err: any, objInfo: any) => {
-      if (err) {
-        return reject(err)
-      }
-      resolve(objInfo)
-    })
-  })
+  return minioClient.putObject(BUCKET_NAME, objectName, fileStream as any, size, metaData)
 }
 
 export async function deleteFile(objectName: string) {
-  return new Promise<void>((resolve, reject) => {
-    minioClient.removeObject(BUCKET_NAME, objectName, (err: any) => {
-      if (err) {
-        return reject(err)
-      }
-      resolve()
-    })
-  })
+  await minioClient.removeObject(BUCKET_NAME, objectName)
 }
 
-import * as Minio from 'minio'
-
 export async function copyFile(sourceObjectName: string, destObjectName: string) {
-  return new Promise((resolve, reject) => {
-    minioClient.copyObject(BUCKET_NAME, destObjectName, `/${BUCKET_NAME}/${sourceObjectName}`, new Minio.CopyConditions(), (err: any, data: any) => {
-      if (err) {
-        return reject(err)
-      }
-      resolve(data)
-    })
-  })
+  return minioClient.copyObject(
+    BUCKET_NAME,
+    destObjectName,
+    `/${BUCKET_NAME}/${sourceObjectName}`,
+    new CopyConditions()
+  )
 }
 
 export async function getFileUrl(objectName: string, expirySeconds: number = 3600) {
-  return new Promise<string>((resolve, reject) => {
-    minioClient.presignedGetObject(BUCKET_NAME, objectName, expirySeconds, (err: any, presignedUrl: any) => {
-      if (err) {
-        return reject(err)
-      }
-      resolve(presignedUrl)
-    })
-  })
+  return minioClient.presignedGetObject(BUCKET_NAME, objectName, expirySeconds)
 }
 
-export async function getFileStream(objectName: string) {
-  return new Promise<NodeJS.ReadableStream>((resolve, reject) => {
-    minioClient.getObject(BUCKET_NAME, objectName, (err: any, dataStream: any) => {
-      if (err) {
-        return reject(err)
-      }
-      resolve(dataStream)
-    })
-  })
+export async function getFileStream(objectName: string): Promise<NodeJS.ReadableStream> {
+  return minioClient.getObject(BUCKET_NAME, objectName)
 }

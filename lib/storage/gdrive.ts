@@ -188,8 +188,7 @@ export async function getOrCreateDriveRootFolder(accessToken: string): Promise<s
       }
     }
 
-    // Create the folder if not found
-    const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+     const createRes = await fetch('https://www.googleapis.com/drive/v3/files', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${accessToken}`,

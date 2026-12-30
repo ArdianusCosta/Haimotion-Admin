@@ -56,12 +56,13 @@ export async function checkFolderAccess(
   const reqWeight = PERMISSION_WEIGHT[requiredPermission];
 
   while (currentFolderId) {
-    const folder = await prisma.folder.findUnique({
-      where: { id: currentFolderId },
-      include: {
-        shares: { where: { shared_with_user_id: userId } }
-      }
-    });
+    const folder: { owner_id: number; parent_id: number | null; shares: Array<{ permission: string }> } | null =
+      await prisma.folder.findUnique({
+        where: { id: currentFolderId },
+        include: {
+          shares: { where: { shared_with_user_id: userId } }
+        }
+      });
 
     if (!folder) return false;
 
@@ -125,10 +126,11 @@ async function getFolderPermission(
   let highestPerm: PermissionLevel | null = null;
 
   while (currentFolderId) {
-    const folder = await prisma.folder.findUnique({
-      where: { id: currentFolderId },
-      include: { shares: { where: { shared_with_user_id: userId } } }
-    });
+    const folder: { owner_id: number; parent_id: number | null; shares: Array<{ permission: string }> } | null =
+      await prisma.folder.findUnique({
+        where: { id: currentFolderId },
+        include: { shares: { where: { shared_with_user_id: userId } } }
+      });
     if (!folder) break;
     if (folder.owner_id === userId) return 'owner';
 

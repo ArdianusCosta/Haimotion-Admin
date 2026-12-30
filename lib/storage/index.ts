@@ -66,8 +66,18 @@ export async function uploadFile(
     }
     const originalName = metaData?.['Original-Name'] || objectName.split('-').pop() || objectName;
     const mimeType = metaData?.['Content-Type'] || 'application/octet-stream';
-    const driveFileId = await uploadFileGDrive(buffer, originalName, mimeType, metaData);
-    return `gdrive:${driveFileId}`;
+    try {
+      const driveFileId = await uploadFileGDrive(buffer, originalName, mimeType, metaData);
+      return `gdrive:${driveFileId}`;
+    } catch (err: any) {
+      const msg = String(err?.message || '');
+      if (msg.includes('storageQuotaExceeded') || msg.includes('Drive storage quota has been exceeded')) {
+        console.warn('[Storage] Google Drive quota exceeded; falling back to local storage for:', objectName);
+        await uploadFileLocal(buffer, objectName);
+        return objectName;
+      }
+      throw err;
+    }
   }
 
   if (useLocal()) {
