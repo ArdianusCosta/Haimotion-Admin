@@ -3,8 +3,14 @@ import { getBiometricProviderHealth } from './biometric-provider';
 import { createSignedEvidencePath } from './evidence-storage';
 import { getOrInitPolicySettings } from './service';
 
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+function toWib(date: Date): Date {
+  return new Date(date.getTime() + WIB_OFFSET_MS);
+}
+
 function getTodayDateOnly(now = new Date()): Date {
-  const iso = now.toISOString().slice(0, 10);
+  const iso = toWib(now).toISOString().slice(0, 10);
   return new Date(`${iso}T00:00:00.000Z`);
 }
 
@@ -55,7 +61,8 @@ export async function getAdminAttendanceOverview() {
 
   for (const ev of todayEvents) {
     if (ev.verification_status === 'Failed') continue;
-    const mins = ev.server_timestamp.getUTCHours() * 60 + ev.server_timestamp.getUTCMinutes();
+    const wib = toWib(ev.server_timestamp);
+    const mins = wib.getUTCHours() * 60 + wib.getUTCMinutes();
     if (ev.event_type === 'CHECK_IN') {
       if (!checkedInSet.has(ev.employee_id)) {
         checkedInSet.add(ev.employee_id);

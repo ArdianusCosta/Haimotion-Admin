@@ -13,23 +13,29 @@ import type {
   VerificationOutcomeStatus,
 } from './types';
 
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+function toWib(date: Date): Date {
+  return new Date(date.getTime() + WIB_OFFSET_MS);
+}
+
 function getTodayDateOnly(now = new Date()): Date {
-  // Use local/UTC date boundary consistently (YYYY-MM-DD at 00:00:00Z)
-  const iso = now.toISOString().slice(0, 10);
+  // Use WIB (Asia/Jakarta, UTC+7) date boundary consistently
+  const iso = toWib(now).toISOString().slice(0, 10);
   return new Date(`${iso}T00:00:00.000Z`);
 }
 
 function formatTimeHHMM(date: Date): string {
-  return date.toISOString().slice(11, 16);
+  return toWib(date).toISOString().slice(11, 16);
 }
 
 function formatPeriodYYYYMM(date: Date): string {
-  return date.toISOString().slice(0, 7);
+  return toWib(date).toISOString().slice(0, 7);
 }
 
 function generateReferenceNumber(eventType: AttendanceEventType): string {
   const prefix = eventType === 'CHECK_IN' ? 'ATT-IN' : 'ATT-OUT';
-  const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const datePart = toWib(new Date()).toISOString().slice(0, 10).replace(/-/g, '');
   const rand = crypto.randomBytes(3).toString('hex').toUpperCase();
   return `${prefix}-${datePart}-${rand}`;
 }
@@ -598,8 +604,13 @@ export async function submitAttendanceEvent(params: {
   ]);
 
   // Sync with HrAttendance so existing HR & Payroll modules remain integrated
+  const wibNow = toWib(serverNow);
   const timeStr = formatTimeHHMM(serverNow);
   const periodStr = formatPeriodYYYYMM(serverNow);
+  const [startH, startM] = settings.work_start_time.split(':').map(Number);
+  const startThresholdMins = (startH || 9) * 60 + (startM || 0) + settings.late_grace_minutes;
+  const checkInMins = wibNow.getUTCHours() * 60 + wibNow.getUTCMinutes();
+  const isLateCheckIn = checkInMins > startThresholdMins;
   let hrAttendanceId: number | null = activeCheckIn?.hr_attendance_id ?? null;
 
   if (params.eventType === 'CHECK_IN') {
@@ -610,12 +621,12 @@ export async function submitAttendanceEvent(params: {
         employee_name: employee.name,
         department: employee.department,
         period: periodStr,
-        year: serverNow.getUTCFullYear(),
-        month: serverNow.getUTCMonth() + 1,
+        year: wibNow.getUTCFullYear(),
+        month: wibNow.getUTCMonth() + 1,
         date: today,
         time_in: timeStr,
         source_format: `SMART_${params.device.platform}`,
-        status: verificationStatus === 'Passed' ? 'Present' : 'Review',
+        status: verificationStatus === 'Passed' ? (isLateCheckIn ? 'Late' : 'Present') : 'Review',
         approval_status: verificationStatus === 'Passed' ? 'Approved' : 'Pending',
         notes: `Smart Attendance Ref: ${referenceNumber} (${geo.officeName})`,
       },
